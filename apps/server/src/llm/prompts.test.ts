@@ -3,6 +3,7 @@ import {
   JUDGE_REMINDER,
   NATIVE_FEEDBACK_REMINDER,
   NATIVE_FEEDBACK_RULE,
+  cardContext,
   conversationSystem,
   judgeSystem,
   langName,
@@ -84,6 +85,30 @@ test('systemPrompt appends the caller’s extra instruction last', () => {
   expect(msg!.content.endsWith('Talk about food.')).toBe(true)
   const [judge] = systemPrompt('judge', { nativeLang: 'en', targetLang: 'zh' })
   expect(judge!.content).toContain('Write all feedback in English')
+})
+
+test('cardContext names the card and its grammar point', () => {
+  const text = cardContext({
+    type: 'grammar',
+    front: 'ている',
+    back: '食べている',
+    payload: {
+      rule: 'te-form + いる',
+      explanation: 'Shows an ongoing action.',
+      example: { text: '今食べている' },
+    },
+  })
+  expect(text).toContain('食べている')
+  expect(text).toContain('te-form + いる')
+  expect(text).toContain('Shows an ongoing action.')
+  expect(text).toContain('今食べている')
+})
+
+test('cardContext leaves out the payload lines a card does not have', () => {
+  const text = cardContext({ type: 'vocab', front: 'friend', back: '친구', payload: {} })
+  expect(text).toContain('친구')
+  expect(text).not.toContain('- Rule:')
+  expect(text).not.toContain('- Example:')
 })
 
 test('langName resolves short codes with an English fallback', () => {

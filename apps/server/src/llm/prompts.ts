@@ -1,3 +1,4 @@
+import type { Card } from '@tutor/core'
 import type { Role } from '../env'
 import type { ChatMessage } from './openrouter'
 
@@ -139,6 +140,31 @@ export function systemPrompt(role: Role, learner: Learner, extra?: string): Chat
           scriptRule(learner.targetLang) || undefined,
         )
   return [{ role: 'system', content: lines(base, extra) }]
+}
+
+export function cardContext(card: Pick<Card, 'type' | 'front' | 'back' | 'payload'>): string {
+  return lines(
+    'The learner just practised a card and wants to talk about it. Here is that card:',
+    `- Type: ${card.type}`,
+    `- Front: ${card.front}`,
+    `- Back: ${card.back}`,
+    ...cardPayloadLines(card.payload),
+    '',
+    'Expand on the point, answer their follow-up questions about it, and keep every reply short.',
+  )
+}
+
+function cardPayloadLines(payload: Record<string, unknown> | undefined): string[] {
+  const text = (key: string) =>
+    typeof payload?.[key] === 'string' ? (payload[key] as string) : undefined
+  const example = payload?.example as Record<string, unknown> | undefined
+  const exampleText = typeof example?.text === 'string' ? example.text : undefined
+  return [
+    text('rule') && `- Rule: ${text('rule')}`,
+    text('prompt') && `- Prompt: ${text('prompt')}`,
+    text('explanation') && `- Explanation: ${text('explanation')}`,
+    exampleText && `- Example: ${exampleText}`,
+  ].filter((line): line is string => Boolean(line))
 }
 
 const bullet = (rule: string): string | undefined => (rule ? `- ${rule}` : undefined)

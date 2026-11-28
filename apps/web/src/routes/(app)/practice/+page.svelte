@@ -410,6 +410,7 @@
         {nextLessonTitle}
         {advancing}
         spoken={spoke}
+        cardId={instance?.cardId}
         onRetry={retry}
         onNext={nextStep}
       />

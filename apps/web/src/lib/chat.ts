@@ -9,6 +9,7 @@ export interface StreamCallbacks {
 
 interface ChatBody {
   sessionId?: string
+  cardId?: string
   text?: string
   role?: string
 }

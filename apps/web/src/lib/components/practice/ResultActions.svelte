@@ -2,6 +2,7 @@
   import Icon from '#lib/components/Icon.svelte'
   import Spinner from '#lib/components/Spinner.svelte'
   import ResultCard from '#lib/components/practice/ResultCard.svelte'
+  import DiscussCard from '#lib/components/practice/DiscussCard.svelte'
   import type { Grade, SrsOutcome, WordFeedback } from '#lib/exercises'
 
   interface Props {
@@ -15,6 +16,7 @@
     nextLessonId: string | undefined
     nextLessonTitle: string
     advancing: boolean
+    cardId?: string
     onRetry: () => void
     onNext: () => void
   }
@@ -30,6 +32,7 @@
     nextLessonId,
     nextLessonTitle,
     advancing,
+    cardId,
     onRetry,
     onNext,
   }: Props = $props()
@@ -57,4 +60,7 @@
   <button onclick={onNext} disabled={advancing} class="btn btn-primary mt-4 w-full py-3">
     {#if advancing}<Spinner size={15} label="Loading the next card" />{:else}Next →{/if}
   </button>
+{/if}
+{#if cardId}
+  <DiscussCard {cardId} />
 {/if}
