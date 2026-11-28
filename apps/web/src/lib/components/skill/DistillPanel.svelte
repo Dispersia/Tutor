@@ -2,24 +2,43 @@
   import { accentStyle } from '#lib/theme'
   import { href } from '#lib/paths'
   import { focusTrap } from '#lib/focusTrap'
+  import { fmtClock, fmtInterval, rigSecondsLeft } from '#lib/idle'
   import type { Distillable } from '#lib/skillview'
-  import type { DistillConfigDTO } from '#lib/skills'
+  import type { DistillConfigDTO, IdleRigDTO } from '#lib/skills'
 
   interface Props {
     accent: string
     queued: Distillable[]
     config: DistillConfigDTO
+    idle: IdleRigDTO | null
+    now: number
     note: string
     busy: boolean
+    onStart: () => void
+    onStop: () => void
     onDistill: (itemId: string) => void
     onToggle: (itemId: string) => void
     onMode: (mode: string) => void
   }
 
-  let { accent, queued, config, note, busy, onDistill, onToggle, onMode }: Props = $props()
+  let {
+    accent,
+    queued,
+    config,
+    idle,
+    now,
+    note,
+    busy,
+    onStart,
+    onStop,
+    onDistill,
+    onToggle,
+    onMode,
+  }: Props = $props()
 
   let open = $state(false)
   const stocked = $derived(queued.filter((d) => d.count > 0).length)
+  const left = $derived(idle ? rigSecondsLeft(idle, now) : 0)
 </script>
 
 <section class="panel mt-4 p-3" style={accentStyle(accent)}>
@@ -35,6 +54,37 @@
     </button>
   </div>
   <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-400">
+    {#if idle?.active}
+      <span class="display tabular-nums" style="color: var(--accent)"
+        >{fmtInterval(idle.intervalSec)}</span
+      >
+      <span class="display text-gold-200 tabular-nums">+{idle.xpPerCraft} xp / item</span>
+      <span class="display tabular-nums" style="color: var(--accent)">{fmtClock(left)} left</span>
+      <button
+        type="button"
+        class="btn btn-ghost px-2 py-0.5 text-xs text-ink-400 hover:text-ember-300"
+        disabled={busy}
+        onclick={onStop}
+        title="Stop the rig and free its slot"
+      >
+        Stop
+      </button>
+    {:else}
+      <button
+        type="button"
+        class="btn btn-primary px-2.5 py-0.5 text-xs"
+        disabled={busy}
+        onclick={onStart}
+        title="Complete an exercise to power the rig, then it distils the queue"
+      >
+        Start distilling
+      </button>
+      <span class="text-ink-500">
+        {stocked === 0 ? 'Queue items in the Bank first.' : 'One queued item each interval.'}
+      </span>
+    {/if}
+  </div>
+  <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-400">
     <label class="flex items-center gap-2">
       Burn
       <select

@@ -54,6 +54,7 @@
   const distillConfig = $derived<DistillConfigDTO>(
     data?.distill ?? { mode: 'max-value', allow: [] },
   )
+  const distillIdle = $derived(skill?.actions.find((a) => a.id === 'distill')?.idle ?? null)
   const queued = $derived.by(() => {
     const worn = new Map<string, number>()
     for (const e of data?.equipment ?? []) worn.set(e.itemId, (worn.get(e.itemId) ?? 0) + 1)
@@ -96,6 +97,23 @@
     try {
       const res = await distillGear(itemId)
       distillNote = `+${res.xp} Enchanting XP · +1 ${res.essence.replaceAll('_', ' ')}`
+      await load()
+    } catch (e) {
+      profession.error = (e as Error).message
+    } finally {
+      busy = false
+    }
+  }
+
+  function startDistill() {
+    void goto(href('/practice?action=distill'))
+  }
+
+  async function stopDistill() {
+    busy = true
+    profession.error = ''
+    try {
+      await stopRig('distill')
       await load()
     } catch (e) {
       profession.error = (e as Error).message
@@ -243,8 +261,12 @@
       {accent}
       {queued}
       config={distillConfig}
+      idle={distillIdle}
+      {now}
       note={distillNote}
       {busy}
+      onStart={startDistill}
+      onStop={stopDistill}
       onDistill={doDistill}
       onToggle={toggleDistillItem}
       onMode={pickDistillMode}
