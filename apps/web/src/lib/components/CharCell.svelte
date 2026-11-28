@@ -84,6 +84,8 @@
     stretch?: boolean
   } = $props()
 
+  const EMPTY_RUBY = '\u200B'
+
   const segments = $derived(furigana ?? [{ base: word }])
   const hasRuby = $derived(segments.some((s) => s.ruby))
   const showPitch = $derived(Boolean(pitch?.levels?.length))
@@ -91,11 +93,13 @@
   const columns = $derived(showPitch ? pitchColumns(segments, pitch!, reading) : [])
 </script>
 
+{#snippet rubyText(base: string, ruby?: string)}
+  <ruby>{base}<rt>{ruby ?? EMPTY_RUBY}</rt></ruby>
+{/snippet}
+
 {#snippet glyph()}
   {#if hasRuby}
-    {#each segments as seg, i (i)}
-      {#if seg.ruby}<ruby>{seg.base}<rt>{seg.ruby}</rt></ruby>{:else}{seg.base}{/if}
-    {/each}
+    {#each segments as seg, i (i)}{@render rubyText(seg.base, seg.ruby)}{/each}
   {:else}{word}{/if}
 {/snippet}
 
@@ -113,7 +117,7 @@
             {/each}
           </span>
           <span class="cell__seg-text">
-            {#if col.ruby}<ruby>{col.base}<rt>{col.ruby}</rt></ruby>{:else}{col.base}{/if}
+            {#if hasRuby}{@render rubyText(col.base, col.ruby)}{:else}{col.base}{/if}
           </span>
         </span>
       {/each}
