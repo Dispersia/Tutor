@@ -1,5 +1,5 @@
 import { BAND_BY_ID, type BandId } from '../bands'
-import type { ActionDef } from './types'
+import type { ActionChoice, ActionDef } from './types'
 import { GEM_TIERS, GEM_TYPES, dustId, gemId, uncutGemId } from './gems'
 
 const A = (a: ActionDef): ActionDef => a
@@ -14,7 +14,7 @@ function craftXp(count: number, tier: number, bandLevel: number): number {
 }
 
 function bandGear(
-  skillId: 'smithing' | 'leatherworking' | 'tailoring',
+  skillId: 'blacksmithing' | 'leatherworking' | 'tailoring',
   verb: string,
   material: string,
   id: string,
@@ -38,13 +38,96 @@ function bandGear(
   })
 }
 
-const forgePlate = (
-  id: string,
-  bandId: BandId,
-  itemId: string,
-  count: number,
-  bandLevel: number,
-): ActionDef => bandGear('smithing', 'Forge', `${bandId}_bar`, id, bandId, itemId, count, bandLevel)
+interface GearSpec {
+  item: string
+  label: string
+  count: number
+  level: number
+}
+
+const GEAR_XP_PER_MATERIAL = 0.1
+
+function gearXp(count: number, tier: number): number {
+  return Math.max(1, Math.round(count * (1 + GEAR_XP_PER_MATERIAL * tier)))
+}
+
+const PLATE_GEAR: Record<string, GearSpec[]> = {
+  bronze: [
+    { item: 'bronze_sword', label: 'Sword', count: 12, level: 3 },
+    { item: 'bronze_band', label: 'Band', count: 2, level: 3 },
+    { item: 'bronze_gloves', label: 'Gloves', count: 3, level: 5 },
+    { item: 'bronze_waist', label: 'Belt', count: 3, level: 6 },
+    { item: 'bronze_boots', label: 'Boots', count: 4, level: 8 },
+    { item: 'bronze_helm', label: 'Helm', count: 4, level: 10 },
+    { item: 'bronze_shield', label: 'Shield', count: 5, level: 14 },
+    { item: 'bronze_legs', label: 'Leggings', count: 6, level: 18 },
+    { item: 'bronze_chest', label: 'Chestplate', count: 8, level: 24 },
+  ],
+  iron: [
+    { item: 'iron_sword', label: 'Sword', count: 20, level: 3 },
+    { item: 'iron_band', label: 'Band', count: 2, level: 3 },
+    { item: 'iron_gloves', label: 'Gloves', count: 4, level: 5 },
+    { item: 'iron_waist', label: 'Belt', count: 4, level: 6 },
+    { item: 'iron_boots', label: 'Boots', count: 6, level: 8 },
+    { item: 'iron_helm', label: 'Helm', count: 6, level: 10 },
+    { item: 'iron_shield', label: 'Shield', count: 8, level: 14 },
+    { item: 'iron_legs', label: 'Leggings', count: 8, level: 18 },
+    { item: 'iron_chest', label: 'Chestplate', count: 12, level: 24 },
+  ],
+  steel: [
+    { item: 'steel_gloves', label: 'Gloves', count: 8, level: 5 },
+    { item: 'steel_waist', label: 'Belt', count: 8, level: 6 },
+    { item: 'steel_boots', label: 'Boots', count: 10, level: 8 },
+    { item: 'steel_helm', label: 'Helm', count: 10, level: 10 },
+    { item: 'steel_shield', label: 'Shield', count: 12, level: 14 },
+    { item: 'steel_legs', label: 'Leggings', count: 20, level: 18 },
+    { item: 'steel_platebody', label: 'Platebody', count: 40, level: 24 },
+  ],
+  mythril: [
+    { item: 'mythril_sword', label: 'Sword', count: 30, level: 3 },
+    { item: 'mythril_band', label: 'Band', count: 2, level: 3 },
+    { item: 'mythril_gloves', label: 'Gloves', count: 10, level: 5 },
+    { item: 'mythril_waist', label: 'Belt', count: 10, level: 6 },
+    { item: 'mythril_boots', label: 'Boots', count: 12, level: 8 },
+    { item: 'mythril_helm', label: 'Helm', count: 12, level: 10 },
+    { item: 'mythril_shield', label: 'Shield', count: 16, level: 14 },
+    { item: 'mythril_legs', label: 'Leggings', count: 28, level: 18 },
+    { item: 'mythril_chest', label: 'Chestplate', count: 20, level: 24 },
+  ],
+  adamant: [
+    { item: 'adamant_gloves', label: 'Gloves', count: 12, level: 5 },
+    { item: 'adamant_waist', label: 'Belt', count: 12, level: 6 },
+    { item: 'adamant_boots', label: 'Boots', count: 16, level: 8 },
+    { item: 'adamant_helm', label: 'Helm', count: 16, level: 10 },
+    { item: 'adamant_shield', label: 'Shield', count: 20, level: 14 },
+    { item: 'adamant_legs', label: 'Leggings', count: 22, level: 18 },
+    { item: 'adamant_platebody', label: 'Platebody', count: 38, level: 24 },
+  ],
+}
+
+function forgeBand(bandId: BandId, requires?: ActionDef['requires']): ActionDef {
+  const band = BAND_BY_ID.get(bandId)!
+  const choices: ActionChoice[] = PLATE_GEAR[bandId]!.map((s) => ({
+    id: s.item,
+    label: s.label,
+    bandLevel: s.level,
+    xp: gearXp(s.count, band.tier),
+    consumes: [{ item: `${bandId}_bar`, count: s.count }],
+    produces: [{ item: s.item, count: 1 }],
+  }))
+  return A({
+    id: `forge-${bandId}`,
+    skillId: 'blacksmithing',
+    name: `Forge ${band.name.toLowerCase()}`,
+    description: `Consumes the ${band.name.toLowerCase()} stock you choose.`,
+    tier: band.tier,
+    xp: choices[0]!.xp!,
+    band: bandId,
+    bandLevel: 1,
+    requires,
+    choices,
+  })
+}
 
 const sewLeather = (
   id: string,
@@ -222,11 +305,11 @@ export const ACTIONS: ActionDef[] = [
 
   A({
     id: 'smelt-bronze',
-    skillId: 'smithing',
+    skillId: 'blacksmithing',
     name: 'Smelt bronze bar',
     description: 'Copper + tin.',
     tier: 1,
-    xp: 10,
+    xp: 3,
     band: 'bronze',
     bandLevel: 1,
     consumes: [
@@ -237,11 +320,11 @@ export const ACTIONS: ActionDef[] = [
   }),
   A({
     id: 'smelt-iron',
-    skillId: 'smithing',
+    skillId: 'blacksmithing',
     name: 'Smelt iron bar',
     description: 'Needs Bronze 40.',
     tier: 2,
-    xp: 14,
+    xp: 4,
     band: 'iron',
     bandLevel: 1,
     consumes: [{ item: 'iron_ore', count: 2 }],
@@ -249,11 +332,11 @@ export const ACTIONS: ActionDef[] = [
   }),
   A({
     id: 'smelt-steel',
-    skillId: 'smithing',
+    skillId: 'blacksmithing',
     name: 'Smelt steel bar',
     description: 'Needs Iron 40.',
     tier: 3,
-    xp: 20,
+    xp: 5,
     band: 'steel',
     bandLevel: 1,
     consumes: [
@@ -262,76 +345,11 @@ export const ACTIONS: ActionDef[] = [
     ],
     produces: [{ item: 'steel_bar', count: 1 }],
   }),
-  A({
-    id: 'forge-bronze-sword',
-    skillId: 'smithing',
-    name: 'Forge bronze sword',
-    description: 'A starter weapon.',
-    tier: 1,
-    xp: 12,
-    band: 'bronze',
-    bandLevel: 3,
-    consumes: [{ item: 'bronze_bar', count: 12 }],
-    produces: [{ item: 'bronze_sword', count: 1 }],
-  }),
-  A({
-    id: 'forge-iron-sword',
-    skillId: 'smithing',
-    name: 'Forge iron sword',
-    description: 'Needs Iron 3.',
-    tier: 2,
-    xp: 22,
-    band: 'iron',
-    bandLevel: 3,
-    consumes: [{ item: 'iron_bar', count: 20 }],
-    produces: [{ item: 'iron_sword', count: 1 }],
-  }),
-  A({
-    id: 'forge-steel-plate',
-    skillId: 'smithing',
-    name: 'Forge steel platebody',
-    description: 'Needs Steel 24.',
-    tier: 3,
-    xp: 82,
-    band: 'steel',
-    bandLevel: 24,
-    consumes: [{ item: 'steel_bar', count: 40 }],
-    produces: [{ item: 'steel_platebody', count: 1 }],
-  }),
-  forgePlate('forge-bronze-helm', 'bronze', 'bronze_helm', 4, 10),
-  forgePlate('forge-bronze-chest', 'bronze', 'bronze_chest', 8, 24),
-  forgePlate('forge-bronze-waist', 'bronze', 'bronze_waist', 3, 6),
-  forgePlate('forge-bronze-legs', 'bronze', 'bronze_legs', 6, 18),
-  forgePlate('forge-bronze-boots', 'bronze', 'bronze_boots', 4, 8),
-  forgePlate('forge-bronze-gloves', 'bronze', 'bronze_gloves', 3, 5),
-  forgePlate('forge-bronze-shield', 'bronze', 'bronze_shield', 5, 14),
-  forgePlate('forge-iron-helm', 'iron', 'iron_helm', 6, 10),
-  forgePlate('forge-iron-chest', 'iron', 'iron_chest', 12, 24),
-  forgePlate('forge-iron-waist', 'iron', 'iron_waist', 4, 6),
-  forgePlate('forge-iron-legs', 'iron', 'iron_legs', 8, 18),
-  forgePlate('forge-iron-boots', 'iron', 'iron_boots', 6, 8),
-  forgePlate('forge-iron-gloves', 'iron', 'iron_gloves', 4, 5),
-  forgePlate('forge-iron-shield', 'iron', 'iron_shield', 8, 14),
-  forgePlate('forge-steel-helm', 'steel', 'steel_helm', 10, 10),
-  forgePlate('forge-steel-waist', 'steel', 'steel_waist', 8, 6),
-  forgePlate('forge-steel-boots', 'steel', 'steel_boots', 10, 8),
-  forgePlate('forge-steel-gloves', 'steel', 'steel_gloves', 8, 5),
-  forgePlate('forge-steel-shield', 'steel', 'steel_shield', 12, 14),
-  forgePlate('forge-mythril-helm', 'mythril', 'mythril_helm', 12, 10),
-  forgePlate('forge-mythril-chest', 'mythril', 'mythril_chest', 20, 24),
-  forgePlate('forge-mythril-waist', 'mythril', 'mythril_waist', 10, 6),
-  forgePlate('forge-mythril-boots', 'mythril', 'mythril_boots', 12, 8),
-  forgePlate('forge-mythril-gloves', 'mythril', 'mythril_gloves', 10, 5),
-  forgePlate('forge-mythril-shield', 'mythril', 'mythril_shield', 16, 14),
-  forgePlate('forge-adamant-helm', 'adamant', 'adamant_helm', 16, 10),
-  forgePlate('forge-adamant-waist', 'adamant', 'adamant_waist', 12, 6),
-  forgePlate('forge-adamant-legs', 'adamant', 'adamant_legs', 22, 18),
-  forgePlate('forge-adamant-boots', 'adamant', 'adamant_boots', 16, 8),
-  forgePlate('forge-adamant-gloves', 'adamant', 'adamant_gloves', 12, 5),
-  forgePlate('forge-adamant-shield', 'adamant', 'adamant_shield', 20, 14),
-  forgePlate('forge-bronze-band', 'bronze', 'bronze_band', 2, 3),
-  forgePlate('forge-iron-band', 'iron', 'iron_band', 2, 3),
-  forgePlate('forge-mythril-band', 'mythril', 'mythril_band', 2, 3),
+  forgeBand('bronze'),
+  forgeBand('iron'),
+  forgeBand('steel'),
+  forgeBand('mythril', [{ skill: 'mining', level: 20 }]),
+  forgeBand('adamant', [{ skill: 'mining', level: 35 }]),
 
   A({
     id: 'cook-shrimp',
@@ -721,11 +739,11 @@ export const ACTIONS: ActionDef[] = [
   }),
   A({
     id: 'smelt-mythril',
-    skillId: 'smithing',
+    skillId: 'blacksmithing',
     name: 'Smelt mythril bar',
     description: 'Needs Steel 40 and Mining 20.',
     tier: 4,
-    xp: 26,
+    xp: 6,
     band: 'mythril',
     bandLevel: 1,
     requires: [{ skill: 'mining', level: 20 }],
@@ -737,11 +755,11 @@ export const ACTIONS: ActionDef[] = [
   }),
   A({
     id: 'smelt-adamant',
-    skillId: 'smithing',
+    skillId: 'blacksmithing',
     name: 'Smelt adamant bar',
     description: 'Needs Mythril 40 and Mining 35.',
     tier: 5,
-    xp: 34,
+    xp: 7,
     band: 'adamant',
     bandLevel: 1,
     requires: [{ skill: 'mining', level: 35 }],
@@ -750,57 +768,6 @@ export const ACTIONS: ActionDef[] = [
       { item: 'coal', count: 4 },
     ],
     produces: [{ item: 'adamant_bar', count: 1 }],
-  }),
-  A({
-    id: 'forge-mythril-sword',
-    skillId: 'smithing',
-    name: 'Forge mythril sword',
-    description: 'Needs Mythril 3 and Mining 20.',
-    tier: 4,
-    xp: 39,
-    band: 'mythril',
-    bandLevel: 3,
-    requires: [{ skill: 'mining', level: 20 }],
-    consumes: [{ item: 'mythril_bar', count: 30 }],
-    produces: [{ item: 'mythril_sword', count: 1 }],
-  }),
-  A({
-    id: 'forge-adamant-plate',
-    skillId: 'smithing',
-    name: 'Forge adamant platebody',
-    description: 'Needs Adamant 24 and Mining 35.',
-    tier: 5,
-    xp: 90,
-    band: 'adamant',
-    bandLevel: 24,
-    requires: [{ skill: 'mining', level: 35 }],
-    consumes: [{ item: 'adamant_bar', count: 38 }],
-    produces: [{ item: 'adamant_platebody', count: 1 }],
-  }),
-  A({
-    id: 'forge-steel-legs',
-    skillId: 'smithing',
-    name: 'Forge steel leggings',
-    description: 'Needs Steel 18.',
-    tier: 3,
-    xp: 38,
-    band: 'steel',
-    bandLevel: 18,
-    consumes: [{ item: 'steel_bar', count: 20 }],
-    produces: [{ item: 'steel_legs', count: 1 }],
-  }),
-  A({
-    id: 'forge-mythril-legs',
-    skillId: 'smithing',
-    name: 'Forge mythril leggings',
-    description: 'Needs Mythril 18 and Mining 20.',
-    tier: 4,
-    xp: 58,
-    band: 'mythril',
-    bandLevel: 18,
-    requires: [{ skill: 'mining', level: 20 }],
-    consumes: [{ item: 'mythril_bar', count: 28 }],
-    produces: [{ item: 'mythril_legs', count: 1 }],
   }),
   A({
     id: 'chop-yew',

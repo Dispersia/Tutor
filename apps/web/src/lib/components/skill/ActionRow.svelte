@@ -40,6 +40,7 @@
   const trainable = $derived(a.unlocked && a.affordable)
   const isPrimary = $derived(trainable && a.id === firstTrainableId)
   const made = $derived(a.produces?.[0])
+  const banded = $derived(Boolean(a.band))
   const gate = $derived(actionGate(a))
   const showGate = $derived(!!gate && !a.description.toLowerCase().includes(gate.toLowerCase()))
   const blocked = $derived(trainable ? '' : lockedReason(a, nameOf))
@@ -75,11 +76,15 @@
         {#if blocked && !showGate}
           <span class="text-[11px] text-brass-300">{blocked}</span>
         {/if}
-        <span class="display ml-auto shrink-0 text-sm font-bold" style="color: {accent}"
-          >Lv {a.level}</span
-        >
+        {#if !banded}
+          <span class="display ml-auto shrink-0 text-sm font-bold" style="color: {accent}"
+            >Lv {a.level}</span
+          >
+        {/if}
       </div>
-      <div class="bar mt-1 h-1.5"><i style="width: {a.progress * 100}%"></i></div>
+      {#if !banded}
+        <div class="bar mt-1 h-1.5"><i style="width: {a.progress * 100}%"></i></div>
+      {/if}
       <div
         class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink-400 sm:text-xs"
       >
@@ -88,10 +93,12 @@
         {#if (a.success ?? 1) < 1}
           <span style="color: {ACCENT.ember}">{Math.round((a.success ?? 1) * 100)}% odds</span>
         {/if}
-        {#if a.level >= 100}
-          <span>Max level</span>
-        {:else}
-          <span class="tabular-nums">{a.intoLevel}/{a.forNext} XP to Lv {a.level + 1}</span>
+        {#if !banded}
+          {#if a.level >= 100}
+            <span>Max level</span>
+          {:else}
+            <span class="tabular-nums">{a.intoLevel}/{a.forNext} XP to Lv {a.level + 1}</span>
+          {/if}
         {/if}
         {#if a.effect.value > 0}
           <span style="color: {accent}">+{pct(a.effect.value)} {EFFECT_LABEL[a.effect.kind]}</span>
@@ -153,16 +160,18 @@
         {/if}
         {#if (a.choices ?? []).length}
           <span class="flex items-center gap-1">
-            <span class="text-ink-500">using</span>
+            <span class="text-ink-500">{(a.produces ?? []).length ? 'make' : 'using'}</span>
             <select
               class="field px-1 py-0.5 text-[10px]"
               value={a.choice}
               disabled={busy}
               onchange={(e) => onPickChoice(a, (e.currentTarget as HTMLSelectElement).value)}
-              aria-label="Choose the input"
+              aria-label="Choose what this action makes or uses"
             >
               {#each a.choices ?? [] as ch (ch.id)}
-                <option value={ch.id}>{ch.label}</option>
+                <option value={ch.id} disabled={!ch.unlocked}>
+                  {ch.label}{ch.unlocked ? '' : ` — needs Lv ${ch.level}`}
+                </option>
               {/each}
             </select>
           </span>

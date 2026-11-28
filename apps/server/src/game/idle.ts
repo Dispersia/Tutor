@@ -8,7 +8,7 @@ import {
   rigRunSec,
   rigYields,
 } from '@tutor/core'
-import { ACTIONS, SKILL_BY_ID, type ActionDef, type Cost } from './skills'
+import { ACTIONS, SKILL_BY_ID, actionXp, type ActionDef, type Cost } from './skills'
 
 export { IDLE, rigIntervalSec, rigRunFill, rigRunFull, rigRunGainSec, rigRunSec }
 
@@ -236,4 +236,19 @@ export function extendRig(state: RigState, now: number): RigState {
     runEndsAt: Math.min(base + gained, now + IDLE.maxRunSec * 1000),
     settledAt: now,
   }
+}
+
+const XP_CARRY = '$xp'
+
+export function rigXpPerCraft(action: ActionDef, choiceId?: string): number {
+  const full = actionXp(action, choiceId)
+  return full > 0 ? full / 10 : IDLE.xpPerCraft
+}
+
+export function wholeXp(state: RigState, crafted: number, rate: number): number {
+  if (crafted <= 0) return 0
+  const earned = crafted * rate + (state.remainder[XP_CARRY] ?? 0)
+  const whole = Math.floor(earned)
+  state.remainder[XP_CARRY] = earned - whole
+  return whole
 }

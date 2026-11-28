@@ -97,7 +97,11 @@ export function actionState(
   const missingUnlocksList = missingUnlocks(action, (s) => skillLevelOf(db, userId, s, ctx.levels))
   const consumes = actionConsumes(action, choiceId)
   const missing = consumes.filter((c) => spendableCount(db, userId, c.item) < c.count)
-  const { band, missingBands } = bandGate(action, ctx.bandLevels ?? bandLevelMap(db, userId))
+  const { band, missingBands } = bandGate(
+    action,
+    choiceId,
+    ctx.bandLevels ?? bandLevelMap(db, userId),
+  )
   const { equipOk, equipMissing } = equipGate(db, userId, action)
   return buildState({ missingUnlocksList, missing, band, missingBands, equipOk, equipMissing })
 }
@@ -128,6 +132,7 @@ function buildState(p: StateParts): ActionState {
 
 function bandGate(
   action: ActionDef,
+  choiceId: string | undefined,
   bandLevels: Map<BandId, number>,
 ): { band: BandGate | null; missingBands: BandGate[] } {
   const def = action.band ? BAND_BY_ID.get(action.band) : undefined
@@ -135,7 +140,7 @@ function bandGate(
   const band: BandGate = {
     id: action.band,
     name: def.name ?? action.band,
-    level: bandLevelRequired(action),
+    level: bandLevelRequired(action, choiceId),
     current: bandLevels.get(action.band) ?? 1,
   }
   return { band, missingBands: def.after ? afterGate(def.after, bandLevels) : [] }

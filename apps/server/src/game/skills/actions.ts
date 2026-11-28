@@ -1,10 +1,15 @@
-import { BAND_BY_ID } from '../bands'
+import { BAND_BY_ID, type BandId } from '../bands'
 import type { ActionChoice, ActionDef, Cost, LootEntry, SkillId, UnlockReq } from './types'
 import { ACTIONS } from './actions.data'
 import { SKILLS } from './skills.data'
 
-export function bandLevelRequired(action: ActionDef): number {
-  return action.bandLevel ?? 1
+export function bandLevelRequired(action: ActionDef, choiceId?: string): number {
+  const choice = actionChoice(action, choiceId)
+  return choice?.bandLevel ?? action.bandLevel ?? 1
+}
+
+export function actionXp(action: ActionDef, choiceId?: string): number {
+  return actionChoice(action, choiceId)?.xp ?? action.xp
 }
 
 function requirementLevel(action: ActionDef): number {
@@ -103,4 +108,31 @@ export function actionOdds(action: ActionDef, choiceId: string | undefined, leve
   if (!base || base >= 1) return 1
   const per = (c ? c.successPerLevel : action.successPerLevel) ?? 0
   return Math.min(1, Math.max(0, base + per * (level - 1)))
+}
+
+export interface BandRecipe {
+  action: ActionDef
+  choiceId?: string
+  level: number
+  name: string
+}
+
+export function bandRecipes(bandId: BandId): BandRecipe[] {
+  const out: BandRecipe[] = []
+  for (const action of ACTIONS) {
+    if (action.band !== bandId) continue
+    if (action.choices?.length) {
+      for (const c of action.choices) {
+        out.push({
+          action,
+          choiceId: c.id,
+          level: c.bandLevel ?? 1,
+          name: c.label,
+        })
+      }
+    } else {
+      out.push({ action, level: bandLevelRequired(action), name: action.name })
+    }
+  }
+  return out
 }

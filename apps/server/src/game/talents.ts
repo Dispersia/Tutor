@@ -21,7 +21,13 @@ export interface SynergyDef {
 }
 
 export const SYNERGY: Record<SkillId, SynergyDef> = {
-  mining: { target: 'smithing', kind: 'xp', value: 0.005, name: 'Ore Sense', blurb: 'Smithing' },
+  mining: {
+    target: 'blacksmithing',
+    kind: 'xp',
+    value: 0.005,
+    name: 'Ore Sense',
+    blurb: 'Blacksmithing',
+  },
   woodcutting: {
     target: 'fletching',
     kind: 'xp',
@@ -31,7 +37,13 @@ export const SYNERGY: Record<SkillId, SynergyDef> = {
   },
   fishing: { target: 'cooking', kind: 'xp', value: 0.005, name: "Angler's Eye", blurb: 'Cooking' },
   farming: { target: 'herblore', kind: 'xp', value: 0.005, name: 'Green Thumb', blurb: 'Herblore' },
-  smithing: { target: 'mining', kind: 'yield', value: 0.005, name: 'Deep Veins', blurb: 'Mining' },
+  blacksmithing: {
+    target: 'mining',
+    kind: 'yield',
+    value: 0.005,
+    name: 'Deep Veins',
+    blurb: 'Mining',
+  },
   cooking: { target: 'fishing', kind: 'yield', value: 0.005, name: 'Chumming', blurb: 'Fishing' },
   herblore: { target: 'farming', kind: 'yield', value: 0.005, name: 'Compost', blurb: 'Farming' },
   fletching: {

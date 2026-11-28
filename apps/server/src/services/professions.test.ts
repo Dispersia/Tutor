@@ -178,12 +178,12 @@ test('a mastery capstone needs Lv 50 and a level in the partner profession', () 
   const grandmaster = masteryOptions('mining', 50)[0]!
   const blocked = chooseTalent(db, bus, user.id, grandmaster.id)
   expect(blocked.ok).toBe(false)
-  expect(blocked.error).toContain('smithing 20')
+  expect(blocked.error).toContain('blacksmithing 20')
 
   const pending = view().mastery.pending.find((p) => p.milestone === 50)!
   expect(pending.options.map((o) => o.requires[0]!.met)).toEqual([false, false])
 
-  setSkill(db, bus, user.id, 'smithing', 20)
+  setSkill(db, bus, user.id, 'blacksmithing', 20)
   expect(view().mastery.pending[0]!.options[0]!.requires[0]!.met).toBe(true)
   expect(chooseTalent(db, bus, user.id, grandmaster.id).ok).toBe(true)
 
@@ -198,10 +198,10 @@ test('a mastery capstone needs Lv 50 and a level in the partner profession', () 
   const patron = masteryOptions('mining', 50)[1]!
   const stillBlocked = chooseTalent(db, bus, user.id, patron.id)
   expect(stillBlocked.ok).toBe(false)
-  expect(stillBlocked.error).toContain('smithing 30')
+  expect(stillBlocked.error).toContain('blacksmithing 30')
 
   setSkill(db, bus, user.id, 'mining', 100)
-  setSkill(db, bus, user.id, 'smithing', 50)
+  setSkill(db, bus, user.id, 'blacksmithing', 50)
   expect(chooseTalent(db, bus, user.id, masteryOptions('mining', 100)[1]!.id).ok).toBe(true)
   expect(
     view()

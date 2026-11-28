@@ -5,7 +5,7 @@ export type SkillId =
   | 'woodcutting'
   | 'fishing'
   | 'farming'
-  | 'smithing'
+  | 'blacksmithing'
   | 'cooking'
   | 'herblore'
   | 'fletching'
@@ -114,6 +114,8 @@ export interface ActionChoice {
   table?: LootEntry[]
   successChance?: number
   successPerLevel?: number
+  xp?: number
+  bandLevel?: number
 }
 
 export interface UnlockReq {

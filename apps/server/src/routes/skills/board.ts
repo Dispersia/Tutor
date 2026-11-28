@@ -7,7 +7,9 @@ import {
   actionChoice,
   actionConsumes,
   actionOdds,
+  actionXp,
   actionsForSkill,
+  bandLevelRequired,
   itemValue,
   skillXpForLevel,
   type ActionDef,
@@ -15,7 +17,7 @@ import {
   type SkillDef,
   type SkillId,
 } from '../../game/skills'
-import { MAX_LIVE_RIGS, liveRigCount, type RigState } from '../../game/idle'
+import { MAX_LIVE_RIGS, liveRigCount, rigXpPerCraft, type RigState } from '../../game/idle'
 import type { BandId } from '../../game/bands'
 import type { Bonuses } from '../../game/modifiers'
 import { listEquipment } from '../../db/repo'
@@ -34,6 +36,7 @@ import {
   loadProgress,
   rigRecipe,
   skillLevelOf,
+  type ActionProgress,
   type PlayerCtx,
 } from '../../services'
 import type { Deps } from '../../context'
@@ -89,20 +92,42 @@ function actionView(a: ActionDef, s: SkillDef, d: BoardData) {
   const ap = d.byAction.get(a.id)
   const rig = d.settled.rigs.get(a.id)
   const choiceId = rig?.choice || undefined
+  const level = ap?.level ?? 1
   return {
     ...a,
-    level: ap?.level ?? 1,
-    actionXp: ap?.xp ?? 0,
-    intoLevel: ap?.intoLevel ?? 0,
-    forNext: ap?.forNext ?? skillXpForLevel(1),
-    progress: ap?.progress ?? 0,
-    choice: choiceId ?? a.choices?.[0]?.id ?? '',
+    ...progressView(a, ap, choiceId),
+    choices: choicesView(a, d, level),
     ...recipeView(a, choiceId),
-    success: actionOdds(a, choiceId, ap?.level ?? 1),
+    success: actionOdds(a, choiceId, level),
     effect: { ...s.effect, value: currentEffect(s.effect.kind, d.bonuses, a.id) },
     idle: rigView(a, d, rig),
     ...actionState(d.db, d.userId, a, choiceId, { levels: d.levels, bandLevels: d.bandLevels }),
   }
+}
+
+function progressView(a: ActionDef, ap: ActionProgress | undefined, choiceId: string | undefined) {
+  return {
+    level: ap?.level ?? 1,
+    actionXp: ap?.xp ?? 0,
+    xp: actionXp(a, choiceId),
+    intoLevel: ap?.intoLevel ?? 0,
+    forNext: ap?.forNext ?? skillXpForLevel(1),
+    progress: ap?.progress ?? 0,
+    choice: choiceId ?? a.choices?.[0]?.id ?? '',
+  }
+}
+
+function choicesView(a: ActionDef, d: BoardData, level: number) {
+  if (!a.choices?.length) return undefined
+  const bandLevel = a.band ? (d.bandLevels.get(a.band) ?? 1) : 1
+  return a.choices.map((c) => ({
+    id: c.id,
+    label: c.label,
+    xp: actionXp(a, c.id),
+    level: bandLevelRequired(a, c.id),
+    unlocked: !a.band || bandLevel >= bandLevelRequired(a, c.id),
+    success: actionOdds(a, c.id, level),
+  }))
 }
 
 function recipeView(a: ActionDef, choiceId: string | undefined) {
@@ -115,8 +140,10 @@ function recipeView(a: ActionDef, choiceId: string | undefined) {
 
 function rigView(a: ActionDef, d: BoardData, rig: RigState | undefined) {
   if (!rig) return null
-  const xpPerCraft = a.id === 'distill' ? distillPerCraft(d.db, d.userId) : undefined
-  return idleView(rig, a, d.now, rigRecipe(a, rig.choice || undefined, d), xpPerCraft)
+  const choiceId = rig.choice || undefined
+  const xpPerCraft =
+    a.id === 'distill' ? distillPerCraft(d.db, d.userId) : rigXpPerCraft(a, choiceId)
+  return idleView(rig, a, d.now, rigRecipe(a, choiceId, d), xpPerCraft)
 }
 
 function currentEffect(kind: ModKind, b: Bonuses, actionId: string): number {
@@ -173,7 +200,8 @@ export function gearPayload(deps: Deps, userId: UserId, ctx?: Pick<PlayerCtx, 'l
 export function itemSources(): Record<string, { skillId: SkillId; actionId: string }> {
   const out: Record<string, { skillId: SkillId; actionId: string }> = {}
   for (const a of ACTIONS) {
-    for (const p of a.produces ?? []) {
+    const produced = [...(a.produces ?? []), ...(a.choices ?? []).flatMap((c) => c.produces ?? [])]
+    for (const p of produced) {
       if (!out[p.item]) out[p.item] = { skillId: a.skillId, actionId: a.id }
     }
   }

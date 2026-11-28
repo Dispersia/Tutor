@@ -60,7 +60,8 @@ function setup() {
   return { db, bus, user, sqlite }
 }
 
-const BRONZE_FORGE = ACTION_BY_ID.get('forge-bronze-helm')!
+const BRONZE_HELM = ACTION_BY_ID.get('forge-bronze')!
+const BRONZE_HELM_CHOICE = 'bronze_helm'
 
 test('a band shares one score: XP on any item raises the whole metal (§13.5.3)', () => {
   const { db, bus, user, sqlite } = setup()
@@ -68,11 +69,11 @@ test('a band shares one score: XP on any item raises the whole metal (§13.5.3)'
   const fresh = bandLevelMap(db, user.id)
   expect(fresh.get('bronze')).toBe(1)
   expect(actionState(db, user.id, ACTION_BY_ID.get('smelt-bronze')!).unlocked).toBe(true)
-  expect(actionState(db, user.id, BRONZE_FORGE).unlocked).toBe(false)
+  expect(actionState(db, user.id, BRONZE_HELM, BRONZE_HELM_CHOICE).unlocked).toBe(false)
 
   awardActionXp(db, bus, user.id, { actionId: 'smelt-bronze', amount: bandXpToLevel(10) })
   expect(bandLevelMap(db, user.id).get('bronze')).toBe(10)
-  expect(actionState(db, user.id, BRONZE_FORGE).unlocked).toBe(true)
+  expect(actionState(db, user.id, BRONZE_HELM, BRONZE_HELM_CHOICE).unlocked).toBe(true)
 
   const bronze = bandView(db, user.id).find((b) => b.id === 'bronze')!
   expect(bronze.gearUnlocked).toBeGreaterThan(0)
@@ -93,7 +94,9 @@ test('the next metal opens at band 40, not at a maxed band (§13.5.3)', () => {
   state = actionState(db, user.id, smeltIron)
   expect(state.missingBands).toEqual([])
   expect(state.unlocked).toBe(true)
-  expect(actionState(db, user.id, ACTION_BY_ID.get('forge-iron-sword')!).unlocked).toBe(false)
+  expect(actionState(db, user.id, ACTION_BY_ID.get('forge-iron')!, 'iron_sword').unlocked).toBe(
+    false,
+  )
   sqlite.close()
 })
 
@@ -186,9 +189,9 @@ test('every band has a reagent item and realms grow richer per material (§13.5.
     expect(ITEM_BY_ID.get(band.reagent)).toBeDefined()
     expect(band.gearUnlockLevel).toBe(40)
   }
-  const bronze = ACTION_BY_ID.get('forge-bronze-chest')!
-  const iron = ACTION_BY_ID.get('forge-iron-chest')!
-  expect(iron.xp / 12).toBeGreaterThan(bronze.xp / 8)
+  const bronze = ACTION_BY_ID.get('forge-bronze')!.choices!.find((c) => c.id === 'bronze_chest')!
+  const iron = ACTION_BY_ID.get('forge-iron')!.choices!.find((c) => c.id === 'iron_chest')!
+  expect(iron.xp! / 12).toBeGreaterThan(bronze.xp! / 8)
   expect(loadPlayerCombat).toBeDefined()
 })
 
@@ -244,8 +247,9 @@ test('one level lifts every ore: the odds are per choice, the level is shared (�
 
 test('Smithing forges the band; Jewellery sets a gem of that tier (§13.5.3.1)', () => {
   const { sqlite } = setup()
-  const band = ACTION_BY_ID.get('forge-bronze-band')!
-  expect(band.band).toBe('bronze')
+  const forge = ACTION_BY_ID.get('forge-bronze')!
+  expect(forge.band).toBe('bronze')
+  const band = forge.choices!.find((c) => c.id === 'bronze_band')!
   expect(band.consumes).toEqual([{ item: 'bronze_bar', count: 2 }])
   const set = ACTION_BY_ID.get('set-gems-copper')!
   expect(set.band).toBe('copper')

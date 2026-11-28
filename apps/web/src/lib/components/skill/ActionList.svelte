@@ -72,7 +72,7 @@
       <details class="panel px-2.5 py-2" {open}>
         <summary class="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-0.5 select-none">
           <span class="text-base" aria-hidden="true">{b.icon}</span>
-          <span class="display text-sm font-semibold text-ink-100">{b.name}</span>
+          <span class="display text-sm font-semibold text-ink-100">Crafting {b.name}</span>
           <span class="display text-sm font-bold tabular-nums" style="color: {accent}"
             >Lv {b.level}</span
           >

@@ -110,7 +110,14 @@ export interface ActionDTO {
   missingBands: BandGate[]
   success: number
   table?: { item: string; count?: number; weight: number }[]
-  choices?: { id: string; label: string }[]
+  choices?: {
+    id: string
+    label: string
+    xp: number
+    level: number
+    unlocked: boolean
+    success: number
+  }[]
   choice: string
   equipOk: boolean
   equipMissing: { slot: string; tag: string } | null

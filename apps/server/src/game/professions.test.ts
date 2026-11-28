@@ -59,7 +59,7 @@ test('combat actions are gated by forged/fletched gear', () => {
   const ranged = ACTIONS.find((a) => a.id === 'train-ranged')!
   expect(ranged.equip).toEqual({ slot: 'mainHand', tag: 'bow' })
   expect(ranged.consumes?.some((c) => c.item === 'arrow')).toBe(true)
-  expect(ACTIONS.some((a) => a.id === 'forge-bronze-sword')).toBe(true)
+  expect(ACTIONS.some((a) => a.id === 'forge-bronze')).toBe(true)
   expect(ACTIONS.some((a) => a.id === 'fletch-oak-bow')).toBe(true)
 })
 
@@ -244,7 +244,7 @@ test('items expose equipment slots + tags', () => {
   expect(ITEM_BY_ID.get('oak_shortbow')?.tags).toContain('bow')
   expect(ITEM_BY_ID.get('steel_platebody')?.tags).toContain('armour')
   expect(SKILL_BY_ID.get('mining')?.category).toBe('gathering')
-  expect(SKILL_BY_ID.get('smithing')?.category).toBe('artisan')
+  expect(SKILL_BY_ID.get('blacksmithing')?.category).toBe('artisan')
   expect(SKILL_BY_ID.get('attack')?.category).toBe('combat')
 })
 
@@ -267,10 +267,10 @@ test('actions are listed in progression order: level required, then tier', () =>
     }
   }
 
-  const order = actionsForSkill('smithing').map((a) => a.id)
+  const order = actionsForSkill('blacksmithing').map((a) => a.id)
   const firstIron = order.indexOf('smelt-iron')
   expect(order[0]).toBe('smelt-bronze')
-  for (const a of actionsForSkill('smithing')) {
+  for (const a of actionsForSkill('blacksmithing')) {
     if (a.id.includes('bronze')) expect(order.indexOf(a.id)).toBeLessThan(firstIron)
   }
 })

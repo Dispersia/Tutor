@@ -39,7 +39,7 @@
   </div>
   {#if gear.length === 0}
     <p class="mt-3 text-xs text-ink-400">
-      Craft armour and weapons with Smithing, Leatherworking, Tailoring or Jewelcrafting. Every
+      Craft armour and weapons with Blacksmithing, Leatherworking, Tailoring or Jewelcrafting. Every
       craft rolls its own stats.
     </p>
   {/if}

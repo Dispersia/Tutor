@@ -1,6 +1,6 @@
 import type { UserId } from '../../ids'
 import type { AppEnv, Deps } from '../../context'
-import { ACTION_BY_ID, type ActionDef } from '../../game/skills'
+import { ACTION_BY_ID, actionXp, type ActionDef } from '../../game/skills'
 import { actionState, awardActionXp, completeAction } from '../../services'
 import { guardError, type GuardError } from '../errors'
 
@@ -89,7 +89,7 @@ function runRig(
 ) {
   const award = awardActionXp(deps.db, deps.events, userId, {
     actionId: action.id,
-    amount: action.xp,
+    amount: actionXp(action, choiceId),
   })
   const rig = completeAction(deps.db, deps.events, userId, {
     actionId: action.id,

@@ -23,7 +23,9 @@ import {
   rigRunFill,
   rigRunFull,
   rigRunSec,
+  rigXpPerCraft,
   settleRig,
+  wholeXp,
   type RigRecipe,
   type RigSettle,
   type RigState,
@@ -35,6 +37,7 @@ import {
   actionExpected,
   actionOdds,
   actionRoll,
+  bandLevelRequired,
   type ActionDef,
   type Cost,
 } from '../game/skills'
@@ -42,6 +45,7 @@ import { distillBurn, distillPerCraft, getDistillConfig } from './distill'
 import { consumeItems, grantItems } from './items'
 import { awardAllXp, loadProgress, type ProgressCtx } from './progress'
 import { atomic, inTransaction } from '../db/repo/helpers'
+import { bandLevelMap } from './bands'
 
 export interface IdleRigView {
   actionId: string
@@ -184,9 +188,11 @@ interface Outcome {
 }
 
 function recipeOutcome(ctx: SettleCtx, rig: RigState, action: ActionDef): Outcome {
-  const recipe = rigRecipe(action, rig.choice || undefined, ctx.progress)
+  const choiceId = rig.choice || undefined
+  const recipe = rigRecipe(action, choiceId, ctx.progress)
   const settle = settleRig(rig, recipe, ctx.bank, ctx.now)
-  return { settle, xp: wholeXp(settle.state, settle.crafted) }
+  const rate = rigXpPerCraft(action, choiceId)
+  return { settle, xp: wholeXp(settle.state, settle.crafted, rate) }
 }
 
 function distillOutcome(ctx: SettleCtx, rig: RigState, action: ActionDef): Outcome {
@@ -204,16 +210,6 @@ function persistRig(ctx: SettleCtx, actionId: string, rig: RigState, settle: Rig
 
 function mergeInto(into: Record<string, number>, from: Record<string, number>): void {
   for (const [item, n] of Object.entries(from)) into[item] = (into[item] ?? 0) + n
-}
-
-const XP_CARRY = '$xp'
-
-function wholeXp(state: RigState, crafted: number): number {
-  if (crafted <= 0) return 0
-  const earned = crafted * IDLE.xpPerCraft + (state.remainder[XP_CARRY] ?? 0)
-  const whole = Math.floor(earned)
-  state.remainder[XP_CARRY] = earned - whole
-  return whole
 }
 
 export function rigRecipe(
@@ -379,10 +375,12 @@ function drillResult(
 ): DrillRigResult {
   const perCraft = req.action.id === 'distill' ? distillPerCraft(req.db, req.userId) : undefined
   const recipe = rigRecipe(req.action, powered?.choice || undefined, req.report.progress)
+  const rate = perCraft ?? rigXpPerCraft(req.action, powered?.choice)
+  const idle = powered ? idleView(powered, req.action, req.now, recipe, rate) : null
   return {
     gained: mergeCosts(req.report.gained, strike.gained),
     consumed: mergeCosts(req.report.spent, strike.spent),
-    idle: powered ? idleView(powered, req.action, req.now, recipe, perCraft) : null,
+    idle,
     xp: req.settledXp,
     rigsRunning: liveRigCount(req.report.rigs, req.now),
     maxLiveRigs: MAX_LIVE_RIGS,
@@ -416,6 +414,8 @@ function setRigChoiceTx(
   const action = ACTION_BY_ID.get(actionId)
   if (!action?.choices?.length) return false
   if (!action.choices.some((c) => c.id === choiceId)) return false
+  const bandLevel = action.band ? (bandLevelMap(db, userId).get(action.band) ?? 1) : 1
+  if (bandLevelRequired(action, choiceId) > bandLevel) return false
   const current = settleRigs(db, bus, userId).rigs.get(actionId) ?? newRig()
   setRigState(db, userId, actionId, { ...current, choice: choiceId })
   return true

@@ -12,10 +12,9 @@ import {
 } from '../game/bands'
 import {
   ACTION_BY_ID,
-  ACTIONS,
   ENCHANT_BY_ID,
-  bandLevelRequired,
-  type ActionDef,
+  bandRecipes,
+  type BandRecipe,
   type EnchantDef,
   type ItemDef,
 } from '../game/skills'
@@ -87,8 +86,8 @@ export function bandView(db: Db, userId: UserId, actionXp?: ActionXp): BandView[
 
 function bandViewOf(band: BandDef, xp: number): BandView {
   const info = bandLevelInfo(xp)
-  const gear = ACTIONS.filter((a) => a.band === band.id)
-  const locked = gear.filter((a) => bandLevelRequired(a) > info.level)
+  const gear = bandRecipes(band.id).filter((r) => r.level > 1)
+  const locked = gear.filter((r) => r.level > info.level)
   return {
     id: band.id,
     name: band.name,
@@ -114,10 +113,10 @@ function bandLabels(band: BandDef, level: number) {
   }
 }
 
-function nextUnlock(locked: ActionDef[]): { level: number; name: string } | null {
+function nextUnlock(locked: BandRecipe[]): { level: number; name: string } | null {
   if (!locked.length) return null
-  const next = locked.reduce((m, a) => (bandLevelRequired(a) < bandLevelRequired(m) ? a : m))
-  return { level: bandLevelRequired(next), name: next.name }
+  const next = locked.reduce((m, r) => (r.level < m.level ? r : m))
+  return { level: next.level, name: next.name }
 }
 
 export function accountBandBonuses(db: Db, userId: UserId): BandBonuses {

@@ -35,7 +35,7 @@ export const SKILLS: SkillDef[] = [
   gather('woodcutting', 'Woodcutting', '🪓', 'logs'),
   gather('fishing', 'Fishing', '🎣', 'raw fish'),
   gather('farming', 'Farming', '🌱', 'herbs'),
-  artisan('smithing', 'Smithing', '🔨', 'Smelt bars and forge weapons & armour'),
+  artisan('blacksmithing', 'Blacksmithing', '🔨', 'Smelt bars and forge weapons & armour'),
   artisan('cooking', 'Cooking', '🍳', 'Cook fish into food'),
   artisan('herblore', 'Herblore', '🧪', 'Brew herbs into potions'),
   artisan('fletching', 'Fletching', '🏹', 'Carve logs into bows and arrows'),
