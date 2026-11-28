@@ -1,10 +1,12 @@
-import { toCardId, type UserId } from './ids'
+import { toCardId, type DeckId, type UserId } from './ids'
 import { expect, test } from 'bun:test'
 import { createApp } from './app'
 import type { App, Deps } from './context'
 import { openDb } from './db/client'
 import type { Db } from './db/client'
 import {
+  addCard,
+  createDeck,
   dailyReviewCounts,
   getSrs,
   listCards,
@@ -12,18 +14,12 @@ import {
   listUsers,
   upsertSrs,
 } from './db/repo'
-import type { Role } from './env'
 import { EventBus } from './events'
 import { OpenRouter } from './llm/openrouter'
 import { createFixtureDecks } from './deckFixture'
 import { SpeechSupervisor } from './speech/supervisor'
 
-const defaults: Record<Role, string> = {
-  conversation: 'qwen/c',
-  judge: 'qwen/j',
-  generator: 'qwen/g',
-  translator: 'qwen/t',
-}
+const defaultModel = 'qwen/test'
 
 function makeApp() {
   const { db, sqlite } = openDb(':memory:')
@@ -38,7 +34,7 @@ function makeApp() {
       idleTimeoutMs: 600_000,
       autostart: false,
     }),
-    defaults,
+    defaultModel,
     serverKey: undefined,
     secret: undefined,
     allowRegistration: true,
@@ -82,6 +78,33 @@ async function signup(app: App, db: Db, username = 'alice') {
   return cookie
 }
 
+function seedDueVocab(db: Db, userId: UserId, deckId: DeckId, front: string, back: string): void {
+  const card = addCard(db, userId, {
+    deckId,
+    type: 'vocab',
+    sourceLang: 'en',
+    targetLang: 'zh',
+    front,
+    back,
+    readings: {},
+    payload: { template: 'vocab' },
+    origin: 'curated',
+  })
+  const now = Date.now()
+  upsertSrs(db, userId, card.id, {
+    state: 'review',
+    step: 0,
+    stability: 5,
+    difficulty: 5,
+    reps: 3,
+    lapses: 0,
+    intervalDays: 3,
+    dueAt: now - 1000,
+    lastRating: 3,
+    lastReviewAt: now - 86_400_000,
+  })
+}
+
 type CardRow = { id: string; front: string; back: string }
 async function cardIndex(app: App, cookie: string) {
   const decks = (await (await app.request('/api/decks', auth(cookie))).json()) as {
@@ -97,7 +120,13 @@ async function cardIndex(app: App, cookie: string) {
   return out
 }
 
-type Instance = { exerciseId: string; cardId: string; data?: Record<string, unknown> }
+type Instance = {
+  exerciseId: string
+  cardId: string
+  modality: string
+  sentence?: boolean
+  data?: Record<string, unknown>
+}
 
 function correctAnswer(instance: Instance, card: CardRow): string | string[] {
   if (instance.exerciseId === 'translate.back_to_front') return card.front
@@ -427,6 +456,114 @@ test('a combat drill only ever serves cards from the selected deck', async () =>
     expect(board.instance).toBeTruthy()
     expect(inDeck.has(board.instance!.cardId)).toBe(true)
   }
+  sqlite.close()
+})
+
+test('combat marks sentence cards and hides voice drills when quiet', async () => {
+  const { app, db, sqlite } = makeApp()
+  const res = await app.request(
+    '/api/auth/register',
+    json({ username: 'quiet', password: 'password123' }),
+  )
+  const cookie = res.headers.getSetCookie()[0]!.split(';')[0]!
+  const { user } = (await res.json()) as { user: { id: UserId } }
+  const deck = createDeck(db, user.id, {
+    name: 'Sentences',
+    sourceLang: 'en',
+    targetLang: 'zh',
+    level: 'zhfreq',
+  })
+  const card = addCard(db, user.id, {
+    deckId: deck.id,
+    type: 'phrase',
+    sourceLang: 'en',
+    targetLang: 'zh',
+    front: 'I drink tea.',
+    back: '我喝茶。',
+    payload: {
+      template: 'sentence',
+      tokens: ['我', '喝', '茶', '。'],
+      gloss: 'I drink tea.',
+    },
+    origin: 'curated',
+  })
+  const now = Date.now()
+  upsertSrs(db, user.id, card.id, {
+    state: 'review',
+    step: 0,
+    stability: 5,
+    difficulty: 5,
+    reps: 3,
+    lapses: 0,
+    intervalDays: 3,
+    dueAt: now - 1000,
+    lastRating: 3,
+    lastReviewAt: now - 86_400_000,
+  })
+
+  const start = (await (
+    await app.request('/api/combat/start', auth(cookie, json({ monsterId: 'slime' })))
+  ).json()) as { instance: Instance }
+  expect(start.instance.sentence).toBe(true)
+
+  await app.request('/api/combat/leave', auth(cookie, { method: 'POST' }))
+  await app.request(
+    '/api/settings',
+    auth(cookie, { ...json({ combatQuiet: true }), method: 'PUT' }),
+  )
+  const quiet = (await (
+    await app.request('/api/combat/start', auth(cookie, json({ monsterId: 'slime' })))
+  ).json()) as { instance: Instance }
+  expect(quiet.instance.modality).not.toBe('voice')
+  sqlite.close()
+})
+
+test('a fight rotates through cards and logs each drill', async () => {
+  const { app, db, sqlite } = makeApp()
+  const res = await app.request(
+    '/api/auth/register',
+    json({ username: 'rotator', password: 'password123' }),
+  )
+  const cookie = res.headers.getSetCookie()[0]!.split(';')[0]!
+  const { user } = (await res.json()) as { user: { id: UserId } }
+  const deck = createDeck(db, user.id, {
+    name: 'Words',
+    sourceLang: 'en',
+    targetLang: 'zh',
+    level: 'zhfreq',
+  })
+  seedDueVocab(db, user.id, deck.id, 'hello', '你好')
+  seedDueVocab(db, user.id, deck.id, 'tea', '茶')
+
+  const start = (await (
+    await app.request('/api/combat/start', auth(cookie, json({ monsterId: 'slime' })))
+  ).json()) as { instance: Instance }
+  let instance = start.instance
+  const seen = [instance.cardId]
+  let history: { cardId: string; correct: boolean; prompt: string }[] = []
+
+  for (let i = 0; i < 2; i++) {
+    const hitRes = (await (
+      await app.request(
+        '/api/combat/hit',
+        auth(
+          cookie,
+          json({ exerciseId: instance.exerciseId, cardId: instance.cardId, answer: 'zzz' }),
+        ),
+      )
+    ).json()) as {
+      instance: Instance
+      history: { cardId: string; correct: boolean; prompt: string }[]
+    }
+    history = hitRes.history
+    instance = hitRes.instance
+    seen.push(instance.cardId)
+  }
+
+  expect(new Set(seen.slice(0, 2)).size).toBe(2)
+  expect(history.length).toBe(2)
+  expect(history.every((h) => h.correct === false)).toBe(true)
+  expect(history[0]!.prompt.length).toBeGreaterThan(0)
   sqlite.close()
 })
 

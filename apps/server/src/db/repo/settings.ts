@@ -1,6 +1,5 @@
 import type { UserId } from '../../ids'
 import { and, eq } from 'drizzle-orm'
-import type { Role } from '../../env'
 import type { Db } from '../client'
 import { settings, userSettings } from '../schema'
 
@@ -41,16 +40,19 @@ export function allUserSettings(db: Db, userId: UserId): Record<string, string> 
   )
 }
 
-export function getRoles(
-  db: Db,
-  userId: UserId,
-  defaults: Record<Role, string>,
-): Record<Role, string> {
+export function getModel(db: Db, userId: UserId, defaultModel: string): string {
+  const raw = getUserSetting(db, userId, 'model')
+  if (raw && raw.trim()) return raw
+  return legacyModel(db, userId) ?? defaultModel
+}
+
+function legacyModel(db: Db, userId: UserId): string | undefined {
   const raw = getUserSetting(db, userId, 'roles')
-  if (!raw) return { ...defaults }
+  if (!raw) return undefined
   try {
-    return { ...defaults, ...(JSON.parse(raw) as Record<Role, string>) }
+    const roles = JSON.parse(raw) as Record<string, string>
+    return roles.conversation || roles.judge || roles.generator || roles.translator
   } catch {
-    return { ...defaults }
+    return undefined
   }
 }

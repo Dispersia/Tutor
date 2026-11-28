@@ -6,18 +6,12 @@ import { openDb } from './db/client'
 import { parseInstruction, PLAN_CHUNK } from './deck/generate'
 import type { PlannedCard, Planner, PlanRequest } from './deck/plan'
 import type { PitchFetcher, PitchWord } from './deck/pitch'
-import type { Role } from './env'
 import { EventBus } from './events'
 import type { Fetcher } from './frequency/source'
 import { OpenRouter } from './llm/openrouter'
 import { SpeechSupervisor } from './speech/supervisor'
 
-const defaults: Record<Role, string> = {
-  conversation: 'qwen/c',
-  judge: 'qwen/j',
-  generator: 'qwen/g',
-  translator: 'qwen/t',
-}
+const defaultModel = 'qwen/test'
 
 const FAKE_LIST = ['的 100', '我 90', '你 80', '他 70', '好 60', '是 50', '不 40', '在 30'].join(
   '\n',
@@ -56,7 +50,7 @@ function makeApp(overrides: Partial<Deps> = {}) {
       idleTimeoutMs: 600_000,
       autostart: false,
     }),
-    defaults,
+    defaultModel,
     serverKey: undefined,
     secret: undefined,
     allowRegistration: true,

@@ -474,35 +474,28 @@ invent a diagnosis when the transcript is an unrelated word.
 
 ## 10. LLM subsystem — OpenRouter
 
-### 10.1 Roles (user-selectable, swappable)
+### 10.1 One model, user-selectable
 
 ```
-roles = {
-  conversation: "…",   // live chat / roleplay tutor
-  judge:        "…",   // grades free-form answers + pronunciation
-  generator:    "…",   // creates cards & exercise variants
-  translator:   "…",   // quick word/phrase lookups
-}
+model = "…"   // the OpenRouter model id used for every task
 ```
 
-This mirrors `~/.config/opencode/opencode.json` `model` / `small_model`: a map from
-role → OpenRouter model id, **editable by the user in the app**.
+There is a single model for the whole app: live chat, grading, card and exercise
+generation, and lookups all use it. This mirrors `~/.config/opencode/opencode.json`
+`model`: a single OpenRouter model id, **editable by the user in the app**.
 
-**User picks the model, the app ships defaults.** The Settings screen lets the user
-choose a model per role from OpenRouter's live catalogue, using whatever key they
-have set: `GET /api/models` (filtered by that key's provider preferences, privacy
-settings and guardrails) when a key is present, falling back to the public
-catalogue otherwise. Defaults on first run (all OpenRouter ids, so swapping is one
-click):
+**User picks the model, the app ships a default.** The Settings screen groups the
+model picker with the OpenRouter key box, and the list comes from OpenRouter's live
+catalogue using whatever key is set: `GET /api/models` (filtered by that key's
+provider preferences, privacy settings and guardrails) when a key is present,
+falling back to the public catalogue otherwise. The default on first run is a
+strong general model (e.g. a Qwen3 flagship).
 
-- `conversation` + `judge` → a strong general model (e.g. a Qwen3 flagship).
-- `generator` + `translator` → a cheap/fast model.
-
-Because roles are just ids, a user whose key is provisioned for **DeepSeek**,
-**OpenAI**, **Anthropic**, **Gemini**, etc. can point every role there without any
-code change. We persist the per-role choice in `settings`, validate that the key
-can list the chosen model, and fall back to a default on error. Expose a
-per-role "test" button and show cost/latency so switching is informed.
+Because the model is just an id, a user whose key is provisioned for **DeepSeek**,
+**OpenAI**, **Anthropic**, **Gemini**, etc. can point the app there without any code
+change. We persist the choice in `settings` and fall back to the default when it is
+unset. Different tasks still use different reasoning effort internally, but they
+share the one model.
 
 ### 10.2 Integration
 
@@ -537,6 +530,12 @@ Every prompt is built on the server; the shared pieces live in
   learner asks what something means or writes in their native language, the
   conversation prompt has the tutor explain in that language and add no target
   sentence, or the model appends "carry on" chatter in the language being learned.
+- **A card can be discussed.** The practice result screen offers an inline chat
+  under the result; sending it a `cardId` makes the server attach the card
+  (`cardContext` in `prompts.ts`) to the system prompt, so "expand on this" is
+  answered from the card's own rule, explanation and example. The card is looked
+  up server-side, so the context still lands when the member is on the shared key
+  and the client may not send a system prompt.
 - **There is no account-level target language.** What is practised comes from
   the deck in use — grading reads the card's own language, and the conversation
   takes the active deck's language — while a question about any other language is
@@ -550,10 +549,24 @@ Every prompt is built on the server; the shared pieces live in
   manhua, one sentence per word, grammar as a single-word blank — so the learner
   picks a language and never writes a prompt. A custom deck still passes the
   learner's own text.
-- **A generated batch passes a reviewer the deterministic drills cannot
-  replace.** `deck/review.ts` sends the batch to the judge model and keeps, fixes
-  or drops each card on its meaning, grammar and reading; a fix is applied before
-  the card is stored, and a card the reviewer never mentions is left alone.
+- **Every generated card passes a grammar reviewer before it is stored.** This is
+  not optional and not a flag: `plannerFor` in `deck/planner.ts` wraps the planner
+  in `reviewedPlanner`, so every batch every path produces — first build, growth,
+  retry-missing, grammar examples — is sent to the judge model, and a chat card is
+  reviewed on save (`saveChatCard`). `deck/review.ts` keeps, fixes or drops each
+  card on its meaning, grammar and reading; a fix is applied before the card is
+  stored. When the reviewer cannot run, `reviewCards` drops the batch instead of
+  storing unreviewed cards. The prompt names the traps a general model misses, such
+  as a dropped Korean or Japanese particle (저는 학생이에요, never 저 학생이에요).
+  `scripts/*` that build cards wrap their planner the same way.
+- **A word a card needs is introduced before the card.** The generator sometimes
+  writes a card that uses a word it has not introduced yet, and the n+1 check would
+  drop it. Before accepting a batch, `promoteBlockers` in `deck/build.ts` finds the
+  unmet words a card needs, and if they are later in the deck it moves them in front
+  of the current batch so their own cards are written first. A particle's other form
+  counts as met (`particleAlias` in `deck/context.ts`: 이/가, 을/를, 은/는), so a
+  sentence that uses the allomorph is not treated as reaching ahead. The mechanism
+  is language-general; the alias table is the only per-language part.
 - **A grammar card teaches, it does not just name its point.** `payload.rule`
   names it without the word that fills the blank (the drill shows that line as a
   hint, so it must not give the answer away), `front` names every form of the
@@ -561,8 +574,8 @@ Every prompt is built on the server; the shared pieces live in
   sentences that say what it means, when each form is used and the mistake
   learners make — the intro screen and the graded feedback both read it out.
 - **A word that is itself a grammar point is introduced by its grammar card.**
-  A particle, copula, conjunction, auxiliary or classifier is not a vocabulary
-  item, so the planner writes one grammar card for it — `front` names the point
+  A particle, conjunction, auxiliary or classifier is not a vocabulary item, so
+  the planner writes one grammar card for it — `front` names the point
   and its forms, `back` is the word, `payload.explanation` says how it is used —
   and no vocab card. The build marks that card `payload.intro` (`acceptPlanned`
   in `deck/build.ts`, kept only when the point names its own word and no vocab
@@ -585,7 +598,12 @@ Every prompt is built on the server; the shared pieces live in
   (`attachGrammarExamples` in `deck/build.ts`). A card that still lacks one is
   filled in the background the first time it is served, so the drill never waits
   on the model (`fillGrammarTeaching` in `deck/grammarExamples.ts`); until then
-  the intro falls back to a sentence built from the card's own prompt.
+  the intro falls back to a sentence built from the card's own prompt. A copula is
+  the exception: Korean 이에요/예요 and Japanese です get a **vocab** card, because a
+  copula's own blank needs a particle the learner may not have met yet, and a
+  grammar card whose prompt reaches forward is dropped — so the copula is taught as
+  a word and the particle cards that need it can be shown (see `PLAN_SYSTEM` in
+  `deck/planPrompt.ts`).
 - **A language's traps are named, not assumed.** For Chinese the planner is told
   that 這/那 are not places and 來/去 need one (`motionRule`), and the build drops
   a sentence that still writes 來這/去那 (`motionWithoutPlace` in
@@ -769,6 +787,12 @@ swap lands on the token that shares the longest suffix and closest length with
 the replacement, so a weekday card offers 本日は土曜日です beside 本日は金曜日です
 instead of four unrelated words.
 
+**Every drill has one right answer.** A distractor must change what the sentence
+says, never answer the gloss as well: the planner and the reviewer are told to
+write the gloss so it names the intended meaning — "the Chinese language", not
+"Chinese", which 中國 and 漢語 both seem to satisfy — and to drop the card when no
+wording separates the two words.
+
 **Listening and speaking are sentence-only.** `type_listen` and `speak_word`
 support a card only when it is an utterance (`isUtterance` in
 `exercises/payload.ts`: the card's type is `phrase`), never a single word — a word
@@ -916,7 +940,7 @@ The action — `Mine copper` — is also the unit that **levels up**; see below.
 | Group | Professions |
 | --- | --- |
 | Gathering | Mining, Woodcutting, Fishing, Farming |
-| Artisan | Smithing, Cooking, Herblore, Fletching, Runecrafting, Jewelcrafting, Leatherworking, Tailoring |
+| Artisan | Blacksmithing, Cooking, Herblore, Fletching, Runecrafting, Jewelcrafting, Leatherworking, Tailoring |
 | Support | Enchanting, Thieving, Agility |
 | Combat | Attack, Strength, Ranged, Magic |
 
@@ -925,7 +949,7 @@ them, combat consumes gear. Enchanting is the second-order artisan: it binds cut
 (Jewelcrafting) and runes (Runecrafting) into amulets, robes and blessed blades for Magic:
 
 ```
-Mining ──ores/essence──► Smithing ──bars──► weapons & armour ──► Attack/Strength
+Mining ──ores/essence──► Blacksmithing ──bars──► weapons & armour ──► Attack/Strength
   └────► Runecrafting ──runes──► Magic
 Woodcutting ──logs──► Fletching ──bows + arrows──► Ranged
 Fishing ──fish──► Cooking ──food──► combat
@@ -935,7 +959,7 @@ combat drops ──hides/bones/gems──► Jewelcrafting
 ```
 
 **Recipes can gate on a second profession.** An action's `requires` is a list, so a
-tier-4 bar needs both the Smithing level *and* the Mining level that fed it, and a super
+tier-4 bar needs both the Blacksmithing level *and* the Mining level that fed it, and a super
 attack potion needs Herblore *and* Farming. The result is a web, not a row: to reach
 tier 5 you train two professions, and each one's output is the other's input.
 
@@ -990,8 +1014,8 @@ this number. `accountLevel()` in `apps/server/src/services/board.ts` computes it
   milestone (a free respec).
 - **Synergy talents are how the professions build off each other.** A synergy
   talent feeds a bonus into *another* profession, **scaled by the owning
-  profession's own derived level**. Mining's *Ore Sense* gives Smithing +0.5% XP
-  per Mining level; Smithing's *Deep Veins* gives Mining +0.5% yield per Smithing
+  profession's own derived level**. Mining's *Ore Sense* gives Blacksmithing +0.5% XP
+  per Mining level; Blacksmithing's *Deep Veins* gives Mining +0.5% yield per Blacksmithing
   level; Magic's *Arcane Study* feeds Enchanting, and so on for all 19. `Mod`
   carries the link (`{ kind, value, skill: target, synergy: owner }`) and
   `computeBonuses` resolves it against `skillLevelsFrom(actionLevels)`, so the gift
@@ -1017,7 +1041,7 @@ All effects aggregate through `computeBonuses(actionLevels, talents)`.
 
 **Equipment & combat:** the paper doll has 13 slots — head, neck, chest, waist,
 legs, feet, hands, ring 1, ring 2, trinket 1, trinket 2, main hand and off hand.
-Rings and trinkets share a slot family, so any ring fits either finger. Smithing
+Rings and trinkets share a slot family, so any ring fits either finger. Blacksmithing
 forges plate weapons and armour for melee, Leatherworking makes leather for ranged,
 Tailoring weaves cloth for magic, and Jewelcrafting/Enchanting make jewellery. A fight
 uses **whatever you have equipped** — you never pick a weapon or a skill. The
@@ -1082,8 +1106,21 @@ buffs are what make the next rung winnable, and the top rung is tuned against a
 fully stacked player. Combat drills are **review only**: a fight never
 introduces a new card, it drills cards that already have a spaced-repetition state
 (due ones first). Drills run as a **time attack**: the first drill waits for a
-Start click, then each drill gets 20 seconds and the next drill's clock starts as
-soon as the previous exchange resolves. A timeout counts as a miss. **The monster
+Start click, then each drill gets 10 seconds and the next drill's clock starts as
+soon as the previous exchange resolves. An utterance — a sentence card
+(`isUtterance`) — gets 20 seconds, since building or typing a whole sentence takes
+longer. A timeout counts as a miss. Listening and speaking drills can be turned
+off for combat alone with the **No audio drills** setting (`combatQuiet`); the
+fight then serves text drills only.
+
+A fight **walks the review queue in most-needed order without repeating a card**:
+the drill just served is excluded from the next pick, and only when every review
+card has been seen does the fight start a fresh pass (Anki extra-study style).
+That is what stops the same card coming back forever — a combat hit never writes
+SRS, so the queue would otherwise pick one card again and again. Each drill,
+right or wrong, is appended to the encounter's `history_json`; the client shows a
+one-second reveal (✓/✗ and the answer) after every exchange, and the end screen
+renders the whole fight as a compact review list. **The monster
 lands a blow on every exchange** — whether you strike it, miss, or run out of time
 — for `monster.damage − armour` (min 1). A drill you answer **correctly** also lands your own hit for
 `playerPower = (3 + skillLevel*1.5 + weaponPower + primary*0.5) * (1 + damageBonus + mastery)`,
@@ -1153,30 +1190,32 @@ be rebalanced later without rewriting anyone's bank.
 **The curves.** The *rate* is a saturating exponential; the *run length* is a
 **straight, equally-stepped climb**. Both are tunable in `game/idle.ts` (`IDLE`
 constants): the first drill is slow and short, a long-lived action approaches a
-**10-second ceiling** (the default cap; talents will lower it), and **25 completions
+**10-second ceiling** (the default cap; talents will lower it), and **15 completions
 buy the full 3 hours** — every completion before that adds the same slice of time.
 
 ```
 intervalSeconds(c, tier) = tierFactor(tier) · (10 + 10 · 2^(−c/10))  // 20s → 10s per item
-runSeconds(c)            = 600 + (10800 − 600) · min(c−1, 24)/24     // 10 min → 3 h at c=25
+runSeconds(c)            = 600 + (10800 − 600) · min(c−1, 14)/14     // 10 min → 3 h at c=15
 tierFactor(tier)         = 1 + 0.35·(tier − 1)                       // tier 1 ×1 … tier 5 ×2.4
-xpPerCraft               = 0.9                                       // action XP per completed craft
+xpPerCraft(action, item) = actionXp(action, item) / 10               // action XP per completed craft
 ```
 
 **A live run earns XP too.** A drill hands over the action's `xp`; while a run is
-alive the rig also pays `IDLE.xpPerCraft` for **every craft it completes on its
+alive the rig also pays **`actionXp / 10` for every craft it completes on its
 own** (a gathering rig every item, an artisan every transformation), credited
 through the same `awardActionXp` path so talent XP bonuses apply. So a machine
 left running levels its profession the same way drilling does, just by the clock —
 that is what makes "leave it running and come back" pay in levels, not only in ore.
-`settleAll` accrues it in the same closed-form pass as the items (a completion
-count already *is* the craft count, so nothing new is stored), and the action XP
-curve was raised and steepened for the idle era (see §13.5: ~84.6k XP to cap an
-action). `xpPerCraft` is `0.9`, so a full 3-hour maxed run pays ~0.95k XP — enough
-that the machines carry most of the leveling, but capping an action takes ~89 such
-runs rather than a couple. At one maxed tier-1 rig that puts level 60 around **60
-hours**, and level 100 around 260, with talent XP bonuses meant to shorten the climb
-later.
+Because the rate tracks the action's own XP, a deep, rewarding action pays more per
+item and the cheap feeder actions (a bar, a log) pay little — the same rule the drill
+follows. `settleAll` accrues it in the same closed-form pass as the items (a
+completion count already *is* the craft count, so nothing new is stored), and the
+action XP curve was raised and steepened for the idle era (see §13.5: ~84.6k XP to
+cap an action). A typical tier-1 action (xp ~9) pays the old flat `0.9`, so a full
+3-hour maxed run pays ~0.95k XP — enough that the machines carry most of the
+leveling, while deeper actions (up to adamant, xp ~57) pay proportionally more. At
+one maxed tier-1 rig that puts level 60 around **60 hours**, and level 100 around
+260, with talent XP bonuses meant to shorten the climb later.
 
 **Tier slows the rig, not the run.** Higher-tier actions run proportionally slower
 per item (`tierFactor`) but keep the same run length, so deep content (adamant,
@@ -1185,9 +1224,9 @@ window is about how long you can be away, and that is the same for everyone. The
 table below is tier 1; multiply the interval by `tierFactor` for deeper rigs.
 
 **A drill tops the run up, it does not refill it.** Each completion **adds one
-equal step** to the run you already have (`extendRig` adds `rigRunSec / 24` — the
+equal step** to the run you already have (`extendRig` adds `rigRunSec / 14` — the
 first drill starts the 10-minute run, every drill after adds the same slice). A
-steady chain therefore climbs `10 min → 3 h` by the 25th completion, but a rig you
+steady chain therefore climbs `10 min → 3 h` by the 15th completion, but a rig you
 let drain is only topped up by that one step: drilling a long-lived rig with 20
 minutes left buys ~27 minutes, not another night. The end is clamped to `now + maxRunSec`,
 so the run can never exceed the ceiling however fast you drill, and `settleRig`
@@ -1195,12 +1234,12 @@ re-clamps on every read. (Basing the run on a lifetime count instead — setting
 end outright to `rigRunSec(completions)` — meant any single drill snapped a
 drained rig all the way back to its ceiling, which is what a "top up" must not do.)
 
-| completions | 1 | 10 | 25 | 50 | 100 | 300 |
+| completions | 1 | 5 | 10 | 15 | 50 | 100 | 300 |
 | --- | --- | --- | --- | --- | --- | --- |
-| one item every | 19.3s | 15.0s | 11.8s | 10.3s | 10.0s | 10.0s |
-| a run lasts | 10m | 1.2h | 3h | 3h | 3h | 3h |
-| items per run | 31 | 295 | 918 | 1,047 | 1,079 | 1,080 |
-| XP per run | 28 | 265 | 826 | 942 | 971 | 972 |
+| one item every | 19.3s | 17.1s | 15.0s | 13.5s | 10.3s | 10.0s | 10.0s |
+| a run lasts | 10m | 59m | 2.0h | 3h | 3h | 3h | 3h |
+| items per run | 31 | 206 | 477 | 798 | 1,047 | 1,079 | 1,080 |
+| XP per run | 28 | 185 | 429 | 718 | 942 | 971 | 972 |
 
 **The fill is visible.** A rig's view carries how **full** the run is —
 `runProgress` (0 → 1, the run's remaining time against the 3-hour cap) and a
@@ -1235,7 +1274,7 @@ power the two you want and leave them running.
 
 **Settlement order is fixed and deterministic.** `settleAll` walks every action in
 one canonical order — `gathering → support → artisan → combat` — against a single
-mutable bank, so a mining run's output is available to a smithing run in the *same*
+mutable bank, so a mining run's output is available to a blacksmithing run in the *same*
 pass. The order is part of the contract: same inputs, same bank, every time.
 
 **Why this is fast.** `settleAll` is `O(actions)` = **67** rows of pure arithmetic.
@@ -1345,10 +1384,21 @@ covers only while the app is open.
 Gear runs along a **material axis** — bronze → iron → steel → mythril → adamant —
 and each material is a **tier band**, not a skill per item. A band owns **one**
 level track: its recipes unlock at thresholds *inside* the band, so Bronze is a
-single progress bar (bars at 1, boots at 6, plate at 12, …), shown on the actions
-page as a **dropdown** that expands to the whole bronze set. Making any bronze
-item feeds the same bronze score — you never level a dozen near-identical actions
-to move on.
+single progress bar (boots at 8, a shield at 14, the chestplate at 24, …), shown
+on the actions page as a **Crafting Bronze** row whose dropdown expands to the
+whole bronze set. An item carries **no level of its own** — making any bronze item
+feeds the same *Crafting Bronze* score, so you never level a dozen near-identical
+actions to move on.
+
+**One bar rig, one forge rig per band.** Smelting the metal is its own action (one
+per bar tier), so a band's rigs are two: the **bar smelter** and the **forge**.
+The forge holds the whole band as *choices* — you pick which piece it is making
+(the same dropdown), and **changing the pick retargets the running rig**: its run
+and its craft counter carry over, so switching from boots to a helm only changes
+what the next crafts produce, never restarts it. Bars pay little XP and each item
+pays more than the metal in it (`actionXp` scales with the material), so the base
+smelt barely moves the band while the gear carries it. This is why the shop carries
+no per-item level: `forge-<band>` is the band, and its level *is* the band's.
 
 **All of a band's gear unlocks by ~level 40; the band still runs to 100.** The
 front half (1–40) hands out the tier's equipment. The back half (40–100) is why the
@@ -1397,8 +1447,8 @@ a skilled prospector wastes less. The same odds fold into an idle rig's rate. Be
 it is one action, *every* ore you prospect raises the **same** level.
 
 The gems then flow: `Cut … gems` is **one action per tier** (pick any rough gem of the
-tier), and the cut gem has three uses — **set** it into a metal band (Smithing's
-`forge-*-band` + the gem → a ring whose stat is the gem's type), **craft** it into
+tier), and the cut gem has three uses — **set** it into a metal band (Blacksmithing's
+`forge-<band>` band choice + the gem → a ring whose stat is the gem's type), **craft** it into
 better jewellery, or **crush** it to **dust** for Enchanting. Dust is the gem-side
 enchant currency: it stamps that gem's stat onto any crafted piece, alongside the
 band reagents that stamp a band's signature stat. Both halves run on the tier bands
@@ -1421,6 +1471,11 @@ value first**. The rig then transforms marked stock, one item per craft, into th
 family essence and the value-scaled XP, clamped by the bank: it stops when the marked
 items run out. Because it only burns what you marked, it can never run away, and the drill
 still pays the action's flat XP on top.
+
+The Distill panel carries its own **Start** button that takes you straight to the action's
+drill: completing it powers the rig like any other, one item per interval (20s falling to
+10s as the action levels) toward the same 3-hour cap, stopping when the queue empties.
+**Stop** ends the run and frees its slot.
 
 **Enchants** are catalogued **by slot** (`ENCHANTS`) and unlocked at Enchanting levels
 — all chest enchants sit together, so you unlock +stamina at Lv 3 and +strength at Lv
@@ -1506,7 +1561,12 @@ graduation — is ours (`apps/server/src/game/srs.ts`).
 - **The daily budget is a goal, not a wall.** Hitting the day's new/review cap does
   not stop practice while the deck still has something to give: the next `next`
   call raises today's allowance for the kind that is blocked and serves the card,
-  so a motivated learner keeps getting new words instead of an early "done". The
+  so a motivated learner keeps getting new words instead of an early "done". What
+  is blocked is read from the same **study item** the picker would serve — a step
+  of a word plus its sentences, not a single card face — so a due sentence whose
+  word is not due can never mask a fresh word behind an exhausted new budget. The
+  allowance is raised to clear the day's used count rather than by one, so the item
+  is served on the same press even when that count already ran past the cap. The
   header stays honest — `newRemaining` climbs by one each time. "Done" now means
   the deck itself is finished (nothing due, no new words), and "study more"
   remains for a targeted drill that the budget is holding back.
@@ -1550,6 +1610,13 @@ typing. The full word order is computed once and stored in the deck's settings,
 so the path is deterministic and the register is everyday, spoken, manga/manhwa/
 manhua `pathInstruction` — never exam language.
 
+**The sentence is a face of its word, not a second thing to learn.** The vocab card
+and its sentence share one schedule (`srv/game/studyItem.ts` groups a deck's cards by
+`payload.step`, the word's position, and treats the group as one study item). Day one
+asks the word and then its sentence; each later review asks the item once and
+alternates which face is shown, so a word is never two separately-scheduled new
+cards.
+
 **It grows itself.** When a member has seen all but **3** of the deck's cards,
 `srv/deck/autoGrow.ts` (`maybeAutoGrow`, fired from the review path) starts a
 background build of the next 10 words with the same instruction and the words
@@ -1566,12 +1633,23 @@ again. `persistOne` is the last line of defence: it refuses a second card with
 the same template and text in a deck, so a word the generator repeats can never
 become a duplicate "new" card.
 
-**Every card is reviewed before it is saved.** After the generator returns a
-batch, `srv/deck/review.ts` runs it past the judge model: each card is checked for
-a correct meaning, grammatical and natural target text and a correct reading, and
-is kept, fixed (a wrong reading or meaning) or dropped. It is the card-side twin
-of grading each recorded clip before it is stored (§9.2); the deterministic
-`verifyCard` drills run on top of it.
+**A rebuild keeps the words' progress.** Deleting a deck or its cards does not
+throw the schedule away: `deleteCardHistory` (`srv/db/repo/decks.ts`) moves each
+card's SRS row to a carry id keyed by `carry:<lang>:<word>` (`rekeySrs`,
+`srv/db/repo/srs.ts`), and `addCard` hands it back to the next card built for that
+word. So the path scripts (`scripts/rebuild-sentences.ts`, `tmp/make-paths.ts`) and a
+deck the member deletes and rebuilds end with the same words at the same stage
+instead of starting them from scratch.
+
+**Every card is reviewed before it is saved, on every path.** `srv/deck/review.ts`
+runs each batch past the judge model: every card is checked for a correct meaning,
+grammatical and natural target text and a correct reading, and is kept, fixed (a
+wrong reading or meaning) or dropped. The review is part of the planner
+(`reviewedPlanner` in `srv/deck/planner.ts`), so first build, growth, retry-missing
+and grammar examples all get it, and a chat card is reviewed on save; a review that
+cannot run drops the batch rather than storing an unchecked card. It is the
+card-side twin of grading each recorded clip before it is stored (§9.2); the
+deterministic `verifyCard` drills run on top of it.
 
 **The word list lives in a dictionary, not in the deck.** Each language has a
 lexicon at `$TUTOR_DATA_DIR/lexicon/<lang>.json` — `{ "<word>": { rank, reading,
@@ -1579,7 +1657,12 @@ meaning } }` — built once by `scripts/build-lexicon.ts` (`srv/deck/lexicon.ts`
 reads it, `srv/deck/lexiconBuild.ts` builds it). The rank *is* the path order: the
 curated seed, then the words harvested from the decks we already had, then the
 frequency list. The reading and meaning come from those same decks and the
-curated lists, and the model fills the meanings still missing, in rank order. A
+curated lists, and the model fills the meanings still missing, in rank order. The
+Korean curated list (`curatedWords` in `srv/deck/lexiconBuild.ts`) supplies the
+particle meanings the frequency source gets wrong or omits (이/가, 을/를, 은/는,
+에), so the planner writes grammar cards for them instead of treating them as
+content words, and the Korean path seed (`KO_PATH_FIRST` in `srv/deck/path.ts`)
+places 이, 을 and 에 before the verbs whose sentences need them. A
 path deck then stores only its `cursor` into that order, so the words are written
 down once and every lookup is a map access: the planner is handed the correct
 reading and meaning as `hints` (§10.3) and growth reads the order straight from
@@ -1671,8 +1754,9 @@ routes and the combat drill both read them):
   more"** override (`study.extraToday`) raises today's allowance without touching
   the standing settings — Anki's custom study.
 - **Learning steps** — `learningSteps` (default `1, 10` minutes, Anki's default).
-  These decide how many times a brand-new card repeats before it graduates: it is
-  answered, comes back once, then graduates, so it is done for that first day.
+  These decide how many times a brand-new word repeats before it graduates: the
+  vocab card is asked, its sentence comes back as the second ask, then the item
+  graduates, so the word is done for that first day.
 - **Auto-reinforce** — `autoReinforce` (default on). When a card reaches
   `REINFORCE_LAPSES` lapses, `deck/reinforce.ts` asks the planner for one extra
   sentence/grammar card that practises the same word using only words already met
@@ -1787,28 +1871,50 @@ keyboard, automatically.
   English and the other latin-script languages). `imeFor(lang, { variant })` picks
   one, so a new language is a new engine file plus a registry line — the same
   extensibility promise as exercises.
+- **Keys act on touch-down, not click.** Each key fires on `pointerdown` with
+  `touch-action: none`, so a fast tap registers on contact instead of waiting for
+  the browser's click and gesture disambiguation — the cause of dropped
+  keystrokes when typing quickly on a phone. The candidate bar keeps `click` so
+  it can still be panned sideways.
+- **The caret is the composition boundary.** An engine's state is `value` (the
+  committed text *before* the caret), the open composition (`preedit`/`buffer`)
+  and a `tail` (the committed text *after* it), and the field renders
+  `value + preedit + buffer + tail`. Tapping into the sentence moves the caret, so
+  the next key inserts there and backspace deletes the character before the caret
+  instead of the last one; tapping while a composition is open commits it first.
+  The field stays `readonly` (the OS keyboard never opens), so the caret is put
+  back by hand after each key with `setSelectionRange`. Paste and text selection
+  are still unavailable.
 - **The keyboard is a Gboard-style bottom sheet**: full width, sitting on the
-  bottom edge with a hide button. Keys sit on a fixed column grid so they are the
-  same width in every row; the third row carries shift and backspace, and shift
-  reveals the doubled Korean jamo (ㅃㅉㄸㄲㅆㅒㅖ) instead of a fourth row. While it
-  is open it reserves the same height under the page, so the whole card scrolls
-  above it; hiding it scrolls the page back to the bottom. **Enter commits first,
+  bottom edge with a hide button (⌄) pinned at the **top right** of the suggestion
+  strip, where Gboard keeps it, so the bottom row stays for typing. Keys sit on a
+  fixed column grid so they are the same width in every row; the third row carries
+  shift and backspace, and shift reveals the doubled Korean jamo (ㅃㅉㄸㄲㅆㅒㅖ)
+  instead of a fourth row. The bottom row is the `?123` punctuation key on the
+  left, a **wide space bar**, then Enter (and backspace on the symbols page). The
+  sheet carries a little padding under the last row so the keys are not flush
+  against the bottom edge of the phone. While it is open it reserves the same
+  height under the page, so the whole card scrolls above it; hiding it scrolls the
+  page back to the bottom. **Enter commits first,
   then submits**: while a preedit or candidate bar is open it commits the
   composition, otherwise it submits the surrounding form — the on-screen key and a
   hardware Enter do the same thing. The enter key vibrates like the rest, and
   submitting closes the sheet at once instead of waiting for the grade reply, so
   the next screen is seen whole; after it closes a one-second tap guard
   (`lib/tapGuard.svelte.ts`) swallows stray taps while the bottom tab bar is
-  uncovered.
+  uncovered. It cancels clicks in that bottom strip rather than covering it with
+  an invisible layer, so a drag that starts there still scrolls the page — an
+  overlay would eat the first scroll gesture instead.
 - **The space bar is the first tone.** On the Chinese keyboard space enters the
   **first tone** (一聲, `ˉ`) instead of a space — Mandarin has none — so Enter is
   the commit key there. The other engines keep space as a space.
-- **Numbers and punctuation live on a second page.** A `?123` key swaps the
-  letter rows for a symbols page — numbers across the top, then that language's
-  marks (Chinese `，。、？！`, Japanese `、。？！`, Korean and the latin scripts
-  `.,?!¿¡`) — and a key labelled with the script (`ㄅㄆ`, `かな`, `한글`, `ABC`)
-  swaps back. Tapping a mark commits the open composition and appends it, and a
-  mark typed on a hardware keyboard does the same.
+- **Numbers and punctuation live on a second page.** A `?123` key (bottom left,
+  next to the space bar) swaps the letter rows for a symbols page — numbers across
+  the top, then that language's marks (Chinese `，。、？！`, Japanese `、。？！`,
+  Korean and the latin scripts `.,?!¿¡`) — and a key labelled with the script
+  (`ㄅㄆ`, `かな`, `한글`, `ABC`) swaps back. Tapping a mark commits the open
+  composition and appends it, and a mark typed on a hardware keyboard does the
+  same.
 - **Conversion candidates come from the server** (`POST /api/ime/candidates`,
   `apps/server/src/ime/candidates.ts`). The gateway already holds the
   dictionaries, so the Mac does the heavy part: a reverse index of the MOE
@@ -1828,6 +1934,14 @@ keyboard, automatically.
   candidates the picker replaces the composition with; the word varied is the last
   one with any alternatives, so a trailing particle still lets the word before it
   be re-picked, and a lone particle offers nothing but kana.
+- **Tones can be required.** A per-member setting (Settings → *Mandarin tones*,
+  `strictTone` on `/api/settings`) makes the Chinese conversion match tones
+  exactly: a bare syllable stays Zhuyin until its tone is typed, so ㄋㄧ no longer
+  offers 你 and the learner has to recall the tone before the character appears.
+  An unmarked first tone counts as complete (ㄇㄚ still gives 媽), because the MOE
+  readings write 一聲 without a mark. The server reads the setting on every
+  request, so both the on-screen and the physical keyboard honour it; Japanese and
+  the other engines are untouched.
 - **Japanese conversion can be a real mozc server** (`apps/server/src/ime/mozc.ts`).
   When `TUTOR_MOZC_SERVER` and `TUTOR_MOZC_HELPER` point at a locally built
   `mozc_server` and `mozc_emacs_helper`, the server spawns both and drives the
@@ -1836,8 +1950,12 @@ keyboard, automatically.
   per-segment choices). mozc builds for macOS with its own `--config=oss_macos`
   Bazel target; the only change is that the macOS server registers its Mach port
   with `bootstrap_register` instead of the launchd-only `bootstrap_check_in`, so
-  it runs as a plain child process. With neither variable set, the built-in
-  converter above is used.
+  it runs as a plain child process. mozc keeps one server per user, so when one
+  already owns the profile lock the module's spawned child exits at once; the
+  module detects that and reuses the running server. Only the first request in a
+  process that had to start a server waits for it there, and every conversion
+  after that is a single S-expression attempt with no per-request retry loop.
+  With neither variable set, the built-in converter above is used.
 - **Why not bundle librime/mozc as WASM.** mozc has no browser build, librime's
   WASM port needs a multi-MB schema the PWA would have to fetch, and libhangul
   composition is algorithmic anyway. The app's own dictionaries are already
@@ -1853,9 +1971,10 @@ keyboard, automatically.
   the on-screen keyboard hidden (the IME owns the field; the soft keyboard is
   optional). Keys the map does not know, and OS-IME composing keys, pass through.
 - **Haptics.** Every key press vibrates at the member's chosen intensity
-  (`lib/haptics.svelte.ts`); the Settings → Keyboard slider goes from Off (the
-  lowest position) to Very strong. `navigator.vibrate` is Android-only, so iOS
-  ignores it.
+  (`lib/haptics.svelte.ts`) — letters, backspace, space, enter, shift, the
+  symbols toggle, the hide button and candidate picks alike; the Settings →
+  Keyboard slider goes from Off (the lowest position) to Very strong.
+  `navigator.vibrate` is Android-only, so iOS ignores it.
 
 ---
 

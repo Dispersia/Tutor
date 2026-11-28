@@ -45,7 +45,7 @@ function appWith(serverKey: string | undefined) {
       idleTimeoutMs: 600_000,
       autostart: false,
     }),
-    defaults: { conversation: 'c', judge: 'j', generator: 'g', translator: 't' },
+    defaultModel: 'test-model',
     serverKey,
     secret: undefined,
     allowRegistration: true,

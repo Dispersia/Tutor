@@ -43,8 +43,8 @@ history — is the claim a neighboring language app could not truthfully copy.
   requires a secure context).
 - Speech models are loaded on demand and **unload when idle** so the machine
   gets its RAM back; members see a brief "waking up" state.
-- Each member supplies or inherits an OpenRouter key; roles (conversation,
-  judge, generator, translator) can use different models.
+- Each member supplies or inherits an OpenRouter key; one model, picked next to the
+  key, is used for conversation, grading, generation and lookups.
 - Daily loop: streak, XP, daily goal, then a next exercise chosen by the
   curriculum; longer sessions go to chat/voice conversation.
 - Practice spans the language the member is learning (Mandarin, Japanese and

@@ -1,6 +1,6 @@
 import { env } from '../apps/server/src/env'
 import { openDb } from '../apps/server/src/db/client'
-import { getRoles, getUserSetting } from '../apps/server/src/db/repo'
+import { getModel, getUserSetting } from '../apps/server/src/db/repo'
 import { decryptSecret } from '../apps/server/src/auth'
 import { OpenRouter } from '../apps/server/src/llm/openrouter'
 import type { CharacterVariant } from '../apps/server/src/frequency/source'
@@ -79,7 +79,7 @@ async function main(): Promise<void> {
     console.error('no OpenRouter key (user or server) — set OPENROUTER_API_KEY')
     process.exit(1)
   }
-  const model = modelOverride ?? getRoles(db, first.userId, { ...env.defaultRoles }).judge
+  const model = modelOverride ?? getModel(db, first.userId, env.defaultModel)
   console.log(`sweeping ${chosen.length} deck(s) with ${model}${dry ? ' (dry run)' : ''}`)
   const or = new OpenRouter(key, undefined)
   for (const deck of chosen) await sweepDeck({ db, run, or, model, deck, dry, concurrency, limit })

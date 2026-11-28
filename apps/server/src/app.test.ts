@@ -2,17 +2,11 @@ import { afterAll, beforeAll, expect, test } from 'bun:test'
 import { createApp } from './app'
 import type { App, Deps } from './context'
 import { openDb } from './db/client'
-import type { Role } from './env'
 import { EventBus } from './events'
 import { OpenRouter } from './llm/openrouter'
 import { SpeechSupervisor } from './speech/supervisor'
 
-const defaults: Record<Role, string> = {
-  conversation: 'qwen/c',
-  judge: 'qwen/j',
-  generator: 'qwen/g',
-  translator: 'qwen/t',
-}
+const defaultModel = 'qwen/test'
 
 let stub: { url: string; stop: () => void }
 
@@ -85,7 +79,7 @@ function makeApp(allowRegistration = true, serverKey: string | null = 'test-key'
       idleTimeoutMs: 600_000,
       autostart: false,
     }),
-    defaults,
+    defaultModel,
     serverKey: serverKey ?? undefined,
     secret: undefined,
     allowRegistration,
@@ -216,16 +210,16 @@ test('per-user model selection', async () => {
   await app.request('/api/settings', {
     method: 'PUT',
     headers: { 'content-type': 'application/json', cookie: alice.cookie },
-    body: JSON.stringify({ roles: { judge: 'deepseek/deepseek-v4' } }),
+    body: JSON.stringify({ model: 'deepseek/deepseek-v4' }),
   })
-  const aliceRoles = (await (
+  const aliceSettings = (await (
     await app.request('/api/settings', { headers: { cookie: alice.cookie } })
-  ).json()) as { roles: Record<string, string> }
-  const bobRoles = (await (
+  ).json()) as { model: string }
+  const bobSettings = (await (
     await app.request('/api/settings', { headers: { cookie: bob.cookie } })
-  ).json()) as { roles: Record<string, string> }
-  expect(aliceRoles.roles.judge).toBe('deepseek/deepseek-v4')
-  expect(bobRoles.roles.judge).toBe('qwen/j')
+  ).json()) as { model: string }
+  expect(aliceSettings.model).toBe('deepseek/deepseek-v4')
+  expect(bobSettings.model).toBe('qwen/test')
 })
 
 test('admin can list users; non-admin cannot', async () => {

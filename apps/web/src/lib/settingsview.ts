@@ -1,15 +1,4 @@
-import type { ExerciseInfo, Role, Roles } from './types'
-
-export const ROLE_KEYS: Role[] = ['conversation', 'judge', 'generator', 'translator']
-
-export const ROLE_LABEL: Record<Role, string> = {
-  conversation: 'Conversation',
-  judge: 'Grading / judge',
-  generator: 'Card & exercise generator',
-  translator: 'Translator / lookups',
-}
-
-export const EMPTY_ROLES: Roles = { conversation: '', judge: '', generator: '', translator: '' }
+import type { ExerciseInfo } from './types'
 
 export const MODALITY_LABEL: Record<string, string> = {
   text: 'Reading & writing',

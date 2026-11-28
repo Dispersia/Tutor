@@ -11,17 +11,11 @@ import type { App, Deps } from '../context'
 import { openDb } from '../db/client'
 import type { Db } from '../db/client'
 import { createDeck } from '../db/repo'
-import type { Role } from '../env'
 import { EventBus } from '../events'
 import { OpenRouter } from '../llm/openrouter'
 import { SpeechSupervisor } from '../speech/supervisor'
 
-const defaults: Record<Role, string> = {
-  conversation: 'qwen/c',
-  judge: 'qwen/j',
-  generator: 'qwen/g',
-  translator: 'qwen/t',
-}
+const defaultModel = 'qwen/test'
 
 function fakeTts() {
   const calls: TtsRequest[] = []
@@ -49,7 +43,7 @@ function makeApp() {
       idleTimeoutMs: 600_000,
       autostart: false,
     }),
-    defaults,
+    defaultModel,
     serverKey: undefined,
     secret: undefined,
     allowRegistration: true,

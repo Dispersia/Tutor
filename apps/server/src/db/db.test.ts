@@ -9,9 +9,11 @@ import {
   createDeck,
   createSession,
   createUser,
+  deleteDeck,
   getDeck,
-  getRoles,
+  getModel,
   getSetting,
+  getSrs,
   getOwnedSession,
   getUserByUsername,
   listMessages,
@@ -20,9 +22,8 @@ import {
   setSetting,
   setUserSetting,
   updateDeckSettings,
+  upsertSrs,
 } from './repo'
-
-const defaults = { conversation: 'c', judge: 'j', generator: 'g', translator: 't' } as const
 
 test('migrate + server settings', () => {
   const { db, sqlite } = openDb(':memory:')
@@ -34,17 +35,19 @@ test('migrate + server settings', () => {
   sqlite.close()
 })
 
-test('users: create, lookup, per-user roles', () => {
+test('users: create, lookup, per-user model', () => {
   const { db, sqlite } = openDb(':memory:')
   const a = createUser(db, { username: 'alice', passwordHash: 'x', role: 'admin' })
   const b = createUser(db, { username: 'bob', passwordHash: 'y' })
   expect(countUsers(db)).toBe(2)
   expect(getUserByUsername(db, 'alice')?.id).toBe(a.id)
 
-  expect(getRoles(db, a.id, { ...defaults })).toEqual(defaults)
-  setUserSetting(db, a.id, 'roles', JSON.stringify({ ...defaults, judge: 'qwen/z' }))
-  expect(getRoles(db, a.id, { ...defaults }).judge).toBe('qwen/z')
-  expect(getRoles(db, b.id, { ...defaults }).judge).toBe('j')
+  expect(getModel(db, a.id, 'default-model')).toBe('default-model')
+  setUserSetting(db, a.id, 'roles', JSON.stringify({ conversation: 'qwen/legacy' }))
+  expect(getModel(db, a.id, 'default-model')).toBe('qwen/legacy')
+  setUserSetting(db, a.id, 'model', 'qwen/z')
+  expect(getModel(db, a.id, 'default-model')).toBe('qwen/z')
+  expect(getModel(db, b.id, 'default-model')).toBe('default-model')
   sqlite.close()
 })
 
@@ -184,5 +187,50 @@ test('deck and card writes are scoped to their owner', async () => {
   expect(repo.getCard(db, card.id, a.id)!.front).toBe('mine')
   repo.deleteDeck(db, deck.id, a.id)
   expect(repo.getDeck(db, deck.id)).toBeUndefined()
+  sqlite.close()
+})
+
+test('deleting a deck carries its SRS, and a rebuilt word takes it back', () => {
+  const { db, sqlite } = openDb(':memory:')
+  const user = createUser(db, { username: 'cara', passwordHash: 'x' })
+  const deck = createDeck(db, user.id, { name: 'zh', sourceLang: 'en', targetLang: 'zh' })
+  const card = addCard(db, user.id, {
+    deckId: deck.id,
+    sourceLang: 'en',
+    targetLang: 'zh',
+    front: 'I',
+    back: '我',
+    readings: {},
+    tags: [],
+    payload: { template: 'vocab', step: 1 },
+  })
+  upsertSrs(db, user.id, card.id, {
+    state: 'review',
+    step: 0,
+    stability: 5,
+    difficulty: 5,
+    reps: 4,
+    lapses: 0,
+    intervalDays: 7,
+    dueAt: 123,
+    lastRating: 3,
+    lastReviewAt: 100,
+  })
+
+  deleteDeck(db, deck.id, user.id)
+  expect(getSrs(db, user.id, card.id)).toBeUndefined()
+
+  const rebuilt = createDeck(db, user.id, { name: 'zh again', sourceLang: 'en', targetLang: 'zh' })
+  const again = addCard(db, user.id, {
+    deckId: rebuilt.id,
+    sourceLang: 'en',
+    targetLang: 'zh',
+    front: 'I',
+    back: '我',
+    readings: {},
+    tags: [],
+    payload: { template: 'vocab', step: 1 },
+  })
+  expect(getSrs(db, user.id, again.id)?.reps).toBe(4)
   sqlite.close()
 })

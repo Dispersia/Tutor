@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import type { Deps } from '../apps/server/src/context'
 import { openDb } from '../apps/server/src/db/client'
-import { getRoles } from '../apps/server/src/db/repo'
+import { getModel } from '../apps/server/src/db/repo'
 import { decks } from '../apps/server/src/db/schema'
 import {
   backfillDeckPitch,
@@ -43,7 +43,7 @@ if (!force) {
   const deps = { db, secret: env.secret, serverKey: env.openrouterKey } as unknown as Deps
   const key = await resolveUserKey(deps, row.userId)
   if (key) {
-    const model = getRoles(db, row.userId, env.defaultRoles).generator
+    const model = getModel(db, row.userId, env.defaultModel)
     fetcher = composeFetchers(
       dictionary,
       llmPitchFetcher(new OpenRouter(key), model, roleReasoning.generator, row.targetLang),

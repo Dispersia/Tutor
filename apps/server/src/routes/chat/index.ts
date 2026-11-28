@@ -1,17 +1,18 @@
-import { toSessionId, type SessionId } from '../../ids'
+import { toCardId, toSessionId, type CardId, type SessionId } from '../../ids'
 import { streamSSE, type SSEStreamingApi } from 'hono/streaming'
 import type { Context } from 'hono'
 import {
   addMessage,
   createSession,
+  getCard,
   getOwnedSession,
-  getRoles,
+  getModel,
   listDecks,
   listMessages,
 } from '../../db/repo'
 import { ROLES, roleReasoning, type Role } from '../../env'
 import { OpenRouter, type ChatMessage, type Usage } from '../../llm/openrouter'
-import { systemPrompt } from '../../llm/prompts'
+import { cardContext, systemPrompt } from '../../llm/prompts'
 import { readStudyPrefs } from '../../services/study'
 import { fail, needKey } from '../errors'
 import { resolveKey, type ResolvedKey } from '../../llm/userkey'
@@ -24,6 +25,7 @@ const EMPTY_USAGE: Usage = { promptTokens: 0, completionTokens: 0, totalTokens: 
 
 interface ChatBody {
   sessionId?: SessionId
+  cardId?: CardId
   role?: Role
   model?: string
   text?: string
@@ -46,6 +48,7 @@ function isChatMessage(m: unknown): m is ChatMessage {
 function readChatBody(body: Record<string, unknown>): ChatBody {
   return {
     sessionId: idField(body, 'sessionId', toSessionId),
+    cardId: idField(body, 'cardId', toCardId),
     role: oneOf(body, 'role', ROLES),
     model: str(body, 'model'),
     text: str(body, 'text'),
@@ -90,7 +93,7 @@ async function chatHandler(c: Context<AppEnv>) {
   if (!resolved) return needKey(c)
   const body = allowed(readChatBody(await jsonBody(c)), resolved.source)
   const role = body.role ?? 'conversation'
-  const model = body.model ?? getRoles(deps.db, user.id, deps.defaults)[role]
+  const model = body.model ?? getModel(deps.db, user.id, deps.defaultModel)
   const session = ensureSession(deps, user, body.sessionId)
   const msgs = messageList(deps, user, session, role, body)
   if (body.text?.trim())
@@ -129,9 +132,15 @@ function messageList(
   if (body.messages?.length) return body.messages
   const learner = { nativeLang: user.nativeLang, targetLang: session.lang, level: user.level }
   const history = listHistory(deps, session.id)
-  const msgs = [...systemPrompt(role, learner, body.system), ...history]
+  const msgs = [...systemPrompt(role, learner, contextExtra(deps, user, body)), ...history]
   if (body.text?.trim()) msgs.push({ role: 'user', content: body.text })
   return msgs
+}
+
+function contextExtra(deps: Deps, user: PublicUser, body: ChatBody): string | undefined {
+  const card = body.cardId ? getCard(deps.db, body.cardId, user.id) : undefined
+  const parts = [body.system, card && cardContext(card)]
+  return parts.filter((part): part is string => Boolean(part)).join('\n\n') || undefined
 }
 
 function listHistory(deps: Deps, sid: SessionId): ChatMessage[] {
@@ -230,7 +239,7 @@ async function jsonHandler(c: Context<AppEnv>) {
   if (resolved.source !== 'user') return fail(c, 403, OWN_KEY_ONLY)
   const body = readJsonBody(await jsonBody(c))
   const role = body.role ?? 'judge'
-  const model = body.model ?? getRoles(deps.db, user.id, deps.defaults)[role]
+  const model = body.model ?? getModel(deps.db, user.id, deps.defaultModel)
   const or = new OpenRouter(resolved.key, deps.or.baseUrl)
   try {
     const { json, usage } = await runJson(or, model, role, body)

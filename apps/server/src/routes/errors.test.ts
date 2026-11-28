@@ -7,7 +7,7 @@ import { OpenRouter } from '../llm/openrouter'
 import { SpeechSupervisor } from '../speech/supervisor'
 import { guardError, NO_KEY_MESSAGE } from './errors'
 
-const defaults = { conversation: 'c', judge: 'j', generator: 'g', translator: 't' }
+const defaultModel = 'test-model'
 
 async function makeApp() {
   const { db, sqlite } = openDb(':memory:')
@@ -23,7 +23,7 @@ async function makeApp() {
     db,
     or: new OpenRouter(undefined, 'http://127.0.0.1:1'),
     supervisor,
-    defaults,
+    defaultModel,
     serverKey: undefined,
     secret: undefined,
     allowRegistration: true,

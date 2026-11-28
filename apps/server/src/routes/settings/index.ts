@@ -1,7 +1,7 @@
 import { toDeckId, type UserId } from '../../ids'
 import type { Context } from 'hono'
 import {
-  getRoles,
+  getModel,
   getUserSetting,
   listDecks,
   rememberedDeckInstruction,
@@ -11,7 +11,6 @@ import {
 import { INTRODUCE_ID, registry } from '../../exercises'
 import { isTimeZone, setUserTimeZone } from '../../services/clock'
 import { readStudyPrefs, writeStudyPrefs, type StudyPrefs } from '../../services/study'
-import { ROLES, type Role } from '../../env'
 import { hasUserKey, saveUserKey } from '../../llm/userkey'
 import type { App, AppEnv, Deps } from '../../context'
 import { idField, bool, jsonBody, num, obj, str, strArray } from '../body'
@@ -26,9 +25,8 @@ export function registerSettings(app: App) {
 
 function settingsView(deps: Deps, userId: UserId) {
   return {
-    roles: getRoles(deps.db, userId, deps.defaults),
-    roleDefaults: deps.defaults,
-    allowedRoles: ROLES,
+    model: getModel(deps.db, userId, deps.defaultModel),
+    modelDefault: deps.defaultModel,
     study: readStudyPrefs(deps.db, userId),
     openrouter: { key: hasUserKey(deps, userId) },
     deckInstruction: rememberedDeckInstruction(deps.db, userId) ?? '',
@@ -37,6 +35,9 @@ function settingsView(deps: Deps, userId: UserId) {
     ),
     desiredRetention: Number(getUserSetting(deps.db, userId, 'desiredRetention') ?? 90),
     haptics: Number(getUserSetting(deps.db, userId, 'haptics') ?? 0),
+    drawing: getUserSetting(deps.db, userId, 'drawing') === '1',
+    strictTone: getUserSetting(deps.db, userId, 'strictTone') === '1',
+    combatQuiet: getUserSetting(deps.db, userId, 'combatQuiet') === '1',
   }
 }
 
@@ -44,11 +45,11 @@ async function updateSettings(c: Context<AppEnv>) {
   const deps = c.get('deps')
   const userId = c.get('user')!.id
   const body = await jsonBody(c)
-  const roles = obj(body, 'roles')
+  const model = str(body, 'model')
   const study = obj(body, 'study')
-  const error = rolesError(roles) ?? studyError(deps, userId, study) ?? timeZoneError(body)
+  const error = modelError(model) ?? studyError(deps, userId, study) ?? timeZoneError(body)
   if (error) return fail(c, 400, error)
-  if (roles) applyRoles(deps, userId, roles)
+  if (model !== undefined) setUserSetting(deps.db, userId, 'model', model.trim())
   if (study) writeStudyPrefs(deps.db, userId, studyPatch(study))
   applyScalars(deps, userId, body)
   return c.json(settingsReply(deps, userId))
@@ -62,23 +63,14 @@ function timeZoneError(body: Record<string, unknown>): string | undefined {
 
 function settingsReply(deps: Deps, userId: UserId) {
   return {
-    roles: getRoles(deps.db, userId, deps.defaults),
+    model: getModel(deps.db, userId, deps.defaultModel),
     study: readStudyPrefs(deps.db, userId),
   }
 }
 
-function rolesError(roles?: Record<string, unknown>): string | undefined {
-  for (const [role, model] of Object.entries(roles ?? {})) {
-    if (!ROLES.includes(role as Role)) return `unknown role: ${role}`
-    if (typeof model !== 'string' || !model.trim()) return `invalid model for ${role}`
-  }
-  return undefined
-}
-
-function applyRoles(deps: Deps, userId: UserId, roles: Record<string, unknown>): void {
-  const current = getRoles(deps.db, userId, deps.defaults)
-  for (const [role, model] of Object.entries(roles)) current[role as Role] = model as string
-  setUserSetting(deps.db, userId, 'roles', JSON.stringify(current))
+function modelError(model?: string): string | undefined {
+  if (model === undefined) return undefined
+  return model.trim() ? undefined : 'invalid model'
 }
 
 function studyError(
@@ -144,6 +136,16 @@ function applyScalars(deps: Deps, userId: UserId, body: Record<string, unknown>)
   const haptics = num(body, 'haptics')
   if (haptics !== undefined) {
     setUserSetting(deps.db, userId, 'haptics', String(clamp(haptics, 0, 5)))
+  }
+  applyFlags(deps, userId, body)
+}
+
+const FLAGS = ['drawing', 'strictTone', 'combatQuiet'] as const
+
+function applyFlags(deps: Deps, userId: UserId, body: Record<string, unknown>): void {
+  for (const flag of FLAGS) {
+    const value = bool(body, flag)
+    if (value !== undefined) setUserSetting(deps.db, userId, flag, value ? '1' : '0')
   }
 }
 

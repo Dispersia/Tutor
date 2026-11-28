@@ -71,10 +71,5 @@ export const env = {
 
   pushSubject: process.env.TUTOR_PUSH_SUBJECT ?? 'mailto:push@localhost',
 
-  defaultRoles: {
-    conversation: process.env.TUTOR_MODEL_CONVERSATION ?? 'qwen/qwen3.8-27b',
-    judge: process.env.TUTOR_MODEL_JUDGE ?? 'qwen/qwen3.8-27b',
-    generator: process.env.TUTOR_MODEL_GENERATOR ?? 'qwen/qwen3.8-flash',
-    translator: process.env.TUTOR_MODEL_TRANSLATOR ?? 'qwen/qwen3.8-flash',
-  } satisfies Record<Role, string>,
+  defaultModel: process.env.TUTOR_MODEL ?? 'qwen/qwen3.8-27b',
 } as const

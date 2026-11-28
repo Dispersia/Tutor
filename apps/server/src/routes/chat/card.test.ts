@@ -4,18 +4,13 @@ import { createApp } from '../../app'
 import type { Deps } from '../../context'
 import { openDb } from '../../db/client'
 import { addMessage, createDeck, createSession, listCards } from '../../db/repo'
-import type { Role } from '../../env'
 import { EventBus } from '../../events'
 import { OpenRouter } from '../../llm/openrouter'
 import { SpeechSupervisor } from '../../speech/supervisor'
 import type { ChatPlanner } from '../../deck/plan'
+import type { Reviewer } from '../../deck/review'
 
-const defaults: Record<Role, string> = {
-  conversation: 'qwen/c',
-  judge: 'qwen/j',
-  generator: 'qwen/g',
-  translator: 'qwen/t',
-}
+const defaultModel = 'qwen/test'
 
 function depsWith(db: Deps['db'], chatPlanner: ChatPlanner): Deps {
   return {
@@ -29,15 +24,18 @@ function depsWith(db: Deps['db'], chatPlanner: ChatPlanner): Deps {
       idleTimeoutMs: 600_000,
       autostart: false,
     }),
-    defaults,
+    defaultModel,
     serverKey: 'server-key',
     secret: undefined,
     allowRegistration: true,
     sessionTtlMs: 86_400_000,
     events: new EventBus(),
     chatPlanner,
+    reviewer: keepAll,
   }
 }
+
+const keepAll: Reviewer = async (req) => req.cards
 
 async function setup(langs: string[]) {
   const { db, sqlite } = openDb(':memory:')

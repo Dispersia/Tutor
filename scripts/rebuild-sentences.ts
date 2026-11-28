@@ -6,13 +6,14 @@ import {
   addCard,
   completeLesson,
   deleteDeck,
-  getRoles,
+  getModel,
   getUserSetting,
   listCards,
 } from '../apps/server/src/db/repo'
 import { decryptSecret } from '../apps/server/src/auth'
 import { OpenRouter } from '../apps/server/src/llm/openrouter'
 import { llmPlanner, type Planner } from '../apps/server/src/deck/plan'
+import { llmReviewer, reviewedPlanner } from '../apps/server/src/deck/review'
 import { createDeckForBuild, fillDeck } from '../apps/server/src/deck/generate'
 import type { CharacterVariant } from '../apps/server/src/deck/settings'
 import { curriculumView } from '../apps/server/src/services'
@@ -108,8 +109,12 @@ async function plannerFor(userId: UserId, name: string): Promise<Planner> {
   const saved = getUserSetting(db, userId, 'openrouter_key') || undefined
   const key = (await decryptSecret(saved, env.secret)) ?? env.openrouterKey
   if (!key) throw new Error(`no OpenRouter key for ${name}`)
-  const model = getRoles(db, userId, env.defaultRoles).generator
-  return llmPlanner(new OpenRouter(key, undefined), model, roleReasoning.generator)
+  const model = getModel(db, userId, env.defaultModel)
+  const or = new OpenRouter(key, undefined)
+  return reviewedPlanner(
+    llmPlanner(or, model, roleReasoning.generator),
+    llmReviewer(or, model, roleReasoning.judge),
+  )
 }
 
 function instructionOf(settings: Settings): string {

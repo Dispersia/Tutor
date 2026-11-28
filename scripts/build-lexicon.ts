@@ -5,7 +5,7 @@ import { basename, join } from 'node:path'
 import { env, roleReasoning } from '../apps/server/src/env'
 import { openDb, type Db } from '../apps/server/src/db/client'
 import {
-  getRoles,
+  getModel,
   getUserSetting,
   listDecks,
   listUsers,
@@ -166,7 +166,7 @@ if (FILL) {
 if (TRIM) trimDecks(live.db, LANGS)
 
 function generatorModel(db: Db, userId: UserId): string {
-  return getRoles(db, userId, env.defaultRoles).generator
+  return getModel(db, userId, env.defaultModel)
 }
 
 for (const lang of LANGS) {

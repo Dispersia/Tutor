@@ -1,7 +1,6 @@
 import type { Hono } from 'hono'
 import type { Db } from './db/client'
 import type { PublicUser } from './db/repo'
-import type { Role } from './env'
 import type { Planner, ChatPlanner } from './deck/plan'
 import type { Reviewer } from './deck/review'
 import type { PitchFetcher } from './deck/pitch'
@@ -18,7 +17,7 @@ export interface Deps {
   supervisor: SpeechSupervisor
   audio?: AudioService
   events: EventBus
-  defaults: Record<Role, string>
+  defaultModel: string
   serverKey?: string
   secret?: string
   allowRegistration: boolean

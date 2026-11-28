@@ -6,7 +6,7 @@ process.env.TUTOR_DATA_DIR ||= join(homedir(), '.local/share/tutor')
 
 const { env } = await import('../apps/server/src/env')
 const { openDb } = await import('../apps/server/src/db/client')
-const { getRoles, listCards, listDecks, listUsers, updateCard } =
+const { getModel, listCards, listDecks, listUsers, updateCard } =
   await import('../apps/server/src/db/repo')
 const { META_MARKERS, stripMetaCommentary } = await import('../apps/server/src/deck/plan')
 const { mandarinSentenceZhuyin } = await import('../apps/server/src/deck/mandarin')
@@ -153,7 +153,7 @@ for (const user of listUsers(db)) {
         console.warn(`[fix] no OpenRouter key for ${user.username}; skipping the translation pass`)
         continue
       }
-      const model = getRoles(db, user.id, env.defaultRoles).translator
+      const model = getModel(db, user.id, env.defaultModel)
       const or = new OpenRouter(key)
       const live = dry ? cards : listCards(db, user.id, deck.id)
       const all = live.filter(needsEnglish)

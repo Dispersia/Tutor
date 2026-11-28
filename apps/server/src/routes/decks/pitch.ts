@@ -1,7 +1,7 @@
 import { toDeckId, type UserId, type DeckId } from '../../ids'
 import type { Context } from 'hono'
 import type { App, AppEnv, Deps } from '../../context'
-import { getDeck, getRoles, listCards } from '../../db/repo'
+import { getDeck, getModel, listCards } from '../../db/repo'
 import {
   backfillDeckPitch,
   composeFetchers,
@@ -74,7 +74,7 @@ async function pitchFetcherFor(
 function llmAnnotator(deps: Deps, userId: UserId, key: string, targetLang: string): PitchFetcher {
   return llmPitchFetcher(
     new OpenRouter(key, deps.or.baseUrl),
-    getRoles(deps.db, userId, deps.defaults).generator,
+    getModel(deps.db, userId, deps.defaultModel),
     roleReasoning.generator,
     targetLang,
   )

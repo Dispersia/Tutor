@@ -4,18 +4,12 @@ import { createApp } from './app'
 import type { App, Deps } from './context'
 import { openDb } from './db/client'
 import type { Db } from './db/client'
-import type { Role } from './env'
 import { EventBus } from './events'
 import { OpenRouter } from './llm/openrouter'
 import { createFixtureDecks } from './deckFixture'
 import { SpeechSupervisor } from './speech/supervisor'
 
-const defaults: Record<Role, string> = {
-  conversation: 'qwen/c',
-  judge: 'qwen/j',
-  generator: 'qwen/g',
-  translator: 'qwen/t',
-}
+const defaultModel = 'qwen/test'
 
 function makeApp() {
   const { db, sqlite } = openDb(':memory:')
@@ -30,7 +24,7 @@ function makeApp() {
       idleTimeoutMs: 600_000,
       autostart: false,
     }),
-    defaults,
+    defaultModel,
     serverKey: undefined,
     secret: undefined,
     allowRegistration: true,
@@ -179,7 +173,7 @@ function expectTrainingAwarded(g: Graded) {
   expect(g.skill.idle?.runSec).toBe(600)
   expect(g.skill.idle?.intervalSec).toBeGreaterThan(2)
   expect(g.skill.idle?.maxRunSec).toBe(3 * 60 * 60)
-  expect(g.skill.idle?.runFullAtCompletions).toBe(25)
+  expect(g.skill.idle?.runFullAtCompletions).toBe(15)
   expect(g.skill.idle?.runProgress).toBeCloseTo(600 / (3 * 60 * 60), 6)
   expect(g.skill.idle?.maxed).toBe(false)
 }
@@ -281,8 +275,8 @@ test('GET /api/skills/:id returns one profession with its talent roadmap', async
   expect(body.skill.talent.nextMilestone).toBe(10)
   expect(body.skill.talent.pendingChoice).toBe(false)
   expect(body.skill.talent.synergy).toEqual({
-    target: 'smithing',
-    name: 'Smithing',
+    target: 'blacksmithing',
+    name: 'Blacksmithing',
     label: 'Ore Sense',
     taken: [],
   })
@@ -291,7 +285,7 @@ test('GET /api/skills/:id returns one profession with its talent roadmap', async
   expect(body.items.length).toBeGreaterThan(20)
   expect(body.sources.copper_ore).toEqual({ skillId: 'mining', actionId: 'mine-copper' })
   expect(body.fedBy).toEqual([
-    { skillId: 'smithing', name: 'Smithing', label: 'Deep Veins', taken: [] },
+    { skillId: 'blacksmithing', name: 'Blacksmithing', label: 'Deep Veins', taken: [] },
   ])
 
   const missing = await app.request('/api/skills/nope', auth(cookie))

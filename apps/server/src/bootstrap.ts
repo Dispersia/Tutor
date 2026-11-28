@@ -68,7 +68,7 @@ function depsOf(cfg: typeof env, core: Cores): Deps {
   return {
     ...core,
     events: new EventBus(),
-    defaults: cfg.defaultRoles,
+    defaultModel: cfg.defaultModel,
     serverKey: cfg.openrouterKey,
     secret: cfg.secret,
     allowRegistration: cfg.allowRegistration,

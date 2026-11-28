@@ -1,7 +1,7 @@
 import type { Context } from 'hono'
 import type { AppEnv } from '../../context'
 import type { ServerCard } from '../../db/repo'
-import { getRoles } from '../../db/repo'
+import { getModel } from '../../db/repo'
 import { roleReasoning } from '../../env'
 import { OpenRouter } from '../../llm/openrouter'
 import { JUDGE_REMINDER, judgeSystem } from '../../llm/prompts'
@@ -17,7 +17,7 @@ export async function judgeFor(c: Context<AppEnv>, card?: ServerCard) {
   const learner = { nativeLang: user.nativeLang, targetLang: card?.targetLang, level: user.level }
   return makeJudge({
     or: new OpenRouter(key, deps.or.baseUrl),
-    model: getRoles(deps.db, user.id, deps.defaults).judge,
+    model: getModel(deps.db, user.id, deps.defaultModel),
     system: judgeSystem(learner, prefs),
     reminder: JUDGE_REMINDER(user.nativeLang, card?.targetLang, prefs),
   })

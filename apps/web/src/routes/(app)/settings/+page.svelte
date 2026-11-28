@@ -7,33 +7,25 @@
   import { logout, session, updateProfile } from '#lib/session.svelte'
   import { speechStatus, unloadSpeech, wakeSpeech } from '#lib/speech'
   import { ACCENT } from '#lib/theme'
-  import type {
-    ExerciseInfo,
-    ModelInfo,
-    PublicUser,
-    Roles,
-    SpeechStatus,
-    StudyPrefs,
-  } from '#lib/types'
-  import { EMPTY_ROLES } from '#lib/settingsview'
+  import type { ExerciseInfo, ModelInfo, PublicUser, SpeechStatus, StudyPrefs } from '#lib/types'
   import { haptics } from '#lib/haptics.svelte'
   import Spinner from '#lib/components/Spinner.svelte'
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte'
   import StudySettings from '#lib/components/settings/StudySettings.svelte'
   import RigAlertsSection from '#lib/components/settings/RigAlertsSection.svelte'
   import OpenRouterKey from '#lib/components/settings/OpenRouterKey.svelte'
-  import ModelRoles from '#lib/components/settings/ModelRoles.svelte'
   import SpeechSection from '#lib/components/settings/SpeechSection.svelte'
   import NumberSetting from '#lib/components/settings/NumberSetting.svelte'
   import KeyboardSetting from '#lib/components/settings/KeyboardSetting.svelte'
+  import DrawingSetting from '#lib/components/settings/DrawingSetting.svelte'
+  import StrictToneSetting from '#lib/components/settings/StrictToneSetting.svelte'
   import AccountSection from '#lib/components/settings/AccountSection.svelte'
   import AdminUsers from '#lib/components/settings/AdminUsers.svelte'
   import { cachedResource } from '#lib/resource.svelte'
 
-  let roles = $state<Roles>({ ...EMPTY_ROLES })
-  let roleDefaults = $state<Roles | null>(null)
+  let model = $state('')
+  let modelDefault = $state('')
   let models = $state<ModelInfo[]>([])
-  let modelFilter = $state('')
   let modelsLoading = $state(false)
   let keyStatus = $state<'user' | 'server' | false>(false)
   let keyInput = $state('')
@@ -68,8 +60,8 @@
   const isAdmin = $derived(session.user?.role === 'admin')
 
   type SettingsPayload = {
-    roles: Roles
-    roleDefaults: Roles
+    model: string
+    modelDefault: string
     study?: StudyPrefs
     openrouter: { key: 'user' | 'server' | false }
     foodThreshold?: number
@@ -78,8 +70,8 @@
   }
 
   function applySettings(s: SettingsPayload) {
-    roles = s.roles
-    roleDefaults = s.roleDefaults
+    model = s.model
+    modelDefault = s.modelDefault
     if (s.study) {
       study = s.study
       stepsText = (s.study.learningSteps ?? []).join(', ')
@@ -135,11 +127,7 @@
   async function loadModels() {
     modelsLoading = true
     try {
-      models = (
-        await api<{ models: ModelInfo[] }>(
-          `/api/models?limit=1000&q=${encodeURIComponent(modelFilter)}`,
-        )
-      ).models
+      models = (await api<{ models: ModelInfo[] }>('/api/models?limit=1000')).models
     } catch (e) {
       error = (e as Error).message
     } finally {
@@ -199,16 +187,27 @@
     }
   }
 
-  async function saveRoles() {
+  async function saveKey() {
+    const r = await api<{ openrouter: { key: 'user' | 'server' | false } }>(
+      '/api/settings/openrouter-key',
+      { method: 'PUT', body: JSON.stringify({ key: keyInput }) },
+    )
+    keyStatus = r.openrouter.key
+    keyInput = ''
+    void loadModels()
+  }
+
+  async function saveOpenRouter() {
     error = ''
     note = ''
     try {
-      const r = await api<{ roles: Roles }>('/api/settings', {
+      if (keyInput.trim()) await saveKey()
+      const r = await api<{ model: string }>('/api/settings', {
         method: 'PUT',
-        body: JSON.stringify({ roles }),
+        body: JSON.stringify({ model }),
       })
-      roles = r.roles
-      note = 'Model choices saved.'
+      model = r.model
+      note = 'OpenRouter settings saved.'
     } catch (e) {
       error = (e as Error).message
     }
@@ -220,23 +219,6 @@
     try {
       await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) })
       note = message
-    } catch (e) {
-      error = (e as Error).message
-    }
-  }
-
-  async function saveKey() {
-    error = ''
-    note = ''
-    try {
-      const r = await api<{ openrouter: { key: 'user' | 'server' | false } }>(
-        '/api/settings/openrouter-key',
-        { method: 'PUT', body: JSON.stringify({ key: keyInput }) },
-      )
-      keyStatus = r.openrouter.key
-      keyInput = ''
-      note = keyStatus ? 'Key saved.' : 'Key cleared.'
-      void loadModels()
     } catch (e) {
       error = (e as Error).message
     }
@@ -327,16 +309,14 @@
 {/snippet}
 
 <div class="lg:columns-2 lg:gap-10 xl:gap-16 [&>section]:break-inside-avoid">
-  <OpenRouterKey {keyStatus} bind:keyInput onSave={saveKey} />
-
-  <ModelRoles
+  <OpenRouterKey
+    {keyStatus}
+    bind:keyInput
+    bind:model
+    {modelDefault}
     {models}
-    bind:modelFilter
     {modelsLoading}
-    bind:roles
-    {roleDefaults}
-    onFilter={loadModels}
-    onSave={saveRoles}
+    onSave={saveOpenRouter}
   />
 
   <SpeechSection
@@ -409,6 +389,10 @@
   {/if}
 
   <RigAlertsSection />
+
+  <DrawingSetting />
+
+  <StrictToneSetting />
 
   <KeyboardSetting
     bind:value={hapticsLevel}

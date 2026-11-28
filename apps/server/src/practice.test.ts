@@ -4,19 +4,14 @@ import { createApp } from './app'
 import type { App, Deps } from './context'
 import { openDb } from './db/client'
 import type { Db } from './db/client'
-import { addCard, createDeck, listUsers, upsertSrs } from './db/repo'
-import type { Role } from './env'
+import { addCard, createDeck, listSrs, listUsers, setUserSetting, upsertSrs } from './db/repo'
+import { userDay } from './services/clock'
 import { EventBus } from './events'
 import { OpenRouter } from './llm/openrouter'
 import { createFixtureDecks } from './deckFixture'
 import { SpeechSupervisor } from './speech/supervisor'
 
-const defaults: Record<Role, string> = {
-  conversation: 'qwen/c',
-  judge: 'qwen/j',
-  generator: 'qwen/g',
-  translator: 'qwen/t',
-}
+const defaultModel = 'qwen/test'
 
 function makeApp(assess?: Deps['assess']) {
   const { db, sqlite } = openDb(':memory:')
@@ -31,7 +26,7 @@ function makeApp(assess?: Deps['assess']) {
       idleTimeoutMs: 600_000,
       autostart: false,
     }),
-    defaults,
+    defaultModel,
     serverKey: undefined,
     secret: undefined,
     allowRegistration: true,
@@ -452,6 +447,74 @@ test('study preferences: readings can be hidden per user', async () => {
   sqlite.close()
 })
 
+test('settings: the drawing preference round-trips', async () => {
+  const { app, db, sqlite } = makeApp()
+  const cookie = await signup(app, db)
+
+  const before = (await (await app.request('/api/settings', auth(cookie))).json()) as {
+    drawing: boolean
+  }
+  expect(before.drawing).toBe(false)
+
+  await app.request('/api/settings', auth(cookie, { ...json({ drawing: true }), method: 'PUT' }))
+  const on = (await (await app.request('/api/settings', auth(cookie))).json()) as {
+    drawing: boolean
+  }
+  expect(on.drawing).toBe(true)
+
+  await app.request('/api/settings', auth(cookie, { ...json({ drawing: false }), method: 'PUT' }))
+  const off = (await (await app.request('/api/settings', auth(cookie))).json()) as {
+    drawing: boolean
+  }
+  expect(off.drawing).toBe(false)
+  sqlite.close()
+})
+
+test('settings: the tone preference round-trips', async () => {
+  const { app, db, sqlite } = makeApp()
+  const cookie = await signup(app, db)
+
+  const before = (await (await app.request('/api/settings', auth(cookie))).json()) as {
+    strictTone: boolean
+  }
+  expect(before.strictTone).toBe(false)
+
+  await app.request('/api/settings', auth(cookie, { ...json({ strictTone: true }), method: 'PUT' }))
+  const on = (await (await app.request('/api/settings', auth(cookie))).json()) as {
+    strictTone: boolean
+  }
+  expect(on.strictTone).toBe(true)
+
+  await app.request(
+    '/api/settings',
+    auth(cookie, { ...json({ strictTone: false }), method: 'PUT' }),
+  )
+  const off = (await (await app.request('/api/settings', auth(cookie))).json()) as {
+    strictTone: boolean
+  }
+  expect(off.strictTone).toBe(false)
+  sqlite.close()
+})
+
+test('ime candidates: strict tone needs the tone to convert', async () => {
+  const { app, db, sqlite } = makeApp()
+  const cookie = await signup(app, db)
+
+  const ask = async (): Promise<string[]> =>
+    (
+      (await (
+        await app.request('/api/ime/candidates', auth(cookie, json({ lang: 'zh', keys: 'ㄋㄧ' })))
+      ).json()) as { candidates: string[] }
+    ).candidates
+
+  expect(await ask()).toContain('你')
+
+  await app.request('/api/settings', auth(cookie, { ...json({ strictTone: true }), method: 'PUT' }))
+
+  expect(await ask()).not.toContain('你')
+  sqlite.close()
+})
+
 test('study preferences: disabled exercise kinds are skipped', async () => {
   const { app, db, sqlite } = makeApp()
   const cookie = await signup(app, db)
@@ -622,6 +685,57 @@ test('practice: nothing due and no new words means done, never the same card aga
   ).json()) as { instance: unknown; done?: boolean }
   expect(done.done).toBe(true)
   expect(done.instance ?? null).toBeNull()
+  sqlite.close()
+})
+
+test('practice serves the next new item even when today already exceeds the new budget', async () => {
+  const { app, db, sqlite } = makeApp()
+  const cookie = await signup(app, db)
+  const userId = listUsers(db)[0]!.id
+  const { decks } = await getJson<{ decks: { id: string; level: string }[] }>(
+    app,
+    cookie,
+    '/api/decks',
+  )
+  const deckId = decks.find((d) => d.level === 'zhfreq')!.id
+  await app.request(
+    '/api/settings',
+    auth(cookie, { ...json({ study: { newPerDay: 1 } }), method: 'PUT' }),
+  )
+
+  const next = async () =>
+    (await (await app.request('/api/practice/next', auth(cookie, json({ deckId })))).json()) as {
+      instance: { exerciseId: string; cardId: string } | null
+      done?: boolean
+    }
+  const grade = (exerciseId: string, cardId: string) =>
+    app.request('/api/practice/grade', auth(cookie, json({ exerciseId, cardId, answer: '~' })))
+
+  for (let i = 0; i < 3; i++) {
+    const taught = await next()
+    expect(taught.instance).toBeTruthy()
+    await grade(taught.instance!.exerciseId, taught.instance!.cardId)
+    const drilled = await next()
+    expect(drilled.instance).toBeTruthy()
+    await grade(drilled.instance!.exerciseId, drilled.instance!.cardId)
+  }
+
+  setUserSetting(
+    db,
+    userId,
+    'study.extraToday',
+    JSON.stringify({ day: userDay(db, userId), newExtra: 0, reviewsExtra: 0 }),
+  )
+  const stats = await getJson<{ budget: { newToday: number; newPerDay: number } }>(
+    app,
+    cookie,
+    '/api/srs/stats',
+  )
+  expect(stats.budget.newToday).toBeGreaterThan(stats.budget.newPerDay)
+
+  const resumed = await next()
+  expect(resumed.done).toBeFalsy()
+  expect(resumed.instance?.cardId).toBeTruthy()
   sqlite.close()
 })
 
@@ -813,5 +927,70 @@ test('a multiple-choice answer never mixes in another language', async () => {
     { deckId: ko.id, cardId: koCard.id, exerciseId: 'multiple_choice' },
   )
   expect(next.instance.data.choices.some((c) => /[\u3400-\u9fff]/.test(c))).toBe(false)
+  sqlite.close()
+})
+
+function dueSrs(reps: number) {
+  return {
+    state: 'learning' as const,
+    step: 0,
+    stability: 1,
+    difficulty: 5,
+    reps,
+    lapses: 0,
+    intervalDays: 0,
+    dueAt: Date.now() - 1000,
+    lastRating: 3,
+    lastReviewAt: Date.now() - 1000,
+  }
+}
+
+test('a word is one study item: its sentence is the second exposure, later reviews alternate', async () => {
+  const { app, db, sqlite } = makeApp()
+  const cookie = await signup(app, db)
+  const user = listUsers(db)[0]!
+  const deck = createDeck(db, user.id, { name: 'zh', sourceLang: 'en', targetLang: 'zh' })
+  const word = addCard(db, user.id, {
+    deckId: deck.id,
+    sourceLang: 'en',
+    targetLang: 'zh',
+    front: 'I',
+    back: '我',
+    readings: {},
+    tags: [],
+    payload: { template: 'vocab', step: 1 },
+  })
+  const sentence = addCard(db, user.id, {
+    deckId: deck.id,
+    type: 'phrase',
+    sourceLang: 'en',
+    targetLang: 'zh',
+    front: 'I am good.',
+    back: '我很好。',
+    readings: {},
+    tags: [],
+    payload: { template: 'sentence', step: 1, tokens: ['我', '很', '好'], gloss: 'I am good.' },
+  })
+  const next = () =>
+    postJson<{ instance: { exerciseId: string; cardId: string } | null }>(
+      app,
+      cookie,
+      '/api/practice/next',
+      { deckId: deck.id },
+    )
+  const grade = (exerciseId: string, cardId: string) =>
+    postJson(app, cookie, '/api/practice/grade', { exerciseId, cardId, answer: '~' })
+
+  upsertSrs(db, user.id, word.id, dueSrs(1))
+  const second = await next()
+  expect(second.instance?.cardId).toBe(sentence.id)
+  await grade(second.instance!.exerciseId, second.instance!.cardId)
+  const rows = listSrs(db, user.id).filter((r) => [word.id, sentence.id].includes(r.cardId))
+  expect(rows).toHaveLength(2)
+  expect(rows[0]!.dueAt).toBe(rows[1]!.dueAt)
+
+  upsertSrs(db, user.id, word.id, dueSrs(2))
+  const third = await next()
+  expect(third.instance?.cardId).toBe(word.id)
   sqlite.close()
 })

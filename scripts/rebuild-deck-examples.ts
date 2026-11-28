@@ -5,7 +5,7 @@ import {
   addCard,
   completeLesson,
   deleteDeck,
-  getRoles,
+  getModel,
   getUserSetting,
   listCards,
   updateDeckSettings,
@@ -13,6 +13,7 @@ import {
 import { decryptSecret } from '../apps/server/src/auth'
 import { OpenRouter } from '../apps/server/src/llm/openrouter'
 import { llmPlanner } from '../apps/server/src/deck/plan'
+import { llmReviewer, reviewedPlanner } from '../apps/server/src/deck/review'
 import { createDeckForBuild, fillDeck } from '../apps/server/src/deck/generate'
 import type { CharacterVariant } from '../apps/server/src/deck/settings'
 import { curriculumView } from '../apps/server/src/services'
@@ -73,7 +74,7 @@ const key = await decryptSecret(
   env.secret,
 )
 if (!key) throw new Error('no OpenRouter key for the deck owner')
-const model = getRoles(db, userId, { ...env.defaultRoles }).generator
+const model = getModel(db, userId, env.defaultModel)
 console.log(`generator model: ${model}`)
 if (process.env.REBUILD_DRY === '1') {
   console.log(
@@ -82,7 +83,11 @@ if (process.env.REBUILD_DRY === '1') {
   sqlite.close()
   process.exit(0)
 }
-const planner = llmPlanner(new OpenRouter(key, undefined), model, roleReasoning.generator)
+const or = new OpenRouter(key, undefined)
+const planner = reviewedPlanner(
+  llmPlanner(or, model, roleReasoning.generator),
+  llmReviewer(or, model, roleReasoning.judge),
+)
 
 const instruction = (settings.instruction as string | undefined) ?? 'Continue the deck'
 

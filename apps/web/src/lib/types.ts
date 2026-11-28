@@ -41,10 +41,6 @@ export interface ModelInfo {
   outputModalities: string[]
 }
 
-export type Role = 'conversation' | 'judge' | 'generator' | 'translator'
-
-export type Roles = Record<Role, string>
-
 export interface StudyPrefs {
   showZhuyin: boolean
   showFurigana: boolean
