@@ -67,3 +67,24 @@ describe('ime candidates', () => {
     expect(imeCandidates('zh', '   ')).toEqual([])
   })
 })
+
+describe('ime strict tone', () => {
+  test('keeps a toneless reading as zhuyin', () => {
+    expect(imeCandidates('zh', 'ㄋㄧ', { strictTone: true })).not.toContain('你')
+    expect(imeCandidates('zh', 'ㄋㄧ', { strictTone: true })[0]).toBe('ㄋㄧ')
+  })
+
+  test('converts a reading that carries its tone', () => {
+    expect(imeCandidates('zh', 'ㄋㄧˇ ㄏㄠˇ', { strictTone: true })).toContain('你好')
+    expect(imeCandidates('zh', 'ㄋㄧˇㄏㄠˇ', { strictTone: true })).toContain('你好')
+  })
+
+  test('treats an unmarked first tone as a complete reading', () => {
+    expect(imeCandidates('zh', 'ㄇㄚ', { strictTone: true })).toContain('媽')
+    expect(imeCandidates('zh', 'ㄇㄚˉ', { strictTone: true })).toContain('媽')
+  })
+
+  test('is off by default', () => {
+    expect(imeCandidates('zh', 'ㄋㄧ')).toContain('你')
+  })
+})

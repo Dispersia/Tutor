@@ -15,6 +15,7 @@ const LIMIT = 9
 const PER_KEY = 60
 const SINGLE_SYLLABLE = 2_000_000
 const TONES = /[ˊˇˋ˙ˉ]/g
+const FIRST_TONE = /ˉ/g
 const INITIALS = 'ㄅㄆㄇㄈㄉㄊㄋㄌㄍㄎㄏㄐㄑㄒㄓㄔㄕㄖㄗㄘㄙ'
 const MEDIALS = 'ㄧㄨㄩ'
 const FINALS = 'ㄚㄛㄜㄝㄞㄟㄠㄡㄢㄣㄤㄥㄦ'
@@ -109,7 +110,8 @@ function bestOf(words: string[], lang: string): { word: string; score: number } 
   return { word, score: score(word, lang) }
 }
 
-function lookupWords(index: ImeIndex, key: string): string[] | undefined {
+function lookupWords(index: ImeIndex, key: string, strictTone = false): string[] | undefined {
+  if (strictTone) return index.exact.get(key.replace(FIRST_TONE, ''))
   const direct = index.exact.get(key)
   const soft = index.bare.get(key.replace(TONES, ''))
   if (direct && soft && direct !== soft) return [...new Set([...direct, ...soft])]
@@ -150,11 +152,12 @@ function bestZh(
   syllables: string[],
   at: number,
   lang: string,
+  strictTone: boolean,
 ): { word: string; span: number } {
   const max = Math.min(MAX_SEGMENT, syllables.length - at)
   let pick: { word: string; span: number; score: number } | undefined
   for (let span = 1; span <= max; span++) {
-    const words = lookupWords(index, syllables.slice(at, at + span).join(' '))
+    const words = lookupWords(index, syllables.slice(at, at + span).join(' '), strictTone)
     if (!words?.length) continue
     const found = bestOf(words, lang)
     const score = found.score + (span === 1 ? SINGLE_SYLLABLE : 0)
@@ -165,12 +168,12 @@ function bestZh(
   return pick ?? { word: syllables[at]!, span: 1 }
 }
 
-function greedyZh(index: ImeIndex, query: string, lang: string): string {
+function greedyZh(index: ImeIndex, query: string, lang: string, strictTone: boolean): string {
   const syllables = segmentZhuyin(query)
   const out: string[] = []
   let at = 0
   while (at < syllables.length) {
-    const match = bestZh(index, syllables, at, lang)
+    const match = bestZh(index, syllables, at, lang, strictTone)
     out.push(match.word)
     at += match.span
   }
@@ -252,15 +255,20 @@ function jaCandidates(index: ImeIndex, query: string, lang: string): string[] {
   return [...new Set(list)].slice(0, LIMIT)
 }
 
-export function imeCandidates(lang: string, keys: string): string[] {
+export interface ImeOptions {
+  strictTone?: boolean
+}
+
+export function imeCandidates(lang: string, keys: string, opts: ImeOptions = {}): string[] {
   const index = indexFor(lang)
   if (!index) return []
   const query = keys.replace(/\s+/g, ' ').trim()
   if (!query) return []
   if (lang === 'ja') return jaCandidates(index, query, lang)
-  const list = [greedyZh(index, query, lang)]
+  const strictTone = opts.strictTone === true
+  const list = [greedyZh(index, query, lang, strictTone)]
   const whole = segmentZhuyin(query).join(' ')
-  const exact = lookupWords(index, whole)
+  const exact = lookupWords(index, whole, strictTone)
   if (exact?.length) list.push(...sorted(exact, lang).slice(0, LIMIT))
   return [...new Set(list)].slice(0, LIMIT)
 }

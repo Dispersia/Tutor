@@ -1,5 +1,6 @@
 import type { Context } from 'hono'
 import type { App, AppEnv } from '../context'
+import { getUserSetting } from '../db/repo'
 import { imeCandidates } from '../ime/candidates'
 import { mozcAvailable, mozcCandidates } from '../ime/mozc'
 import { jsonBody, str } from './body'
@@ -8,6 +9,8 @@ import { fail } from './errors'
 const MAX_KEYS = 80
 
 async function candidates(c: Context<AppEnv>) {
+  const deps = c.get('deps')
+  const userId = c.get('user')!.id
   const body = await jsonBody(c)
   const lang = str(body, 'lang')
   const keys = str(body, 'keys') ?? ''
@@ -17,7 +20,8 @@ async function candidates(c: Context<AppEnv>) {
     const mozc = await mozcCandidates(keys).catch(() => [])
     if (mozc.length) return c.json({ candidates: mozc })
   }
-  return c.json({ candidates: imeCandidates(lang, keys) })
+  const strictTone = getUserSetting(deps.db, userId, 'strictTone') === '1'
+  return c.json({ candidates: imeCandidates(lang, keys, { strictTone }) })
 }
 
 export function registerIme(app: App) {
