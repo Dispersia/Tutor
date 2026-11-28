@@ -8,7 +8,6 @@ import { INTRODUCE_ID, registry } from '../../exercises'
 import { fillGrammarTeaching, needsGrammarTeaching } from '../../deck/grammarExamples'
 import { plannerFor } from '../../deck/planner'
 import { bumpDailyExtra, readStudyPrefs, type StudyPrefs } from '../../services/study'
-import { selectCardId } from '../../game/srs'
 import { quietState } from '../../services/quiet'
 import { isUtterance } from '../../exercises/payload'
 import {
@@ -27,6 +26,7 @@ import {
   noDrillMessage,
   pickNextExercise,
   pickStudyCard,
+  pickStudyItem,
   resolveLesson,
 } from './select'
 import { idField, jsonBody, str } from '../body'
@@ -133,12 +133,12 @@ function resolveTarget(
   deckId: DeckId | undefined,
 ): Served {
   const data = loadLearnerData(deps.db, user.id)
-  const deckIds = deckCardIds(data, deckId)
-  const budget = budgetForDeck(deps, user.id, deckIds, data, {
+  const cards = deckCards(data, deckId)
+  const budget = budgetForDeck(deps, user.id, cards, data, {
     targeted: Boolean(body.cardId),
     now: Date.now(),
   })
-  const card = pickCard({ deps, user, body, data, budget, deckIds })
+  const card = pickCard({ deps, user, body, data, budget, deckIds: deckCardIds(data, deckId) })
   if (typeof card === 'string') return { data, budget, error: notFound(card) }
   if (!card) return { data, budget }
   const lessonId = body.lessonId ? lessonOfCard(deps, user.id, card) : undefined
@@ -160,21 +160,25 @@ function pickCard(req: PickReq): ServerCard | undefined | 'card not found' {
   if (body.cardId && !getCard(deps.db, body.cardId, user.id)) return 'card not found'
   const ids = body.cardId ? allowed.filter((id) => id === body.cardId) : allowed
   if (ids.length === 0) return undefined
-  return body.cardId
-    ? getCard(deps.db, body.cardId, user.id)
-    : pickStudyCard(deps, user.id, ids, data.srs)
+  if (body.cardId) return getCard(deps.db, body.cardId, user.id)
+  const byId = new Map(data.cards.map((c) => [c.id, c]))
+  const ordered = ids.map((id) => byId.get(id)).filter((c): c is ServerCard => Boolean(c))
+  return pickStudyCard(deps, user.id, ordered, data.srs)
 }
 
 function notFound(message: string): GuardError {
   return { status: 404, body: { error: message } }
 }
 
+function deckCards(data: LoadedCards, deckId: DeckId | undefined): ServerCard[] {
+  return deckId ? data.cards.filter((c) => c.deckId === deckId) : data.cards
+}
+
 function deckCardIds(data: LoadedCards, deckId: DeckId | undefined): CardId[] {
-  const cards = deckId ? data.cards.filter((c) => c.deckId === deckId) : data.cards
   const rank = new Map<DeckId | null, number>()
   const fresh: { id: CardId; rank: number }[] = []
   const seen: CardId[] = []
-  for (const card of cards) {
+  for (const card of deckCards(data, deckId)) {
     const at = rank.get(card.deckId) ?? 0
     rank.set(card.deckId, at + 1)
     if (data.srs.has(card.id)) seen.push(card.id)
@@ -187,20 +191,36 @@ function deckCardIds(data: LoadedCards, deckId: DeckId | undefined): CardId[] {
 function budgetForDeck(
   deps: Deps,
   userId: UserId,
-  deckIds: CardId[],
+  cards: ServerCard[],
   data: LoadedCards,
   opts: { targeted: boolean; now: number },
 ): StudyBudget {
   const budget = studyBudget(deps.db, userId, opts.now, data)
   if (opts.targeted) return budget
-  const next = selectCardId(deckIds, data.srs, opts.now)
-  if (next === undefined) return budget
-  const blocked = data.srs.has(next)
-    ? !(budget.reviewsUnlimited || budget.reviewsRemaining > 0)
-    : !(budget.newUnlimited || budget.newRemaining > 0)
-  if (!blocked) return budget
-  bumpDailyExtra(deps.db, userId, data.srs.has(next) ? { reviewsExtra: 1 } : { newExtra: 1 })
+  const next = pickStudyItem(deps, userId, cards, data.srs)
+  if (!next || withinBudget(next.fresh, budget)) return budget
+  raiseAllowance(deps.db, userId, next.fresh, budget)
   return studyBudget(deps.db, userId, opts.now, data)
+}
+
+function withinBudget(fresh: boolean, budget: StudyBudget): boolean {
+  return fresh
+    ? budget.newUnlimited || budget.newRemaining > 0
+    : budget.reviewsUnlimited || budget.reviewsRemaining > 0
+}
+
+function raiseAllowance(db: Deps['db'], userId: UserId, fresh: boolean, budget: StudyBudget): void {
+  bumpDailyExtra(
+    db,
+    userId,
+    fresh
+      ? { newExtra: allowanceGap(budget.newToday, budget.newPerDay) }
+      : { reviewsExtra: allowanceGap(budget.reviewsToday, budget.maxReviewsPerDay) },
+  )
+}
+
+function allowanceGap(used: number, limit: number): number {
+  return Math.max(1, used - limit + 1)
 }
 
 function allowedCardIds(deckIds: CardId[], data: LoadedCards, budget: StudyBudget): CardId[] {

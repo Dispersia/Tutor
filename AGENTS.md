@@ -1,5 +1,60 @@
 # Agent notes for this repo
 
+## ⛔ NON-REVOCABLE RULE — READ FIRST — NEVER REMOVE, NEVER WEAKEN
+
+**EVERY CARD THE GENERATOR CREATES MUST BE CHECKED BEFORE IT IS STORED. NO
+EXCEPTIONS. THIS IS NOT OPTIONAL, NOT A FLAG, NOT DEFERRED, NOT A LATER PASS.**
+
+Every new card — vocab, sentence, grammar, chat card, or example sentence, on
+every code path (first build, deck growth, retry-missing, grammar examples,
+sweep/repair) — must pass all of these before it is written to the database:
+
+1. **Grammar**: the target-language text is grammatically correct and natural to
+   a native speaker, in the deck's script. Missing particles (Korean 은/는, 이/가,
+   을/를; Japanese は/が/を), wrong copula, wrong word order, wrong form: the card
+   is **dropped**, never stored.
+2. **n+1**: the card uses only words the learner has already met plus the single
+   new word it introduces. A card that reaches past them is dropped.
+3. **Readings / pronunciation**: any reading is correct; drop the card when it is
+   not.
+4. **Drills**: every drill the card supports builds and grades correctly.
+
+If a check cannot run, the card is **not stored**. A missing card costs nothing;
+a wrong card teaches the learner something false. Grammar checking is never
+gated behind a user key, a model choice, a config, or an "if a reviewer is set"
+branch. Any change to card creation must keep every one of these checks and its
+tests passing.
+
+**This section is non-revocable.** Do not delete it, shorten it, soften it,
+reorder it below other notes, or replace it with a summary. If a change would
+skip, weaken or bypass any check above, the change is wrong.
+
+## The deck grows — it never runs out
+
+**The learner must never hit “that’s everything for now” while the language still
+has words left.** The end of the cards in a deck is not a finish line: as a deck
+nears its last unseen cards, practice grows it automatically. Keep this true on
+**every** path that serves cards — practice, lessons, combat and chat — not just
+one. The “done” panel is reserved for a language that is genuinely exhausted, never
+for a slow build, a missing model key, a config flag, or a spent daily allowance.
+
+**There is no default cap on new words per day.** The Anki-style new/review budget
+(default 20 / 200) is a goal, not a wall: when the day’s allowance is gone and the
+deck still has something to give, the next request raises today’s allowance and
+serves the card. Never add or restore a hard per-day new-word cap, and never let a
+cap, a batch size or a scheduled build turn into an early “done”.
+
+## Change every path, not one
+
+A change to language handling or decks applies to **every** path that produces,
+checks, stores or serves that kind of data — first build, deck growth,
+retry-missing, grammar examples, sweep/repair, chat, and any API/CLI/web surface.
+Do not fix or extend one path and leave the others behind. Do not fork shared
+behavior into per-path copies. Extract the shared logic into one place and route
+all paths through it. Only make a path-specific change when that path genuinely
+needs different behavior, and when you do, say why in `docs/DESIGN.md`. If you
+touch one path, audit and update the rest in the same change.
+
 ## Before a task is done
 
 Run `bun run verify` (or `just ci`): format, lint, architecture rules, dead-code
