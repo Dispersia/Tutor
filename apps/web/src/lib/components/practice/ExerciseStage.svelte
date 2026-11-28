@@ -18,22 +18,23 @@
   let { instance, busy, needsSpeech, speechWarm, onsubmit, onspeak, onQuiet }: Props = $props()
 
   const Comp = $derived(componentFor(instance.exerciseId))
+  const warmTone = $derived(speechWarm === 'error' ? 'text-ember-300' : 'text-ink-400')
 </script>
 
-{#if needsSpeech && speechWarm !== 'ready'}
-  <p
-    class="mb-2 flex items-center gap-2 text-xs {speechWarm === 'error'
-      ? 'text-ember-300'
-      : 'text-ink-400'}"
-  >
-    {#if speechWarm === 'error'}
-      Speech model didn’t start — audio may be unavailable.
-    {:else}
-      <Spinner size={12} label="Starting the speech model" /> Starting the speech model…
-    {/if}
-  </p>
-{/if}
 <div class="panel relative p-5">
+  {#if needsSpeech}
+    <div
+      class="pointer-events-none absolute inset-x-5 top-1 z-20 flex h-4 items-center gap-2 overflow-hidden text-xs {warmTone}"
+      aria-live="polite"
+    >
+      {#if speechWarm === 'error'}
+        <span class="min-w-0 truncate">Speech model didn’t start — audio may be unavailable.</span>
+      {:else if speechWarm !== 'ready'}
+        <Spinner size={12} label="Starting the speech model" />
+        <span class="min-w-0 truncate">Starting the speech model…</span>
+      {/if}
+    </div>
+  {/if}
   <Comp {instance} {busy} {onsubmit} {onspeak} />
   {#if instance.modality === 'voice'}
     <button
