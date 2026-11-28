@@ -79,7 +79,10 @@ test('a craft creates a gear instance and equipping keeps the stack count', () =
   const { db, sqlite, user, bus } = setup()
   addItems(db, user.id, 'bronze_bar', 20)
 
-  const result = completeAction(db, bus, user.id, { actionId: 'forge-bronze-helm' })
+  const result = completeAction(db, bus, user.id, {
+    actionId: 'forge-bronze',
+    choiceId: 'bronze_helm',
+  })
   expect(result.gained).toEqual([{ item: 'bronze_helm', count: 1 }])
 
   const gear = listGearInstances(db, user.id)
@@ -105,7 +108,7 @@ test('saved gear sets swap the whole loadout', () => {
   const { db, sqlite, user, bus } = setup()
   addItems(db, user.id, 'bronze_bar', 40)
   addItems(db, user.id, 'leather', 20)
-  completeAction(db, bus, user.id, { actionId: 'forge-bronze-helm' })
+  completeAction(db, bus, user.id, { actionId: 'forge-bronze', choiceId: 'bronze_helm' })
   completeAction(db, bus, user.id, { actionId: 'sew-leather-helm' })
 
   equipItem(db, bus, user.id, 'bronze_helm')
@@ -149,7 +152,7 @@ test('wearing two pieces of one armour family activates its set bonus', () => {
 test('salvaging a piece returns its crafting material', () => {
   const { db, sqlite, user, bus } = setup()
   addItems(db, user.id, 'bronze_bar', 20)
-  completeAction(db, bus, user.id, { actionId: 'forge-bronze-helm' })
+  completeAction(db, bus, user.id, { actionId: 'forge-bronze', choiceId: 'bronze_helm' })
 
   const piece = listGearInstances(db, user.id)[0]!
   const res = salvageGear(db, bus, user.id, piece.id)
@@ -265,7 +268,7 @@ test('a rig that forges equipment produces instances', () => {
   const { db, sqlite, user, bus } = setup()
   const t0 = 2_000_000_000_000
   addItems(db, user.id, 'bronze_bar', 200)
-  completeAction(db, bus, user.id, { actionId: 'forge-bronze-helm', now: t0 })
+  completeAction(db, bus, user.id, { actionId: 'forge-bronze', choiceId: 'bronze_helm', now: t0 })
   expect(owned(db, user.id, 'bronze_helm')).toEqual(all(1))
 
   const report = settleRigs(db, bus, user.id, t0 + 10 * 60_000)
