@@ -5,6 +5,17 @@ export interface DropDef {
   max: number
 }
 
+export interface CombatDrillLog {
+  cardId: string
+  exerciseId: string
+  prompt: string
+  answer: string
+  expected: string | null
+  correct: boolean
+  score: number
+  at: number
+}
+
 export interface MonsterDef {
   id: string
   name: string

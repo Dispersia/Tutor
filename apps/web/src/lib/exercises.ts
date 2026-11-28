@@ -7,6 +7,7 @@ export interface Instance {
   cardId: string
   modality: string
   needsSpeech?: boolean
+  sentence?: boolean
   prompt: string
   data: Record<string, unknown>
 }

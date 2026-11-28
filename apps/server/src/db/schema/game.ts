@@ -96,6 +96,7 @@ export const encounters = sqliteTable('encounters', {
   foodEaten: integer('food_eaten').notNull().default(0),
   totalDamage: integer('total_damage').notNull().default(0),
   xpEarned: integer('xp_earned').notNull().default(0),
+  historyJson: text('history_json').notNull().default('[]'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),
 })

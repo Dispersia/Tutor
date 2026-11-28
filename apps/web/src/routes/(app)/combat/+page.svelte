@@ -1,12 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { componentFor } from '#lib/components/exercises'
   import { api } from '#lib/api'
   import {
     abandonFight,
     combatHit,
-    COMBAT_TIME_LIMIT_MS,
+    combatTimeLimitMs,
     startFight,
+    type CombatDrillLog,
     type CombatResponse,
     type EncounterDTO,
     type HitResult,
@@ -21,6 +21,7 @@
   import HitReport from '#lib/components/combat/HitReport.svelte'
   import MonsterList from '#lib/components/combat/MonsterList.svelte'
   import OutcomePanel from '#lib/components/combat/OutcomePanel.svelte'
+  import CombatStage from '#lib/components/combat/CombatStage.svelte'
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte'
   import { primaryActionButton } from '#lib/components/enterSubmit'
   import { haptics } from '#lib/haptics.svelte'
@@ -37,6 +38,8 @@
   let drank = $state<{ item: string; buff: { kind: string; value: number } } | null>(null)
   let foodThreshold = $state(50)
   let foodNote = $state('')
+  let combatQuiet = $state(false)
+  let quietSaving = $state(false)
   let pendingFlee = $state(false)
   let busy = $state(false)
   let timerStarted = $state(false)
@@ -45,10 +48,17 @@
   let timeoutFired = $state(false)
   let hitSeq = $state(0)
   let justHit = $state(false)
+  let history = $state<CombatDrillLog[]>(combat.data?.history ?? [])
+  let reveal = $state<{ correct: boolean; expected: string | null; question: string } | null>(null)
+  let pendingInstance = $state<Instance | null>(null)
+  let revealTimer: ReturnType<typeof setTimeout> | undefined
+  let revealSeq = 0
+  const REVEAL_MS = 1000
+  const timeLimitMs = $derived(combatTimeLimitMs(instance?.sentence))
   const timeLeft = $derived(Math.max(0, deadline - now))
   const timeLeftSec = $derived(Math.ceil(timeLeft / 1000))
   const timePct = $derived(
-    deadline > 0 ? Math.max(0, Math.min(100, (timeLeft / COMBAT_TIME_LIMIT_MS) * 100)) : 0,
+    deadline > 0 ? Math.max(0, Math.min(100, (timeLeft / timeLimitMs) * 100)) : 0,
   )
 
   const itemMap = $derived(board.itemMap)
@@ -61,21 +71,42 @@
 
   onMount(() => {
     void haptics.ensure()
-    void loadFoodThreshold()
+    void loadCombatPrefs()
     void refresh()
   })
 
-  async function loadFoodThreshold() {
-    const cached = peekCached<{ foodThreshold?: number }>('/api/settings')
-    if (cached?.foodThreshold !== undefined) {
-      foodThreshold = cached.foodThreshold
+  type CombatPrefs = { foodThreshold?: number; combatQuiet?: boolean }
+
+  function applyPrefs(s: CombatPrefs) {
+    if (s.foodThreshold !== undefined) foodThreshold = s.foodThreshold
+    if (s.combatQuiet !== undefined) combatQuiet = s.combatQuiet
+  }
+
+  async function loadCombatPrefs() {
+    const cached = peekCached<CombatPrefs>('/api/settings')
+    if (cached) {
+      applyPrefs(cached)
       return
     }
     try {
-      const s = await api<{ foodThreshold?: number }>('/api/settings')
-      if (s.foodThreshold !== undefined) foodThreshold = s.foodThreshold
+      applyPrefs(await api<CombatPrefs>('/api/settings'))
     } catch {
       foodNote = 'Settings didn’t load — using the default.'
+    }
+  }
+
+  async function setCombatQuiet(value: boolean) {
+    if (quietSaving) return
+    quietSaving = true
+    combatQuiet = value
+    combat.error = ''
+    try {
+      await api('/api/settings', { method: 'PUT', body: JSON.stringify({ combatQuiet: value }) })
+    } catch (e) {
+      combatQuiet = !value
+      combat.error = (e as Error).message
+    } finally {
+      quietSaving = false
     }
   }
 
@@ -95,7 +126,7 @@
 
   function startTimer() {
     now = Date.now()
-    deadline = now + COMBAT_TIME_LIMIT_MS
+    deadline = now + timeLimitMs
     timeoutFired = false
     timerStarted = true
   }
@@ -112,8 +143,12 @@
   }
 
   function applyCombat(c: CombatResponse) {
-    if (!hit || hit.outcome === 'ongoing') encounter = c.encounter
+    if (!hit || hit.outcome === 'ongoing') {
+      encounter = c.encounter
+      history = c.history
+    }
     if (c.encounter) {
+      clearReveal()
       instance = c.instance
       stopTimer()
     }
@@ -123,12 +158,14 @@
   async function fight(m: MonsterDTO) {
     combat.error = ''
     stopTimer()
+    clearReveal()
     try {
       const r = await startFight(m.id)
       encounter = r.encounter
       instance = r.instance
       drank = r.drank
       hit = null
+      history = []
       justHit = false
     } catch (e) {
       combat.error = (e as Error).message
@@ -136,7 +173,7 @@
   }
 
   async function submit(answer: unknown, timedOut = false) {
-    if (!instance || busy) return
+    if (!instance || busy || reveal) return
     if (!timedOut) haptics.pulse()
     busy = true
     combat.error = ''
@@ -165,25 +202,48 @@
 
   function applyHit(r: Awaited<ReturnType<typeof combatHit>>) {
     hit = r.hit
+    history = r.history
     justHit = r.hit.playerDamage > 0
     if (r.hit.playerDamage > 0) hitSeq += 1
     encounter = r.encounter ?? finalState(encounter, r.hit)
-    instance = r.instance
-    if (r.hit.outcome !== 'ongoing') {
-      stopTimer()
-      void refresh()
-    } else if (r.instance) {
-      startTimer()
-    } else {
-      stopTimer()
+    stopTimer()
+    reveal = {
+      correct: r.result.correct,
+      expected: r.result.expected ?? null,
+      question: instance?.prompt ?? '',
     }
+    pendingInstance = r.instance
+    scheduleAdvance(r.hit.outcome)
+  }
+
+  function scheduleAdvance(outcome: HitResult['outcome']) {
+    const seq = ++revealSeq
+    clearTimeout(revealTimer)
+    revealTimer = setTimeout(() => {
+      if (seq !== revealSeq) return
+      reveal = null
+      instance = pendingInstance
+      pendingInstance = null
+      if (outcome !== 'ongoing') void refresh()
+      else if (instance) startTimer()
+      else stopTimer()
+    }, REVEAL_MS)
+  }
+
+  function clearReveal() {
+    clearTimeout(revealTimer)
+    revealSeq += 1
+    reveal = null
+    pendingInstance = null
   }
 
   function leave() {
     stopTimer()
+    clearReveal()
     encounter = null
     instance = null
     hit = null
+    history = []
     drank = null
     justHit = false
     void refresh()
@@ -209,7 +269,7 @@
   }
 
   function onKeydown(e: KeyboardEvent) {
-    if (busy) return
+    if (busy || reveal) return
     const primary = primaryActionButton(e)
     if (!primary) return
     e.preventDefault()
@@ -292,6 +352,16 @@
         {#if foodNote}
           <span class="text-xs text-ink-500">· {foodNote}</span>
         {/if}
+        <label class="flex items-center gap-1.5 text-xs text-ink-300">
+          <input
+            type="checkbox"
+            checked={combatQuiet}
+            disabled={quietSaving}
+            onchange={(e) => setCombatQuiet(e.currentTarget.checked)}
+            class="h-4 w-4 accent-seal-400"
+          />
+          No audio drills
+        </label>
       </div>
     {/if}
   </div>
@@ -311,34 +381,19 @@
       <HitReport {hit} {skillMap} {itemMap} />
     {/if}
 
-    {#if hit && hit.outcome !== 'ongoing'}
-      <OutcomePanel {hit} {itemMap} onLeave={leave} />
+    {#if hit && hit.outcome !== 'ongoing' && !reveal}
+      <OutcomePanel {hit} {itemMap} {history} onLeave={leave} />
     {:else if instance}
-      {#if !timerStarted}
-        <div class="panel p-5 text-center lg:mx-auto lg:max-w-xl">
-          <p class="display text-lg text-ink-200">Ready?</p>
-          <p class="mt-1 text-xs text-ink-400">
-            {COMBAT_TIME_LIMIT_MS / 1000}s per drill. It hits you every exchange — bring food.
-          </p>
-          <button onclick={startTimer} class="btn btn-primary mt-3 px-5 py-2" data-enter-action>
-            Start
-          </button>
-        </div>
-      {:else}
-        <div class="mb-2 flex items-center justify-between text-xs">
-          <span class="text-ink-400">Time attack</span>
-          <span class={timeLeftSec <= 5 ? 'text-ember-300' : 'text-ink-400'}>{timeLeftSec}s</span>
-        </div>
-        <div class="bar mb-2" style="--accent: {timeLeftSec <= 5 ? ACCENT.ember : ACCENT.jade}">
-          <i style="width: {timePct}%"></i>
-        </div>
-        {#key instance}
-          {@const Comp = componentFor(instance.exerciseId)}
-          <div class="panel p-5 lg:mx-auto lg:max-w-xl">
-            <Comp {instance} {busy} onsubmit={submit} />
-          </div>
-        {/key}
-      {/if}
+      <CombatStage
+        {instance}
+        {busy}
+        {reveal}
+        {timerStarted}
+        {timeLeftSec}
+        {timePct}
+        onStart={startTimer}
+        onSubmit={submit}
+      />
     {:else}
       <p class="text-sm text-ink-400">No drill available — try again.</p>
     {/if}

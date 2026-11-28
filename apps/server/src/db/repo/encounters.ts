@@ -2,10 +2,41 @@ import type { UserId } from '../../ids'
 import { eq } from 'drizzle-orm'
 import type { Db } from '../client'
 import { encounters, playerState } from '../schema'
+import type { CombatDrillLog } from '../../game/combat'
 import { now } from './helpers'
 
 export function getEncounter(db: Db, userId: UserId) {
   return db.select().from(encounters).where(eq(encounters.userId, userId)).get()
+}
+
+export function encounterHistory(db: Db, userId: UserId): CombatDrillLog[] {
+  const raw = getEncounter(db, userId)?.historyJson
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? parsed.filter(isDrillLog) : []
+  } catch {
+    return []
+  }
+}
+
+function isDrillLog(value: unknown): value is CombatDrillLog {
+  const e = value as Partial<CombatDrillLog> | null
+  return typeof e?.cardId === 'string' && typeof e?.exerciseId === 'string'
+}
+
+export function appendEncounterHistory(
+  db: Db,
+  userId: UserId,
+  entry: CombatDrillLog,
+): CombatDrillLog[] {
+  if (!getEncounter(db, userId)) return []
+  const history = [...encounterHistory(db, userId), entry]
+  db.update(encounters)
+    .set({ historyJson: JSON.stringify(history), updatedAt: now() })
+    .where(eq(encounters.userId, userId))
+    .run()
+  return history
 }
 
 export interface EncounterPatch {

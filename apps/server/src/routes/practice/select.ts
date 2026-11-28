@@ -2,18 +2,12 @@ import type { UserId, DeckId, CardId } from '../../ids'
 import type { ServerCard } from '../../db/repo'
 import type { Card, ExerciseContext, ExerciseDef, Learner } from '@tutor/core'
 import type { Deps } from '../../context'
-import {
-  cardsGradedSince,
-  getCard,
-  getDeck,
-  lastExerciseUse,
-  listCards,
-  listDecks,
-} from '../../db/repo'
+import { cardsGradedSince, getDeck, lastExerciseUse, listCards, listDecks } from '../../db/repo'
 import { loadLexicon } from '../../deck/lexicon'
 import { INTRODUCE_ID, registry } from '../../exercises'
 import { buildLessons } from '../../game/curriculum'
-import { selectCardId, type FsrsState } from '../../game/srs'
+import { selectCardId, type CardPickMode, type FsrsState } from '../../game/srs'
+import { faceForItem, itemState, studyItems, type StudyItem } from '../../game/studyItem'
 import { displayReading } from '../../text/readings'
 import { lessonCardsOf, parseLessonId } from '../../services/curriculum'
 import { readStudyPrefs, type StudyPrefs } from '../../services/study'
@@ -44,21 +38,68 @@ const SITTING_GAP_MS = 30 * 60_000
 
 const WARMUP_NEW_CARDS = 3
 
+export interface StudyPick {
+  item: StudyItem<ServerCard>
+  fresh: boolean
+}
+
+export function pickStudyItem(
+  deps: Deps,
+  userId: UserId,
+  cards: ServerCard[],
+  srs: Map<CardId, FsrsState>,
+): StudyPick | undefined {
+  const now = Date.now()
+  const items = studyItems(cards)
+  if (items.length === 0) return undefined
+  const warm = cardsGradedSince(deps.db, userId, now - SITTING_GAP_MS) < WARMUP_NEW_CARDS
+  const fresh = warm ? items.find((i) => !itemState(i, srs)) : undefined
+  const item = fresh ?? pickItem(items, srs, now, 'study')
+  return item ? { item, fresh: !itemState(item, srs) } : undefined
+}
+
 export function pickStudyCard(
   deps: Deps,
   userId: UserId,
-  ids: CardId[],
+  cards: ServerCard[],
   srs: Map<CardId, FsrsState>,
 ): ServerCard | undefined {
-  const now = Date.now()
+  const pick = pickStudyItem(deps, userId, cards, srs)
+  return pick ? faceForItem(pick.item, srs) : undefined
+}
 
-  if (cardsGradedSince(deps.db, userId, now - SITTING_GAP_MS) < WARMUP_NEW_CARDS) {
-    const id = ids.find((id) => !srs.has(id))
-    if (id) return getCard(deps.db, id, userId)
+function pickItem(
+  items: StudyItem<ServerCard>[],
+  srs: Map<CardId, FsrsState>,
+  now: number,
+  mode: CardPickMode,
+): StudyItem<ServerCard> | undefined {
+  const id = selectCardId(
+    items.map((i) => i.head.id),
+    itemStateMap(items, srs),
+    now,
+    mode,
+  )
+  return items.find((i) => i.head.id === id)
+}
+
+function faceOfItem(
+  item: StudyItem<ServerCard> | undefined,
+  srs: Map<CardId, FsrsState>,
+): ServerCard | undefined {
+  return item ? faceForItem(item, srs) : undefined
+}
+
+function itemStateMap(
+  items: StudyItem<ServerCard>[],
+  srs: Map<CardId, FsrsState>,
+): Map<CardId, FsrsState> {
+  const map = new Map<CardId, FsrsState>()
+  for (const item of items) {
+    const state = itemState(item, srs)
+    if (state) map.set(item.head.id, state)
   }
-
-  const id = selectCardId(ids, srs, now)
-  return id ? getCard(deps.db, id, userId) : undefined
+  return map
 }
 
 export function lessonOfCard(deps: Deps, userId: UserId, card: ServerCard): string | undefined {
@@ -75,15 +116,23 @@ export function pickReviewCard(
   userId: UserId,
   deckId?: DeckId,
   loaded?: LoadedCards,
+  exclude?: ReadonlySet<CardId>,
 ): ServerCard | undefined {
   const srs = loaded?.srs ?? srsStateMap(deps.db, userId)
   const cards = loaded
     ? loaded.cards.filter((c) => !deckId || c.deckId === deckId)
     : listCards(deps.db, userId, deckId)
-  const ids = cards.filter((c) => srs.has(c.id)).map((c) => c.id)
-  if (ids.length === 0) return undefined
-  const id = selectCardId(ids, srs, Date.now(), 'combat')
-  return id ? getCard(deps.db, id, userId) : undefined
+  const items = studyItems(cards).filter((i) => itemState(i, srs))
+  return faceOfItem(pickItem(freshPass(items, exclude), srs, Date.now(), 'combat'), srs)
+}
+
+function freshPass(
+  items: StudyItem<ServerCard>[],
+  exclude?: ReadonlySet<CardId>,
+): StudyItem<ServerCard>[] {
+  if (!exclude?.size) return items
+  const undrilled = items.filter((i) => !i.faces.some((f) => exclude.has(f.id)))
+  return undrilled.length ? undrilled : items
 }
 
 export function readingMap(

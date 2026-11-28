@@ -225,6 +225,10 @@ export function foodThreshold(db: Db, userId: UserId): number {
   return percent / 100
 }
 
+export function combatQuiet(db: Db, userId: UserId): boolean {
+  return getUserSetting(db, userId, 'combatQuiet') === '1'
+}
+
 function bestConsumable(
   db: Db,
   userId: UserId,

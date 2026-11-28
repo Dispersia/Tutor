@@ -33,8 +33,8 @@ returned 6.18 GB).
 ## 2. Decide
 
 1. **Combat feel**: are monster hits noticeable enough (damage vs armour, the
-   auto-eat threshold, first-hit feedback)? Is 20 s the right drill timer, and
-   should Start gate each fight or each session?
+   auto-eat threshold, first-hit feedback)? Should Start gate each fight or each
+   session? (The drill timer is settled: 10 s, 20 s for sentence cards.)
 2. **Sentence-build grading is stricter than the rest**: it compares
    case-sensitively and strips less punctuation than the other drills
    (`sentenceKey` vs `bareText` in `srv/text/normalize.ts`). Kept as it was.
@@ -98,7 +98,8 @@ returned 6.18 GB).
   on answer, retry and next taps in practice and combat, and on the in-app IME
   keypad.
 - **The IME field is `readonly` with `inputmode="none"`** (`ime/ImeInput.svelte`),
-  so paste, caret movement and text selection are lost inside it.
+  so paste and text selection are lost inside it. Tapping places a caret and the
+  engines edit at it (DESIGN §14.3), but there is no select-all or clipboard.
 
 ### Speech gateway (`python/speech`)
 

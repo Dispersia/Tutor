@@ -61,6 +61,18 @@ export interface CombatResponse {
   reviewCount: number
   encounter: EncounterDTO | null
   instance: Instance | null
+  history: CombatDrillLog[]
+}
+
+export interface CombatDrillLog {
+  cardId: string
+  exerciseId: string
+  prompt: string
+  answer: string
+  expected: string | null
+  correct: boolean
+  score: number
+  at: number
 }
 
 export interface Buff {
@@ -98,7 +110,12 @@ export const startFight = (monsterId: string) =>
 
 export const abandonFight = () => api<{ encounter: null }>('/api/combat/leave', { method: 'POST' })
 
-export const COMBAT_TIME_LIMIT_MS = 20_000
+export const COMBAT_TIME_LIMIT_MS = 10_000
+export const COMBAT_SENTENCE_TIME_LIMIT_MS = 20_000
+
+export function combatTimeLimitMs(sentence: boolean | undefined): number {
+  return sentence ? COMBAT_SENTENCE_TIME_LIMIT_MS : COMBAT_TIME_LIMIT_MS
+}
 
 export const combatHit = (body: {
   exerciseId: string
@@ -111,5 +128,6 @@ export const combatHit = (body: {
     hit: HitResult
     encounter: EncounterDTO | null
     instance: Instance | null
+    history: CombatDrillLog[]
     stats: Stats
   }>('/api/combat/hit', { method: 'POST', body: JSON.stringify(body) })

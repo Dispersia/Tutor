@@ -1,8 +1,10 @@
 import { toCardId, type UserId, type CardId } from '../ids'
-import type { GradeResult } from '@tutor/core'
+import type { ExerciseInstance, GradeResult } from '@tutor/core'
 import type { Context } from 'hono'
 import {
+  appendEncounterHistory,
   clearEncounter,
+  encounterHistory,
   getCard,
   countScheduledCards,
   getEncounter,
@@ -10,10 +12,12 @@ import {
   type PublicUser,
   type ServerCard,
 } from '../db/repo'
-import { registry } from '../exercises'
-import { MONSTERS, MONSTER_BY_ID, type MonsterDef } from '../game/combat'
+import { answerText, registry } from '../exercises'
+import { isUtterance } from '../exercises/payload'
+import { MONSTERS, MONSTER_BY_ID, type CombatDrillLog, type MonsterDef } from '../game/combat'
 import {
   combatLevel,
+  combatQuiet,
   combatResolve,
   currentHp,
   DEFEAT_HP,
@@ -46,12 +50,14 @@ type MonsterRow = NonNullable<ReturnType<typeof getEncounter>>
 interface DrillEnv {
   prefs: StudyPrefs
   data: LoadedCards
+  quiet: boolean
 }
 
 function drillEnv(deps: Deps, userId: UserId): DrillEnv {
   return {
     prefs: readStudyPrefs(deps.db, userId),
     data: loadLearnerData(deps.db, userId),
+    quiet: combatQuiet(deps.db, userId),
   }
 }
 
@@ -65,17 +71,19 @@ function drillContext(deps: Deps, user: SessionUser, card: ServerCard, env: Dril
 }
 
 async function buildDrill(deps: Deps, user: SessionUser, env: DrillEnv) {
-  const card = pickReviewCard(deps, user.id, studyDeckId(deps, user.id), env.data)
+  const drilled = new Set(encounterHistory(deps.db, user.id).map((h) => toCardId(h.cardId)))
+  const card = pickReviewCard(deps, user.id, studyDeckId(deps, user.id), env.data, drilled)
   if (!card) return null
   const ctx = drillContext(deps, user, card, env)
   const def = pickNextExercise(deps.db, user.id, card, ctx.learner, {
     ctx,
+    quiet: env.quiet,
     disabled: new Set(env.prefs.disabledExercises),
   })
   if (!def) return null
   const instance = await def.generate(ctx)
   noteIssued(user.id, instance)
-  return { instance, card }
+  return { instance: { ...instance, sentence: isUtterance(card) }, card }
 }
 
 function countReviewCards(deps: Deps, userId: UserId): number {
@@ -151,6 +159,7 @@ async function combatBoard(c: Context<AppEnv>) {
     reviewCount: countReviewCards(deps, user.id),
     encounter: view,
     instance: drill?.instance ?? null,
+    history: encounterHistory(deps.db, user.id),
   })
 }
 
@@ -226,15 +235,17 @@ async function hitCombat(c: Context<AppEnv>) {
   if (!fits(def, card, user)) return fail(c, 400, 'that exercise does not fit this card')
   if (!wasIssued(user.id, card.id, def.id)) return fail(c, 409, NOT_ISSUED_MESSAGE)
   const env = drillEnv(deps, user.id)
-  const result = await gradeHit({ deps, user, card, def, body }, env)
-  const hit = combatResolve(deps.db, deps.events, user.id, result.correct)
+  const graded = await gradeHit({ deps, user, card, def, body }, env)
+  const history = appendEncounterHistory(deps.db, user.id, drillLog(card, graded))
+  const hit = combatResolve(deps.db, deps.events, user.id, graded.result.correct)
   if (!hit) return fail(c, 409, 'no active encounter')
-  return finishHit(c, deps, user, { result, hit }, env)
+  return finishHit(c, deps, user, { result: graded.result, hit, history }, env)
 }
 
 interface HitSettled {
   result: GradeResult & { xp?: number }
   hit: NonNullable<ReturnType<typeof combatResolve>>
+  history: CombatDrillLog[]
 }
 
 async function finishHit(
@@ -261,12 +272,34 @@ interface GradeHit {
   body: HitBody
 }
 
-async function gradeHit(hit: GradeHit, env: DrillEnv): Promise<GradeResult & { xp?: number }> {
-  if (hit.body.timedOut) {
-    return { score: 0, correct: false, feedback: 'Out of time — the monster strikes.', xp: 0 }
-  }
+interface Graded {
+  result: GradeResult & { xp?: number }
+  instance: ExerciseInstance
+}
+
+async function gradeHit(hit: GradeHit, env: DrillEnv): Promise<Graded> {
   const ctx = drillContext(hit.deps, hit.user, hit.card, env)
-  return hit.def.grade(ctx, await hit.def.generate(ctx), hit.body.answer)
+  const instance = await hit.def.generate(ctx)
+  const result: GradeResult & { xp?: number } = hit.body.timedOut
+    ? { score: 0, correct: false, feedback: 'Out of time — the monster strikes.', xp: 0 }
+    : await hit.def.grade(ctx, instance, hit.body.answer)
+  const answer = answerText(hit.body.answer)
+  if (answer) result.answer = answer
+  return { result, instance }
+}
+
+function drillLog(card: ServerCard, graded: Graded): CombatDrillLog {
+  const { result } = graded
+  return {
+    cardId: card.id,
+    exerciseId: graded.instance.exerciseId,
+    prompt: graded.instance.prompt,
+    answer: result.answer ?? '',
+    expected: result.expected ?? null,
+    correct: result.correct,
+    score: result.score,
+    at: Date.now(),
+  }
 }
 
 async function nextHitDrill(

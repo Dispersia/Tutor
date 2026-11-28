@@ -1,17 +1,19 @@
 <script lang="ts">
   import { ACCENT, accentStyle, tierAccent } from '#lib/theme'
   import Icon from '#lib/components/Icon.svelte'
+  import CombatHistory from './CombatHistory.svelte'
   import { itemIcon, itemName } from './itemName'
-  import type { HitResult } from '#lib/combat'
+  import type { CombatDrillLog, HitResult } from '#lib/combat'
   import type { ItemDTO } from '#lib/skills'
 
   interface Props {
     hit: HitResult
     itemMap: Map<string, ItemDTO>
+    history: CombatDrillLog[]
     onLeave: () => void
   }
 
-  let { hit, itemMap, onLeave }: Props = $props()
+  let { hit, itemMap, history, onLeave }: Props = $props()
 
   const name = (id: string) => itemName(itemMap, id)
   const icon = (id: string) => itemIcon(itemMap, id)
@@ -39,6 +41,11 @@
           {name(d.item)}
         </span>
       {/each}
+    </div>
+  {/if}
+  {#if history.length}
+    <div class="mt-4 border-t border-ink-700 pt-3">
+      <CombatHistory {history} />
     </div>
   {/if}
 </div>
