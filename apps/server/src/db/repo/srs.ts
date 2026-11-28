@@ -3,6 +3,7 @@ import { and, asc, eq, sql } from 'drizzle-orm'
 import type { Db } from '../client'
 import { cards, srs, srsReviews } from '../schema'
 import { id, now } from './helpers'
+import { wordKey } from '../../text/normalize'
 
 export function getSrs(db: Db, userId: UserId, cardId: CardId) {
   return db
@@ -33,6 +34,37 @@ export function upsertSrs(db: Db, userId: UserId, cardId: CardId, s: SrsWrite): 
   db.insert(srs)
     .values({ userId, cardId, ...s })
     .onConflictDoUpdate({ target: [srs.userId, srs.cardId], set: { ...s } })
+    .run()
+}
+
+export const carryCardId = (targetLang: string, back: string): CardId =>
+  `carry:${targetLang}:${wordKey(back)}` as CardId
+
+type SrsRow = NonNullable<ReturnType<typeof getSrs>>
+
+function srsWriteOf(row: SrsRow): SrsWrite {
+  return {
+    state: row.state,
+    step: row.step,
+    stability: row.stability,
+    difficulty: row.difficulty,
+    reps: row.reps,
+    lapses: row.lapses,
+    intervalDays: row.intervalDays,
+    dueAt: row.dueAt,
+    lastRating: row.lastRating,
+    lastReviewAt: row.lastReviewAt ?? 0,
+  }
+}
+
+export function rekeySrs(db: Db, userId: UserId, from: CardId, to: CardId): void {
+  if (from === to) return
+  const row = getSrs(db, userId, from)
+  if (!row) return
+  const existing = getSrs(db, userId, to)
+  if (!existing || row.reps > existing.reps) upsertSrs(db, userId, to, srsWriteOf(row))
+  db.delete(srs)
+    .where(and(eq(srs.userId, userId), eq(srs.cardId, from)))
     .run()
 }
 

@@ -2,6 +2,7 @@ import type { UserId, CardId } from '../ids'
 import {
   addSrsReview,
   dailyReviewCounts,
+  getCard,
   getSrs,
   getUserSetting,
   listCards,
@@ -24,6 +25,7 @@ import {
 } from '../game/srs'
 import { startOfDay, userOffsetMin } from './clock'
 import { readDailyExtra, readStudyPrefs } from './study'
+import { studyItems } from '../game/studyItem'
 
 export interface ReviewSchedule {
   rating: Rating
@@ -89,12 +91,22 @@ function recordReviewTx(
   const now = req.now ?? Date.now()
   const rating = ratingFromScore(req.score, req.correct)
   const next = advance(db, userId, prev, rating, now)
-  saveSchedule(db, userId, req.cardId, next.state, now)
+  for (const id of studyFaces(db, userId, req.cardId)) saveSchedule(db, userId, id, next.state, now)
   const source = req.source ?? 'practice'
   const retention = desiredRetention(db, userId)
   logReview({ db, userId, cardId: req.cardId, rating, prev, next, retention, now, source })
   emitSrs(bus, userId, req.cardId, rating, next.state)
   return scheduleResult(rating, next.state, next.intervalDays, next.dueAt)
+}
+
+function studyFaces(db: Db, userId: UserId, cardId: CardId): CardId[] {
+  const card = getCard(db, cardId, userId)
+  const step = card?.payload?.step
+  if (!card?.deckId || typeof step !== 'number') return [cardId]
+  const faces = listCards(db, userId, card.deckId)
+    .filter((c) => c.payload?.step === step)
+    .map((c) => c.id)
+  return faces.length > 0 ? faces : [cardId]
 }
 
 export const recordReview = atomic(recordReviewTx)
@@ -243,7 +255,7 @@ export function studyBudget(
   const prefs = readStudyPrefs(db, userId)
   const extra = readDailyExtra(db, userId, now)
   const counts = dailyReviewCounts(db, userId, startOfDay(now, userOffsetMin(db, userId, now)))
-  const ids = (loaded?.cards ?? listCards(db, userId)).map((c) => c.id)
+  const ids = studyItems(loaded?.cards ?? listCards(db, userId)).map((i) => i.head.id)
   const map = loaded?.srs ?? srsStateMap(db, userId)
   const limits = dailyLimits(prefs, extra)
   return {
@@ -298,7 +310,7 @@ export interface SrsStats {
 export function srsStats(db: Db, userId: UserId, now: number = Date.now()): SrsStats {
   const cards = listCards(db, userId)
   const map = srsStateMap(db, userId)
-  const ids = cards.map((c) => c.id)
+  const ids = studyItems(cards).map((i) => i.head.id)
   return {
     total: ids.length,
     learned: ids.filter((id) => isLearned(map.get(id))).length,

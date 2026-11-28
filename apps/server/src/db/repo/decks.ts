@@ -19,6 +19,7 @@ import {
 } from '../schema'
 import { inTransaction, newId } from './helpers'
 import { getUserSetting } from './settings'
+import { carryCardId, rekeySrs } from './srs'
 
 export interface NewDeck {
   name: string
@@ -166,9 +167,21 @@ function cardIdsOf(db: Db, deckId: DeckId): CardId[] {
 function deleteCardHistory(db: Db, cardIds: CardId[]): void {
   for (let i = 0; i < cardIds.length; i += 500) {
     const slice = cardIds.slice(i, i + 500)
-    db.delete(srs).where(inArray(srs.cardId, slice)).run()
+    carrySrs(db, slice)
     db.delete(srsReviews).where(inArray(srsReviews.cardId, slice)).run()
     db.delete(reviews).where(inArray(reviews.cardId, slice)).run()
+  }
+}
+
+function carrySrs(db: Db, cardIds: CardId[]): void {
+  const rows = db
+    .select({ id: cards.id, targetLang: cards.targetLang, back: cards.back })
+    .from(cards)
+    .where(inArray(cards.id, cardIds))
+    .all()
+  for (const card of rows) {
+    const row = db.select().from(srs).where(eq(srs.cardId, card.id)).get()
+    if (row) rekeySrs(db, row.userId, card.id, carryCardId(card.targetLang, card.back))
   }
 }
 

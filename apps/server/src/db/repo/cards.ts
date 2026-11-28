@@ -4,6 +4,7 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import type { Db } from '../client'
 import { cards, decks, reviews, srs } from '../schema'
 import { newId, now } from './helpers'
+import { carryCardId, rekeySrs } from './srs'
 
 export interface NewCard {
   deckId: DeckId
@@ -28,9 +29,10 @@ function visibleTo(userId: UserId | undefined) {
   )
 }
 
-export function addCard(db: Db, _userId: UserId, c: NewCard) {
+export function addCard(db: Db, userId: UserId, c: NewCard) {
   const row = cardRow(c)
   db.insert(cards).values(row).run()
+  rekeySrs(db, userId, carryCardId(c.targetLang, c.back), row.id)
   return row
 }
 
