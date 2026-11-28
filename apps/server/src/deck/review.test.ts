@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test'
-import { applyVerdicts, reviewMessages, type ReviewRequest } from './review'
-import type { PlannedCard } from './plan'
+import {
+  applyVerdicts,
+  reviewCards,
+  reviewMessages,
+  reviewedPlanner,
+  type ReviewRequest,
+} from './review'
+import type { PlannedCard, Planner } from './plan'
 
 const vocab = (back: string): PlannedCard => ({
   template: 'vocab',
@@ -48,4 +54,41 @@ test('the review request names the language, the words and every card', () => {
   expect(system!.role).toBe('system')
   expect(user!.content).toContain('Japanese')
   expect(user!.content).toContain('私は学生です。')
+})
+
+test('the reviewer must not leave a card whose distractor also answers the gloss', () => {
+  const [system] = reviewMessages({
+    instruction: 'x',
+    targetLang: 'zh',
+    sourceLang: 'en',
+    words: [],
+    knownWords: [],
+    cards: [],
+  })
+  expect(system!.content).toContain('still match the front')
+  expect(system!.content).toContain('Is this the Chinese language?')
+})
+
+const planReq = {
+  instruction: 'x',
+  targetLang: 'ko',
+  sourceLang: 'en',
+  words: ['저'],
+  knownWords: [],
+  count: 1,
+}
+
+test('a review that cannot run stores nothing instead of unreviewed cards', async () => {
+  const cards = [vocab('저')]
+  const failing = async () => {
+    throw new Error('model down')
+  }
+  expect(await reviewCards({ ...planReq, cards }, failing)).toEqual([])
+})
+
+test('every card the planner writes goes through the reviewer', async () => {
+  const planner: Planner = async () => [vocab('저'), vocab('나쁜')]
+  const drop = async (req: ReviewRequest) => req.cards.filter((c) => c.back !== '나쁜')
+  const reviewed = reviewedPlanner(planner, drop)
+  expect((await reviewed(planReq)).map((c) => c.back)).toEqual(['저'])
 })

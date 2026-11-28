@@ -5,7 +5,7 @@ import { deleteCards, listCards, updateCard } from '../db/repo'
 import type { ChatMessage, OpenRouter } from '../llm/openrouter'
 import { langName, scriptRule } from '../llm/prompts'
 import { roleReasoning } from '../env'
-import { leapsAhead } from './context'
+import { introducesWord, leapsAhead } from './context'
 import { mandarinSentenceZhuyin } from './mandarin'
 import { stripMetaCommentary, tokensMatchBack, type PlannedCard } from './plan'
 import type { CharacterVariant } from '../frequency/source'
@@ -116,7 +116,7 @@ function deckContext(opts: SweepOptions): SweepCtx | undefined {
 function vocabSteps(cards: Card[]): Map<number, string> {
   const byStep = new Map<number, string>()
   for (const c of cards) {
-    if (c.payload?.template !== 'vocab' && c.type !== 'vocab') continue
+    if (!introducesWord(c)) continue
     const s = c.payload?.step
     if (typeof s === 'number') byStep.set(s, c.back)
   }
@@ -407,7 +407,7 @@ For each card choose one:
 
 How to fix:
 - Keep the card on the word it already practises, and use only its known words.
-- Sentence cards: back is the ${lang} sentence, short and concrete. front and payload.gloss are the same single natural ${source} translation of the whole sentence.
+- Sentence cards: back is the ${lang} sentence, short and concrete. front and payload.gloss are the same single natural ${source} translation of the whole sentence. One answer only: the translation names the intended meaning, so no distractor can take the sentence's word's place and still match it — write the meaning out ("the Chinese language", not "Chinese"), and drop the card when no wording separates them.
 - Grammar cards: always return a payload. payload.prompt is a ${lang} sentence with one word replaced by ___ (three underscores, no spaces around them), payload.answer and back are the missing word, payload.rule and front are a few ${source} words naming the point, and payload.explanation is one short ${source} sentence. Keep payload.options when the card has them. Example: prompt "你好___？", answer "嗎".
 - A field holds its content and nothing else: no notes, alternatives or brackets.
 ${rules ? `- ${rules}` : ''}`

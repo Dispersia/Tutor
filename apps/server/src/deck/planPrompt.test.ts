@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { planPrompt } from './planPrompt'
+import { PLAN_SYSTEM, planPrompt } from './planPrompt'
 
 interface ExampleCard {
   template: string
@@ -37,4 +37,8 @@ test('a grammar-point word is introduced by a grammar card, never a vocab card',
     expect(point.payload?.intro).toBe(true)
     expect(cards.some((c) => c.template === 'vocab' && c.back === point.back)).toBe(false)
   }
+})
+
+test('the planner is told a distractor must not also answer the gloss', () => {
+  expect(PLAN_SYSTEM).toContain('still match the front')
 })

@@ -38,13 +38,14 @@ The three kinds of card:
 "vocab" — one per new word that names something, in the order given.
 - front: the word's meaning in the learner's language, the sense people use in everyday speech, not a dictionary list. Separate several senses with " / ".
 - back: the word itself. reading: its reading.
-- A word that is itself a grammar point — a particle, copula, conjunction, auxiliary, classifier or another function word whose job is grammar rather than naming something — does not get a vocab card. Give it its grammar card instead, with back the word itself, set payload.intro to true on that card, and never write both a vocab card and a grammar card for the same word.
+- A word that is itself a grammar point — a particle, conjunction, auxiliary, classifier or another function word whose job is grammar rather than naming something — does not get a vocab card. Give it its grammar card instead, with back the word itself, set payload.intro to true on that card, and never write both a vocab card and a grammar card for the same word. A copula such as Korean 이에요 / 예요 or Japanese です is a word like any other: give it its vocab card, so the particle cards that need it can be shown.
 
 "sentence" — one for every vocab card, a short sentence (2 to 6 words) a native speaker would really say, that uses the word just introduced.
 - back: the sentence. reading: its reading.
 - front and payload.gloss: one natural translation of the whole sentence, identical in both fields.
 - payload.tokens: the sentence split into its words, in order, the way the language's speakers would. Joined together they equal back.
 - payload.distractors: 2 or 3 known words that could fit the sentence but do not belong in it. They must be words the learner has already met; leave the field out rather than invent a word.
+- A distractor must make the sentence say something else. Never give a word that could take the sentence's word's place and still match the front: when a learner-language word can be read as two words the learner knows, write the meaning out ("the Chinese language", not "Chinese") so only the sentence's own word answers it.
 - Every sentence carries tokens and distractors, so the app can offer build-the-sentence and pick-the-answer drills.
 - If the words met so far cannot make a natural sentence, leave the card out. A missing sentence costs nothing; an odd one ("My you.", "We are him.", "I am me.") teaches something wrong.
 

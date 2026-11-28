@@ -1,6 +1,6 @@
 import { langName } from '../llm/prompts'
 import type { ChatMessage, OpenRouter, ReasoningEffort } from '../llm/openrouter'
-import type { PlannedCard } from './plan'
+import type { PlannedCard, Planner } from './plan'
 
 export interface ReviewRequest {
   instruction: string
@@ -13,28 +13,41 @@ export interface ReviewRequest {
 
 export type Reviewer = (req: ReviewRequest) => Promise<PlannedCard[]>
 
-export interface ReviewBatch extends ReviewRequest {
-  reviewer?: Reviewer
+export async function reviewCards(req: ReviewRequest, reviewer: Reviewer): Promise<PlannedCard[]> {
+  if (!req.cards.length) return req.cards
+  try {
+    return await reviewer(req)
+  } catch (err) {
+    console.warn(`[deck] the review pass failed, dropping the batch — ${(err as Error).message}`)
+    return []
+  }
 }
 
-export async function reviewBatch(req: ReviewBatch): Promise<PlannedCard[]> {
-  if (!req.reviewer || !req.cards.length) return req.cards
-  try {
-    return await req.reviewer(req)
-  } catch (err) {
-    console.warn(`[deck] the review pass failed — ${(err as Error).message}`)
-    return req.cards
-  }
+export function reviewedPlanner(planner: Planner, reviewer: Reviewer): Planner {
+  return async (req) =>
+    reviewCards(
+      {
+        instruction: req.instruction,
+        targetLang: req.targetLang,
+        sourceLang: req.sourceLang,
+        words: req.words,
+        knownWords: req.knownWords,
+        cards: await planner(req),
+      },
+      reviewer,
+    )
 }
 
 const REVIEW_SYSTEM = `You check one batch of a language-learning deck before it is saved. You are a strict native-speaker editor: only correct cards are kept.
 
 For every card, judge:
 - The meaning (front) matches the word or sentence (back) exactly, with no wrong sense.
-- The target-language text is grammatical and natural, the way a native speaker writes it, in the deck's script.
+- The target-language text is grammatical and natural, the way a native speaker writes it, in the deck's script. Check the grammar word by word, not just the meaning: a missing or wrong particle, a wrong copula, wrong word order or a wrong verb form is a "drop".
+- In Korean and Japanese every noun needs its particle where a native uses one. Korean: 저는 학생이에요, never 저 학생이에요; 친구가 없어요, never 친구 없어요; 집이 있어요, never 집 있어요; 이거 주세요 is fine. Japanese: 私は学生です, never 私学生です; 友達がいます, never 友達います. Treat a dropped topic or subject particle as bad grammar.
 - The reading is the correct pronunciation. Fix it, or mark the card wrong, if it is not.
-- A sentence or grammar prompt uses only words the learner has already met plus the one it introduces; every word must be on the known list or the batch's earlier cards. Drop any card that reaches past them.
+- A sentence or grammar prompt uses only words the learner has already met plus the one it introduces; every word must be on the known list or the batch's earlier cards. Drop any card that reaches past them. A particle's other form counts as met: 가 when 이 is known, 를 when 을 is, 은 when 는 is.
 - A grammar blank has exactly one right answer, a single word for it, and payload.options that include that answer.
+- A sentence card's drills have one right answer too: no payload.distractor may take the sentence's word's place and still match the front. When one can, the front is too broad — fix it so it names the intended meaning ("Is this the Chinese language?", not "Is this Chinese?"), or drop the card when no wording separates them.
 - The sentence is one a native would really say, not a word-by-word translation.
 - A sentence must say something real. Drop one that is grammatical but meaningless or that no native would ever say ("I am me.", "I am you.", "This is he."); a missing sentence is better than a silly one.
 - A grammar card must teach the point, not just name it: it must carry payload.prompt (a full sentence with exactly one ___), payload.answer and payload.options, and its explanation has to say what it means, when each form is used, and the mistake learners make. Drop one with no blank, a bare-label explanation, or a form it never explains. Check the direction of every condition — which form follows a consonant and which a vowel — and fix or drop a card that states it the wrong way round.
