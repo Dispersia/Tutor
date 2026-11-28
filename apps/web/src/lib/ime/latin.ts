@@ -34,5 +34,5 @@ export const latin: ImeEngine = {
   shift: SHIFT,
   initial: emptyState,
   press,
-  finish: (state) => state.value,
+  finish: (state) => state.value + state.tail,
 }

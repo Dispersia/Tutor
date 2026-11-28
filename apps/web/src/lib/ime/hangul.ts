@@ -233,5 +233,5 @@ export const hangul: ImeEngine = {
   physical: PHYSICAL,
   initial: emptyState,
   press,
-  finish: (state) => state.value + state.preedit,
+  finish: (state) => state.value + state.preedit + state.tail,
 }

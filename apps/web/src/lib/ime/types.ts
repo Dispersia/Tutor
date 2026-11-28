@@ -7,6 +7,7 @@ export interface ImeState {
   value: string
   preedit: string
   buffer: string
+  tail: string
   candidates: string[]
 }
 
@@ -27,9 +28,9 @@ export interface ImeEngine {
 }
 
 export function emptyState(): ImeState {
-  return { value: '', preedit: '', buffer: '', candidates: [] }
+  return { value: '', preedit: '', buffer: '', tail: '', candidates: [] }
 }
 
 export function display(state: ImeState): string {
-  return state.value + state.preedit + state.buffer
+  return state.value + state.preedit + state.buffer + state.tail
 }

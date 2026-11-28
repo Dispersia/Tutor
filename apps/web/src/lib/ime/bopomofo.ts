@@ -114,5 +114,5 @@ export const bopomofo: ImeEngine = {
   physical: PHYSICAL,
   initial: emptyState,
   press,
-  finish: (state) => state.value + top(state),
+  finish: (state) => state.value + top(state) + state.tail,
 }

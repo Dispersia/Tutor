@@ -207,6 +207,7 @@ function commit(state: ImeState, space: boolean): ImeState {
     value: state.value + chosen + (space ? ' ' : ''),
     preedit: '',
     buffer: '',
+    tail: state.tail,
     candidates: [],
   }
 }
@@ -241,6 +242,6 @@ export const kana: ImeEngine = {
   press,
   finish: (state) => {
     const { kana: k, rest } = convert(state.buffer)
-    return state.value + (state.candidates[0] ?? state.preedit + k + rest)
+    return state.value + (state.candidates[0] ?? state.preedit + k + rest) + state.tail
   },
 }
