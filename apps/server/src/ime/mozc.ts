@@ -10,12 +10,16 @@ type Helper = ChildProcessByStdio<Writable, Readable, null>
 
 type Sexp = string | Sexp[] | { d: [Sexp, Sexp] }
 
+const SPAWN_SETTLE = 1500
+
 let helper: Helper | undefined
 let server: ChildProcess | undefined
-let serverReady: Promise<void> | undefined
+let starting: Promise<void> | undefined
+let shared = false
 let buffer = ''
 let greeted = false
 let warm = false
+let warmTried = false
 let eventId = 0
 let chain: Promise<unknown> = Promise.resolve()
 const waiters: Array<{ resolve: (line: string) => void; reject: (err: Error) => void }> = []
@@ -34,14 +38,22 @@ function onData(chunk: string): void {
   }
 }
 
+async function spawnServer(): Promise<void> {
+  const proc = spawn(SERVER, [], { stdio: 'ignore' })
+  proc.on('exit', () => {
+    if (server === proc) server = undefined
+  })
+  server = proc
+  await delay(SPAWN_SETTLE)
+  if (server !== proc) shared = true
+}
+
 function ensureServer(): Promise<void> {
-  if (!server) {
-    const proc = spawn(SERVER, [], { stdio: 'ignore' })
-    proc.on('exit', () => (server = undefined))
-    server = proc
-    serverReady = new Promise((resolve) => setTimeout(resolve, 1500))
-  }
-  return serverReady ?? Promise.resolve()
+  if (server || shared) return Promise.resolve()
+  starting ??= spawnServer().finally(() => {
+    starting = undefined
+  })
+  return starting
 }
 
 function ensureHelper(): Helper {
@@ -208,15 +220,19 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+async function warmUp(): Promise<void> {
+  if (warm || warmTried) return
+  warmTried = true
+  for (let tries = 0; tries < 12 && !warm; tries++) {
+    if (tries) await delay(500)
+    if ((await attempt('あ')).length) warm = true
+  }
+}
+
 async function convert(kana: string): Promise<string[]> {
   await greet()
-  let list = await attempt(kana)
-  for (let tries = 0; !warm && list.length === 0 && tries < 12; tries++) {
-    await delay(500)
-    list = await attempt(kana)
-  }
-  if (list.length) warm = true
-  return list
+  await warmUp()
+  return attempt(kana)
 }
 
 export function mozcCandidates(kana: string): Promise<string[]> {
