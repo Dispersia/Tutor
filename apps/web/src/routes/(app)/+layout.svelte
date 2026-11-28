@@ -7,9 +7,11 @@
   import { href, stripBase } from '#lib/paths'
   import { htmlLang } from '#lib/lang'
   import { startRigAlerts } from '#lib/rigAlerts'
-  import { tapGuard } from '#lib/tapGuard.svelte'
+
   import { reportTimezone } from '#lib/timezone'
+  import { drawing } from '#lib/drawing.svelte'
   import Icon from '#lib/components/Icon.svelte'
+  import DrawingLayer from '#lib/components/DrawingLayer.svelte'
   import ToastHost from '#lib/components/ToastHost.svelte'
   import type { LayoutProps } from './$types'
 
@@ -28,6 +30,7 @@
   onMount(() => {
     void loadActiveDeck()
     void reportTimezone(session.user?.id)
+    void drawing.ensure()
     return startRigAlerts()
   })
 
@@ -48,6 +51,7 @@
   const inAccount = $derived(account.some((m) => active.startsWith(m.href)))
 
   let open = $state(false)
+  let menu = $state<HTMLDivElement | null>(null)
   const initial = $derived(
     (session.user?.handle || session.user?.username || '?').trim().charAt(0).toUpperCase(),
   )
@@ -59,6 +63,13 @@
 
   function onKeydown(e: KeyboardEvent) {
     if (e.key === 'Escape') open = false
+  }
+
+  function onWindowClick(e: MouseEvent) {
+    if (!open) return
+    const target = e.target
+    if (target instanceof Node && menu?.contains(target)) return
+    open = false
   }
 
   function onDeckChange(e: Event) {
@@ -73,7 +84,7 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} onclick={onWindowClick} />
 
 <div class="flex min-h-dvh flex-col lg:pl-64">
   <aside
@@ -150,6 +161,19 @@
           <div class="display truncate text-sm text-ink-100">{session.user?.handle}</div>
           <div class="truncate text-xs text-ink-400">@{session.user?.username}</div>
         </div>
+        {#if drawing.enabled}
+          <button
+            type="button"
+            onclick={() => drawing.toggleActive()}
+            aria-label="Draw on screen"
+            aria-pressed={drawing.active}
+            class="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border transition-colors {drawing.active
+              ? 'border-seal-400 text-seal-300'
+              : 'border-ink-600 text-ink-200 hover:border-ink-500'}"
+          >
+            <Icon name="pencil" size={18} />
+          </button>
+        {/if}
       </div>
       <button
         type="button"
@@ -172,72 +196,80 @@
         >Tutor</a
       >
 
-      <div class="relative">
-        <button
-          type="button"
-          onclick={() => (open = !open)}
-          aria-expanded={open}
-          aria-label="Account menu"
-          class="display grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border text-sm font-bold transition-colors {open ||
-          inAccount
-            ? 'border-seal-400 text-seal-300'
-            : 'border-ink-600 text-ink-200 hover:border-ink-500'}"
-        >
-          {initial}
-        </button>
-
-        {#if open}
+      <div class="flex items-center gap-2">
+        {#if drawing.enabled}
           <button
             type="button"
-            tabindex="-1"
-            aria-label="Close account menu"
-            onclick={() => (open = false)}
-            class="fixed inset-0 z-20 cursor-default"
-          ></button>
-          <div class="rise panel absolute right-0 z-30 mt-2 w-56">
-            <div class="border-b border-ink-700 px-3 py-2.5">
-              <div class="display truncate text-sm text-ink-100">{session.user?.handle}</div>
-              <div class="truncate text-xs text-ink-400">@{session.user?.username}</div>
-            </div>
-            {#if activeDeck.decks.length}
-              <div class="border-b border-ink-700 px-3 py-2.5">
-                <label class="eyebrow block text-ink-400" for="profile-deck">Studying</label>
-                <select
-                  id="profile-deck"
-                  value={activeDeck.id ?? ''}
-                  onchange={onDeckChange}
-                  class="field mt-1 text-xs"
-                >
-                  <option value="">All paths</option>
-                  {#each activeDeck.decks as d (d.id)}
-                    <option value={d.id}>{d.name}</option>
-                  {/each}
-                </select>
-              </div>
-            {/if}
-            {#each account as m (m.href)}
-              {@const on = active.startsWith(m.href)}
-              <a
-                href={href(m.href)}
-                aria-current={on ? 'page' : undefined}
-                class="flex min-h-11 items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-ink-800 {on
-                  ? 'text-seal-300'
-                  : 'text-ink-200'}"
-              >
-                <Icon name={m.icon} size={16} cls={on ? 'text-seal-400' : 'text-ink-400'} />
-                {m.label}
-              </a>
-            {/each}
-            <button
-              type="button"
-              onclick={signOut}
-              class="flex min-h-11 w-full items-center gap-3 border-t border-ink-700 px-3 py-2.5 text-left text-sm text-ember-300 transition-colors hover:bg-ink-800"
-            >
-              <Icon name="logout" size={16} cls="text-ember-400" />
-              Sign out
-            </button>
-          </div>
+            onclick={() => drawing.toggleActive()}
+            aria-label="Draw on screen"
+            aria-pressed={drawing.active}
+            class="display grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border transition-colors {drawing.active
+              ? 'border-seal-400 text-seal-300'
+              : 'border-ink-600 text-ink-200 hover:border-ink-500'}"
+          >
+            <Icon name="pencil" size={18} />
+          </button>
         {/if}
+        <div class="relative" bind:this={menu}>
+          <button
+            type="button"
+            onclick={() => (open = !open)}
+            aria-expanded={open}
+            aria-label="Account menu"
+            class="display grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border text-sm font-bold transition-colors {open ||
+            inAccount
+              ? 'border-seal-400 text-seal-300'
+              : 'border-ink-600 text-ink-200 hover:border-ink-500'}"
+          >
+            {initial}
+          </button>
+
+          {#if open}
+            <div class="rise panel absolute right-0 z-30 mt-2 w-56">
+              <div class="border-b border-ink-700 px-3 py-2.5">
+                <div class="display truncate text-sm text-ink-100">{session.user?.handle}</div>
+                <div class="truncate text-xs text-ink-400">@{session.user?.username}</div>
+              </div>
+              {#if activeDeck.decks.length}
+                <div class="border-b border-ink-700 px-3 py-2.5">
+                  <label class="eyebrow block text-ink-400" for="profile-deck">Studying</label>
+                  <select
+                    id="profile-deck"
+                    value={activeDeck.id ?? ''}
+                    onchange={onDeckChange}
+                    class="field mt-1 text-xs"
+                  >
+                    <option value="">All paths</option>
+                    {#each activeDeck.decks as d (d.id)}
+                      <option value={d.id}>{d.name}</option>
+                    {/each}
+                  </select>
+                </div>
+              {/if}
+              {#each account as m (m.href)}
+                {@const on = active.startsWith(m.href)}
+                <a
+                  href={href(m.href)}
+                  aria-current={on ? 'page' : undefined}
+                  class="flex min-h-11 items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-ink-800 {on
+                    ? 'text-seal-300'
+                    : 'text-ink-200'}"
+                >
+                  <Icon name={m.icon} size={16} cls={on ? 'text-seal-400' : 'text-ink-400'} />
+                  {m.label}
+                </a>
+              {/each}
+              <button
+                type="button"
+                onclick={signOut}
+                class="flex min-h-11 w-full items-center gap-3 border-t border-ink-700 px-3 py-2.5 text-left text-sm text-ember-300 transition-colors hover:bg-ink-800"
+              >
+                <Icon name="logout" size={16} cls="text-ember-400" />
+                Sign out
+              </button>
+            </div>
+          {/if}
+        </div>
       </div>
     </div>
   </header>
@@ -272,6 +304,6 @@
 
 <ToastHost />
 
-{#if tapGuard.active}
-  <div class="fixed inset-0 z-[60]" aria-hidden="true"></div>
+{#if drawing.enabled}
+  <DrawingLayer />
 {/if}
