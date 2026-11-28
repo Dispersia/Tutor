@@ -80,10 +80,36 @@ export function enchantsText(
     .join(' · ')
 }
 
-export function candidatesIn(slot: string, gear: GearInstanceDTO[]): GearInstanceDTO[] {
+function candidatesIn(slot: string, gear: GearInstanceDTO[]): GearInstanceDTO[] {
   const def = SLOTS.find((s) => s.id === slot)
   if (!def) return []
   return gear.filter((g) => def.family.includes(g.slot))
+}
+
+export function isWeaponSlot(slot: string): boolean {
+  return slot === 'mainHand'
+}
+
+export interface CandidateGroup {
+  instance: GearInstanceDTO
+  count: number
+}
+
+export function candidateGroupsIn(slot: string, gear: GearInstanceDTO[]): CandidateGroup[] {
+  const list = candidatesIn(slot, gear)
+  if (!isWeaponSlot(slot)) return list.map((instance) => ({ instance, count: 1 }))
+  const groups = new Map<string, CandidateGroup>()
+  for (const g of list) {
+    const key = `${g.itemId}|${g.enchant.join(',')}`
+    const group = groups.get(key)
+    if (!group) {
+      groups.set(key, { instance: g, count: 1 })
+      continue
+    }
+    group.count += 1
+    if (g.equipped && !group.instance.equipped) group.instance = g
+  }
+  return [...groups.values()]
 }
 
 export function wornOf(

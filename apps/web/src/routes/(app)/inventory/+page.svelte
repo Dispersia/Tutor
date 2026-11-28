@@ -23,7 +23,7 @@
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte'
   import {
     baseEquipmentOf,
-    candidatesIn,
+    candidateGroupsIn,
     combatBuffsOf,
     totalsOf,
     wornOf,
@@ -51,7 +51,7 @@
 
   const totals = $derived(totalsOf(worn.values(), data?.setBonuses ?? []))
 
-  const candidates = (slot: string) => candidatesIn(slot, gear)
+  const candidates = (slot: string) => candidateGroupsIn(slot, gear)
 
   const baseEquipment = $derived(baseEquipmentOf(data?.inventory ?? [], itemMap, gear))
 

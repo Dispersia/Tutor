@@ -7,6 +7,7 @@
     statsText,
     wornIcon,
     wornName,
+    type CandidateGroup,
   } from '#lib/inventoryview'
   import type { GearInstanceDTO, ItemDTO } from '#lib/skills'
 
@@ -14,7 +15,7 @@
     worn: Map<string, GearInstanceDTO>
     itemMap: Map<string, ItemDTO>
     pickedSlot: string | null
-    candidates: (slot: string) => GearInstanceDTO[]
+    candidates: (slot: string) => CandidateGroup[]
     onPick: (slot: string | null) => void
     onEquip: (slot: string, instanceId: string) => void
     onSalvage: (instanceId: string) => void
@@ -86,14 +87,15 @@
             No crafted gear for this slot yet. Craft a piece with a profession.
           </p>
         {/if}
-        {#each candidates(pickedSlot) as g (g.id)}
+        {#each candidates(pickedSlot) as group (group.instance.id)}
+          {@const g = group.instance}
           {@const item = itemMap.get(g.itemId)}
           {@const locked = g.missing.length > 0}
           <div class="flex items-start justify-between gap-3 border-b border-ink-700 pb-2">
             <div class="min-w-0">
               <p class="display truncate text-sm" style="color: {qualityAccent(g.quality)}">
                 {item?.icon ?? '◆'}
-                {item?.name ?? g.itemId}
+                {item?.name ?? g.itemId}{group.count > 1 ? ` ×${group.count}` : ''}
               </p>
               <p class="text-[11px] text-ink-300">{statsText(g.stats)}</p>
               <p class="text-[10px] text-ink-500">
