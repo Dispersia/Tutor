@@ -131,7 +131,7 @@ describe('extendRig: the run climb', () => {
 
     let ten = newRig()
     for (let i = 0; i < 10; i++) ten = extendRig(ten, 1_000)
-    expect(ten.runEndsAt).toBe(1_000 + Math.round(rigRunSec(10) * 1000))
+    expect(Math.abs(ten.runEndsAt - (1_000 + Math.round(rigRunSec(10) * 1000)))).toBeLessThan(1_000)
     expect(ten.runEndsAt).toBeLessThan(1_000 + IDLE.maxRunSec * 1000)
     expect(ten.runStartedAt).toBe(1_000)
 

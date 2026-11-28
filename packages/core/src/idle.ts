@@ -4,7 +4,7 @@ export const IDLE = {
   intervalHalfLife: 10,
   firstRunSec: 10 * 60,
   maxRunSec: 3 * 60 * 60,
-  runFullAtCompletions: 25,
+  runFullAtCompletions: 15,
   tierStep: 0.35,
   maxCreditSec: 24 * 60 * 60,
   xpPerCraft: 0.9,

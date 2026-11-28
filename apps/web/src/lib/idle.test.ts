@@ -12,7 +12,7 @@ function rig(over: Partial<IdleRigDTO> = {}): IdleRigDTO {
     secondsLeft: 0,
     runSec: 600,
     maxRunSec: 10800,
-    runFullAtCompletions: 25,
+    runFullAtCompletions: 15,
     runProgress: 0.04,
     maxed: false,
     intervalSec: 20,
