@@ -303,6 +303,33 @@ test('a punctuation-only token is not an unknown word', () => {
   expect(unseenParts(card, new Set(['저', '는'])).words).toEqual([])
 })
 
+test("a particle's other form counts as a word the learner has met", () => {
+  const card = sentence('친구가 없어요.', ['친구', '가', '없어요'])
+  expect(unseenParts(card, new Set(['친구', '이', '없어요'])).words).toEqual([])
+})
+
+test('a word a card needs is introduced before the card that needs it', async () => {
+  const { db, sqlite, userId, deckId } = emptyDeck('ko')
+  const words = Array.from({ length: 25 }, (_, i) => `w${i}`)
+  const planner: Planner = async (req) => {
+    const out = req.words.map(vocab)
+    if (req.words.includes('w0')) out.push(sentence('w0 w24', ['w0', 'w24']))
+    return out
+  }
+  await fillDeck(db, userId, deckId, {
+    ctx: { ...ctx, targetLang: 'ko' },
+    opts: { words, count: 25 },
+    planner,
+  })
+  const cards = listCards(db, userId, deckId)
+  const step = new Map(
+    cards.filter((c) => c.payload.template === 'vocab').map((c) => [c.back, c.payload.step]),
+  )
+  expect(step.get('w24')).toBeLessThan(step.get('w0') as number)
+  expect(cards.some((c) => c.back === 'w0 w24')).toBe(true)
+  sqlite.close()
+})
+
 test('a sentence that runs ahead of its words is retried with the known ones', async () => {
   const { db, sqlite, userId, deckId } = emptyDeck('ko')
   const planner: Planner = async (req) => {

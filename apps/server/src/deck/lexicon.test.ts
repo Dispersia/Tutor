@@ -57,7 +57,8 @@ test('harvesting a deck keeps single words that carry a reading or a meaning', (
 test('the curated lists supply readings and meanings for Chinese and Japanese', () => {
   expect(curatedWords('zh').get('我')).toEqual({ reading: 'ㄨㄛˇ', meaning: 'I, me' })
   expect(curatedWords('ja').get('水')).toEqual({ reading: 'みず', meaning: 'water' })
-  expect(curatedWords('ko').size).toBe(0)
+  expect(curatedWords('ko').get('이')?.meaning).toContain('subject particle')
+  expect(curatedWords('ko').get('을')?.meaning).toContain('object particle')
 })
 
 test('a language without a reading script keeps only the meaning', () => {

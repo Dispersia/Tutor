@@ -10,6 +10,7 @@ import {
 } from '../db/repo'
 import { openDb } from '../db/client'
 import type { ChatPlanner } from './plan'
+import type { Reviewer } from './review'
 import { saveChatCard, suggestChatCard } from './chatCard'
 
 type Db = ReturnType<typeof openDb>['db']
@@ -33,8 +34,10 @@ const planner =
     cards: [{ template: 'vocab', front: 'friend', back }],
   })
 
+const keepAll: Reviewer = async (req) => req.cards
+
 function depsWith(db: Db, chatPlanner: ChatPlanner): Deps {
-  return { db, chatPlanner } as unknown as Deps
+  return { db, chatPlanner, reviewer: keepAll } as unknown as Deps
 }
 
 const asUser = (user: { id: unknown }) =>

@@ -34,6 +34,15 @@ test('the Korean path starts from words a sentence can be built from', () => {
   expect(new Set(seed).size).toBe(seed.length)
 })
 
+test('the Korean path teaches the particles a sentence needs before its verbs', () => {
+  const seed = pathSeedWords('ko')
+  for (const particle of ['이', '을', '에']) expect(seed).toContain(particle)
+  expect(seed.indexOf('이')).toBeLessThan(seed.indexOf('없어요'))
+  const full = orderPathWords(seed, ['먹다', '보다', '가다'])
+  expect(full.indexOf('을')).toBeLessThan(full.indexOf('먹다'))
+  expect(full.indexOf('에')).toBeLessThan(full.indexOf('가다'))
+})
+
 test('the Japanese path teaches the copula and particles before they are needed', () => {
   const seed = pathSeedWords('ja')
   expect(seed[0]).toBe('私')

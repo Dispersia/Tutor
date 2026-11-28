@@ -5,7 +5,6 @@ import type { Db } from '../db/client'
 import type { CharacterVariant, Fetcher } from '../frequency/source'
 import type { PlannedCard, Planner } from './plan'
 import { storedTemplate } from './plan'
-import type { Reviewer } from './review'
 import { kanjiumContour } from './kanjium'
 import { loadLexicon } from './lexicon'
 import { mandarinSentenceZhuyin, mandarinZhuyin } from './mandarin'
@@ -30,7 +29,6 @@ export interface BuildDeckOptions {
   hints?: Record<string, { reading?: string; meaning?: string }>
   fetcher?: Fetcher
   planner: Planner
-  reviewer?: Reviewer
 }
 
 export interface GrowDeckOptions {
@@ -38,7 +36,6 @@ export interface GrowDeckOptions {
   topic?: string
   fetcher?: Fetcher
   planner: Planner
-  reviewer?: Reviewer
 }
 
 export interface BuiltDeck {
@@ -130,6 +127,12 @@ function cardWords(card: PlannedCard): string[] | undefined {
   return card.template === 'vocab' ? [card.back] : undefined
 }
 
+export function introducesWord(card: { type: string; payload?: Record<string, unknown> }): boolean {
+  const template = card.payload?.template
+  if (template === undefined) return card.type === 'vocab'
+  return template === 'vocab' || card.payload?.intro === true
+}
+
 export function maxStep(cards: { payload: Record<string, unknown> }[]): number {
   let max = 0
   for (const c of cards) {
@@ -202,8 +205,27 @@ function stringsOf(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
 }
 
+const PARTICLE_FORMS: Record<string, string> = {
+  가: '이',
+  이: '가',
+  를: '을',
+  을: '를',
+  은: '는',
+  는: '은',
+}
+
+export function particleAlias(word: string): string | undefined {
+  return PARTICLE_FORMS[word]
+}
+
+function particleFormKnown(word: string, known: ReadonlySet<string>): boolean {
+  const other = PARTICLE_FORMS[word]
+  return other !== undefined && known.has(other)
+}
+
 function wordKnown(word: string, known: ReadonlySet<string>): boolean {
   if (known.has(word)) return true
+  if (particleFormKnown(word, known)) return true
   const runs = wordsIn(word)
   if (runs.length === 0) return true
   return runs.every((run) => runKnown(run, known))

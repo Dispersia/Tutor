@@ -3,14 +3,15 @@ import { listCards, updateCard, updateDeckSettings } from '../db/repo'
 import type { Db } from '../db/client'
 import { verifyCard } from '../exercises/verify'
 import type { PlannedCard, Planner } from './plan'
-import { reviewBatch, type ReviewBatch, type Reviewer } from './review'
 import {
   applyDictionaryPitch,
   applyDictionaryReading,
   contextFrom,
   persistCards,
+  particleAlias,
   persistOne,
   storedKeys,
+  unseenParts,
   type BuildDeckOptions,
   type BuiltDeck,
   type DeckContext,
@@ -31,7 +32,6 @@ export interface FillDeckOptions {
   knownWords?: string[]
   startStep?: number
   onProgress?: (built: number, total: number) => void
-  reviewer?: Reviewer
 }
 
 export interface FillDeckResult {
@@ -55,6 +55,7 @@ interface FillState {
   built: number
   chunkSize: number
   written: Set<string>
+  promoted: Set<string>
 }
 
 function fillState(opts: FillDeckOptions, written: Set<string>): FillState {
@@ -70,6 +71,7 @@ function fillState(opts: FillDeckOptions, written: Set<string>): FillState {
     built: 0,
     chunkSize: PLAN_CHUNK,
     written,
+    promoted: new Set(),
   }
 }
 
@@ -107,16 +109,56 @@ async function oneBatch(req: BatchReq) {
     state.chunkSize = Math.max(1, Math.floor(size / 2))
     return
   }
-  const reviewed = await reviewBatch(batchReview(req, words, planned))
-  const accepted = acceptPlanned(reviewed, words)
+  if (promoteBlockers(req, planned, words)) return
+  const accepted = acceptPlanned(planned, words)
   if (accepted.introduced === 0) return stalled(req, words)
   const kept = await keepDrills(accepted.cards, req)
   const { db, userId, deckId, ctx } = req
   const res = persistBatch({ db, userId, deckId, ctx, planned: kept, state })
+  await finishBatch(req, res, accepted.introduced, total)
+}
+
+async function finishBatch(req: BatchReq, res: PersistResult, introduced: number, total: number) {
   persistDropped(req, res.dropped)
   await retryMissing(req, res)
   await attachGrammarExamples(req, res)
-  accumulate(state, res, accepted.introduced, total, req.opts)
+  accumulate(req.state, res, introduced, total, req.opts)
+}
+
+function introducesCard(card: PlannedCard): boolean {
+  return card.template === 'vocab' || card.payload?.intro === true
+}
+
+function promoteBlockers(req: BatchReq, planned: PlannedCard[], batch: string[]): boolean {
+  const inBatch = new Set(batch)
+  const fresh = blockerWords(planned, req.state, inBatch).filter(
+    (word) => !inBatch.has(word) && !req.state.promoted.has(word),
+  )
+  if (!fresh.length) return false
+  for (const word of fresh) req.state.promoted.add(word)
+  console.warn(`[deck] introducing ${fresh.join(' ')} first — a card needed them`)
+  const at = req.state.built
+  const rest = req.opts.words.filter((word) => !fresh.includes(word))
+  req.opts.words = [...rest.slice(0, at), ...fresh, ...rest.slice(at)]
+  return true
+}
+
+function blockerWords(planned: PlannedCard[], state: FillState, batch: Set<string>): string[] {
+  const known = new Set(state.known)
+  const out: string[] = []
+  for (const card of planned) {
+    for (const word of unseenParts(card, known).words) {
+      if (word === card.back || aliasMet(word, known, batch)) continue
+      if (state.future.has(word) && !out.includes(word)) out.push(word)
+    }
+    if (introducesCard(card)) known.add(card.back)
+  }
+  return out
+}
+
+function aliasMet(word: string, known: Set<string>, batch: Set<string>): boolean {
+  const alias = particleAlias(word)
+  return alias !== undefined && (known.has(alias) || batch.has(alias))
 }
 
 function persistDropped(req: BatchReq, dropped: PersistResult['dropped']): void {
@@ -266,18 +308,6 @@ async function planChunk(
   }
 }
 
-function batchReview(req: BatchReq, words: string[], planned: PlannedCard[]): ReviewBatch {
-  return {
-    instruction: req.ctx.instruction,
-    targetLang: req.ctx.targetLang,
-    sourceLang: req.ctx.sourceLang,
-    words,
-    knownWords: req.state.known,
-    cards: planned,
-    reviewer: req.opts.reviewer,
-  }
-}
-
 function planArgs(ctx: DeckContext, words: string[], state: FillState, size: number) {
   return {
     instruction: ctx.instruction,
@@ -367,7 +397,6 @@ function firstFill(created: CreateDeckResult, opts: BuildDeckOptions): FillDeckR
       count: created.count,
       knownWords: [],
       startStep: 0,
-      reviewer: opts.reviewer,
     },
     planner: opts.planner,
   }

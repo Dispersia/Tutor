@@ -4,7 +4,7 @@ import { getDeck, listCards, listSrs } from '../db/repo'
 import { isPath, PATH_AHEAD, PATH_BATCH } from './path'
 import { startDeckGrowth } from './growth'
 import { lexiconOrder } from './lexicon'
-import { plannerFor, reviewerFor } from './planner'
+import { plannerFor } from './planner'
 import { claimDeck, isDeckBuilding, releaseDeck } from './builds'
 
 export function maybeAutoGrow(deps: Deps, userId: UserId, card: { deckId?: DeckId | null }): void {
@@ -35,12 +35,10 @@ function unseenCards(deps: Deps, userId: UserId, deckId: DeckId): number {
 async function growPath(deps: Deps, userId: UserId, deckId: DeckId, count: number): Promise<void> {
   const planner = await plannerFor(deps, userId)
   if (!planner) return
-  const reviewer = await reviewerFor(deps, userId)
   await startDeckGrowth(deps.db, userId, deckId, {
     count,
     fetcher: deps.fetcher,
     planner,
-    reviewer,
     onFinish: () => deps.audio?.enqueueDeck(userId, deckId),
   })
 }

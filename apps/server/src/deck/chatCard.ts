@@ -26,7 +26,8 @@ import {
 } from './context'
 import { asCard, verifyContext } from './exampleCards'
 import { sanitizePlannedCard, storedTemplate, type ChatCardPlan, type PlannedCard } from './plan'
-import { chatPlannerFor } from './planner'
+import { chatPlannerFor, reviewerFor } from './planner'
+import { reviewCards, type ReviewRequest } from './review'
 
 const CHAT_CARD_TAG = 'chat'
 export const CHAT_CARD_FAILED = 'That card could not be saved.'
@@ -76,9 +77,34 @@ export async function saveChatCard(
   if (!card) return undefined
   const known = knownWordsFor(deps.db, user.id, deck.targetLang)
   if (!(await verifiedCard(deck, card, known))) return undefined
-  const saved = persistChatCard(deps, user.id, deck, card)
+  const reviewed = await reviewedCard(deps, user.id, deck, card, known)
+  if (!reviewed) return undefined
+  const saved = persistChatCard(deps, user.id, deck, reviewed)
   if (saved) enqueueAudio(deps, user.id, saved)
   return saved
+}
+
+async function reviewedCard(
+  deps: Deps,
+  userId: UserId,
+  deck: Deck,
+  card: PlannedCard,
+  known: Set<string>,
+): Promise<PlannedCard | undefined> {
+  const reviewer = await reviewerFor(deps, userId)
+  if (!reviewer) return undefined
+  return (await reviewCards(chatReview(deck, card, known), reviewer))[0]
+}
+
+function chatReview(deck: Deck, card: PlannedCard, known: Set<string>): ReviewRequest {
+  return {
+    instruction: deck.settings.instruction ?? '',
+    targetLang: deck.targetLang,
+    sourceLang: deck.sourceLang,
+    words: [card.back],
+    knownWords: [...known],
+    cards: [card],
+  }
 }
 
 function lastExchange(deps: Deps, sessionId: SessionId): Exchange | undefined {

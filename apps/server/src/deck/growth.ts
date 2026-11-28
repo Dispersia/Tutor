@@ -4,9 +4,14 @@ import type { Db } from '../db/client'
 import { fetchFrequencyWords, frequencySourceFor } from '../frequency/source'
 import type { Fetcher } from '../frequency/source'
 import type { Planner } from './plan'
-import type { Reviewer } from './review'
 import { fillDeck } from './build'
-import { maxStep, type BuiltDeck, type DeckContext, type GrowDeckOptions } from './context'
+import {
+  introducesWord,
+  maxStep,
+  type BuiltDeck,
+  type DeckContext,
+  type GrowDeckOptions,
+} from './context'
 import type { DeckSettings } from './settings'
 import { MAX_DECK_WORDS, PLAN_CHUNK, clamp } from './instruction'
 import { lexiconOrder } from './lexicon'
@@ -47,12 +52,6 @@ function planOf(head: PlanHead, source: string[], instruction: string, topic?: s
     cursor: head.cursor,
     cardCount: head.cards.length,
   }
-}
-
-function introducesWord(c: ReturnType<typeof listCards>[number]): boolean {
-  const template = c.payload?.template
-  if (template === undefined) return c.type === 'vocab'
-  return template === 'vocab' || c.payload?.intro === true
 }
 
 interface GrowPlanOpts {
@@ -152,7 +151,7 @@ function growFillInput(
   opts: GrowDeckOptions,
   count: number,
 ): GrowFill {
-  return { userId, deckId, plan, count, planner: opts.planner, reviewer: opts.reviewer }
+  return { userId, deckId, plan, count, planner: opts.planner }
 }
 
 function grownPlan(db: Db, userId: UserId, deckId: DeckId, opts: GrowDeckOptions, count: number) {
@@ -178,7 +177,6 @@ interface GrowFill {
   plan: GrowthPlan
   count: number
   planner: Planner
-  reviewer?: Reviewer
 }
 
 function fillGrown(db: Db, req: GrowFill) {
@@ -189,7 +187,6 @@ function fillGrown(db: Db, req: GrowFill) {
       count: req.count,
       knownWords: req.plan.knownWords,
       startStep: req.plan.startStep,
-      reviewer: req.reviewer,
     },
     planner: req.planner,
   })
@@ -251,7 +248,6 @@ interface GrowStartOpts {
   fetcher?: Fetcher
   planner: Planner
   count?: number
-  reviewer?: Reviewer
   onFinish?: () => void
 }
 
@@ -263,7 +259,6 @@ function growthJob(plan: GrowthPlan, words: string[], opts: GrowStartOpts, total
       count: words.length,
       knownWords: plan.knownWords,
       startStep: plan.startStep,
-      reviewer: opts.reviewer,
     },
     planner: opts.planner,
     base: { cursorStart: plan.cursor, total, onFinish: opts.onFinish },

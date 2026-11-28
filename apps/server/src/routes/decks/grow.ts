@@ -3,9 +3,8 @@ import type { Context } from 'hono'
 import type { App, AppEnv, Deps } from '../../context'
 import { getDeck } from '../../db/repo'
 import { claimDeck, growDeck, releaseDeck, startDeckGrowth } from '../../deck/generate'
-import { plannerFor, reviewerFor } from '../../deck/planner'
+import { plannerFor } from '../../deck/planner'
 import type { Planner } from '../../deck/plan'
-import type { Reviewer } from '../../deck/review'
 import { bool, jsonBody, num, str } from '../body'
 import { deckView } from './view'
 import { fail, needKey } from '../errors'
@@ -26,7 +25,6 @@ interface GrowReq {
   deckId: DeckId
   body: GrowBody
   planner: Planner
-  reviewer?: Reviewer
 }
 
 export function registerDeckGrow(app: App) {
@@ -43,8 +41,7 @@ async function growHandler(c: Context<AppEnv>) {
   try {
     const planner = await plannerFor(deps, user.id)
     if (!planner) return needKey(c)
-    const reviewer = await reviewerFor(deps, user.id)
-    const req = { c, deps, deckId, body, planner, reviewer }
+    const req = { c, deps, deckId, body, planner }
     return await (body.all ? finishDeck(req) : growOnce(req))
   } finally {
     releaseDeck(deckId)
@@ -52,7 +49,7 @@ async function growHandler(c: Context<AppEnv>) {
 }
 
 async function growOnce(req: GrowReq) {
-  const { deps, deckId, body, planner, reviewer } = req
+  const { deps, deckId, body, planner } = req
   const user = req.c.get('user')!
   try {
     const built = await growDeck(deps.db, user.id, deckId, {
@@ -60,7 +57,6 @@ async function growOnce(req: GrowReq) {
       count: body.count,
       fetcher: deps.fetcher,
       planner,
-      reviewer,
     })
     deps.audio?.enqueueDeck(user.id, deckId)
     return req.c.json({ deck: deckView(getDeck(deps.db, deckId)!), ...built })
@@ -77,7 +73,6 @@ async function finishDeck(req: GrowReq) {
       topic: body.topic,
       fetcher: deps.fetcher,
       planner: req.planner,
-      reviewer: req.reviewer,
       onFinish: () => deps.audio?.enqueueDeck(user.id, deckId),
     })
     return req.c.json(finishReply(deps, user.id, deckId, remaining), 202)

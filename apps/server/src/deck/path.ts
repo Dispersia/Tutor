@@ -52,6 +52,7 @@ const KO_PATH_FIRST = [
   '는',
   '사람',
   '있어요',
+  '이',
   '이거',
   '뭐',
   '네',
@@ -61,6 +62,8 @@ const KO_PATH_FIRST = [
   '없어요',
   '좋아요',
   '주세요',
+  '을',
+  '에',
 ]
 
 export function pathSeedWords(targetLang: string, variant?: CharacterVariant): string[] {

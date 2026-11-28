@@ -3,7 +3,7 @@ import type { App, AppEnv, Deps } from '../../context'
 import { getDeck, setUserSetting, type PublicUser } from '../../db/repo'
 import { buildDeck, parseInstruction } from '../../deck/generate'
 import { pathDeckName, pathInstruction, pathWords, PATH_BATCH } from '../../deck/path'
-import { plannerFor, reviewerFor } from '../../deck/planner'
+import { plannerFor } from '../../deck/planner'
 import type { Planner } from '../../deck/plan'
 import { DECK_INSTRUCTION_KEY } from '../../deck/settings'
 import { bool, jsonBody, num, oneOf, str, strArray } from '../body'
@@ -92,7 +92,7 @@ async function pathBuild(
   const parsed = parseInstruction('', targetLang)
   const words = await pathVocabulary(deps, body, targetLang, parsed)
   const settings = { ...pathIdentity(body, user, targetLang, parsed), ...pathRun(deps, targetLang) }
-  return { ...settings, words, planner, reviewer: await reviewerFor(deps, user.id) }
+  return { ...settings, words, planner }
 }
 
 async function pathVocabulary(
@@ -141,14 +141,12 @@ async function createFromInstruction(c: Context<AppEnv>, deps: Deps, body: Creat
   const user = c.get('user')!
   const planner = await plannerFor(deps, user.id)
   if (!planner) return needKey(c)
-  const reviewer = await reviewerFor(deps, user.id)
   const instruction = body.instruction!.trim()
   try {
     const built = await buildDeck(deps.db, user.id, {
       ...instructionArgs({ body, instruction, deps, planner }),
       targetLang: body.targetLang ?? 'zh',
       sourceLang: body.sourceLang ?? user.nativeLang ?? 'en',
-      reviewer,
     })
     setUserSetting(deps.db, user.id, DECK_INSTRUCTION_KEY, instruction)
     deps.audio?.enqueueDeck(user.id, built.deckId)
