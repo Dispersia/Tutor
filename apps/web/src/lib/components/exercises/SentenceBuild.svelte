@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Instance } from '#lib/exercises'
+  import { haptics } from '#lib/haptics.svelte'
   import { typingAttrs } from '#lib/lang'
   import Spinner from '../Spinner.svelte'
 
@@ -21,12 +22,14 @@
 
   function tap(i: number) {
     if (busy) return
+    haptics.pulse()
     if (picked.includes(i)) picked = picked.filter((x) => x !== i)
     else picked = [...picked, i]
   }
 
   function removeAt(pos: number) {
     if (busy) return
+    haptics.pulse()
     picked = picked.filter((_, idx) => idx !== pos)
   }
 
