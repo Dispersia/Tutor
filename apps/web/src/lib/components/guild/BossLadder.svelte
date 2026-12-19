@@ -44,9 +44,9 @@
   }
 </script>
 
-<div class="mt-3 rounded-xl border border-gold-500/40 bg-gold-950/20 p-2.5 text-xs">
+<div class="guild-box mt-3">
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <span class="display text-ink-100">
+    <span class="display text-sm text-ink-100">
       📅 Weekly contract · {board.weekly.bossIcon}
       {board.weekly.bossName} · {board.weekly.contractName}
     </span>
@@ -60,7 +60,7 @@
   {#if !board.weekly.unlocked}
     <p class="mt-1 text-[11px] text-ink-400">{board.weekly.lockReason}</p>
   {:else}
-    <button type="button" class="btn btn-ghost mt-1.5 px-2 py-1 text-[11px]" onclick={applyWeekly}>
+    <button type="button" class="btn btn-ghost mt-2 px-2.5 py-1 text-[11px]" onclick={applyWeekly}>
       Set up weekly fight
     </button>
   {/if}
@@ -71,24 +71,21 @@
     <button
       type="button"
       disabled={!boss.unlocked}
+      aria-pressed={selectedBossId === boss.id}
       onclick={() => onSelectBoss(boss.id)}
-      class="rounded-xl border p-2.5 text-left text-xs transition-colors {selectedBossId === boss.id
-        ? 'border-seal-400/60 bg-seal-400/10'
-        : boss.unlocked
-          ? 'border-ink-700 bg-ink-900/40 hover:border-ink-600'
-          : 'border-ink-800 bg-ink-900/20 opacity-60'}"
+      class="guild-choice"
     >
-      <span class="display block text-sm text-ink-100">
-        {boss.icon}
-        {boss.name}
-        <span class="text-[11px] text-ink-400">· Lv {boss.level}</span>
+      <span class="flex items-center gap-2">
+        <span aria-hidden="true">{boss.icon}</span>
+        <span class="display text-sm text-ink-100">{boss.name}</span>
+        <span class="ml-auto text-[10px] text-ink-400">Lv {boss.level}</span>
       </span>
-      <span class="block text-[11px] text-ink-400">{boss.regionName} · {boss.kills} kills</span>
-      <span class="block text-[11px] text-ink-500">
+      <span class="text-[10px] text-ink-400">{boss.regionName} · {boss.kills} kills</span>
+      <span class="text-[10px] text-ink-500">
         {boss.unlocked
           ? board.scouted
             ? `Weak to ${boss.weakTo} · ${boss.hp} HP`
-            : `Lv ${boss.level} · unscouted`
+            : `Unscouted`
           : boss.lockReason}
       </span>
     </button>
@@ -96,7 +93,7 @@
 </div>
 
 {#if selectedBoss}
-  <div class="mt-3 rounded-xl border border-ink-700 bg-ink-900/40 p-3 text-xs">
+  <div class="guild-box mt-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <span class="display text-sm text-ink-100">{selectedBoss.icon} {selectedBoss.name}</span>
       <span class="text-[11px] text-ink-400">
@@ -110,7 +107,7 @@
     </div>
     <p class="mt-1 text-[11px] text-ink-400">{selectedBoss.description}</p>
     {#if board.scouted}
-      <div class="mt-1.5 flex flex-wrap gap-1 text-[10px] text-ink-400">
+      <div class="mt-2 flex flex-wrap gap-1 text-[10px] text-ink-400">
         {#each selectedBoss.phases as phase (phase.at)}
           <span class="chip" style={accentStyle(ACCENT.ember)}>
             {Math.round(phase.at * 100)}%: {phase.name}
@@ -124,32 +121,31 @@
   </div>
 
   <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-    <div>
+    <div class="guild-box">
       <p class="eyebrow text-ink-400">Party · pick 1–3 ready active heroes</p>
       {#if !board.heroes.length}
         <p class="mt-1 text-xs text-ink-400">Recruit heroes at the Tavern first.</p>
       {/if}
-      <div class="mt-1.5 flex flex-wrap gap-1.5">
+      <div class="mt-2 flex flex-wrap gap-1.5">
         {#each board.heroes as hero (hero.id)}
           {@const ready = hero.active && hero.status === 'idle'}
           <button
             type="button"
             disabled={!ready}
+            aria-pressed={party.includes(hero.id)}
             onclick={() => onToggleParty(hero.id)}
-            class="btn min-h-9 px-2 py-1.5 text-[11px] {party.includes(hero.id)
-              ? 'btn-primary'
-              : 'btn-ghost'}"
+            class="guild-pick"
           >
-            Lv {hero.level}
-            {hero.name}
-            <span class="text-[10px] opacity-80">
-              {ready ? '' : ` (${statusLabel(hero.status)})`}
-            </span>
+            <span class="font-display">Lv {hero.level}</span>
+            <span>{hero.name}</span>
+            {#if !ready}
+              <span class="text-[10px] text-ink-500">({statusLabel(hero.status)})</span>
+            {/if}
           </button>
         {/each}
       </div>
     </div>
-    <div>
+    <div class="guild-box">
       <div class="text-[11px] text-ink-400">
         Contract
         <div class="mt-1">
@@ -166,7 +162,7 @@
       </div>
       <button
         type="button"
-        class="btn btn-primary mt-2 w-full py-2 text-xs"
+        class="btn btn-primary mt-2 w-full py-2 text-xs whitespace-nowrap"
         disabled={busy || !selectedBoss.unlocked || !party.length || board.reviewCount === 0}
         onclick={onStart}
       >

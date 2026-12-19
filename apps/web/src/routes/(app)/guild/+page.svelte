@@ -70,6 +70,7 @@
         <span class="guild-resource">🏅 <b>{data.fame.total}</b> fame</span>
         <span class="guild-resource">🛋️ <b>{data.comfort.total}</b> comfort</span>
         <span class="guild-resource">🪙 <b>{data.tavern.coins}</b> coins</span>
+        <span class="guild-resource">🪵 <b>{data.planks}</b> planks</span>
       {/if}
       <button type="button" class="guild-tab" disabled={busy} onclick={refresh}>↻ Refresh</button>
     </div>

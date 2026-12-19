@@ -210,24 +210,18 @@
 </script>
 
 <section class="panel mt-4 p-4" style={accentStyle(ACCENT.gold)} aria-label="Guild map">
-  <div class="guild-hud">
-    <div class="guild-crest" aria-hidden="true">🏰</div>
-    <div class="guild-hud__title">
-      <strong>Guild Hall</strong>
-      <span>{map.rooms.length} room{map.rooms.length === 1 ? '' : 's'} · {activeCount} active</span>
-    </div>
-    <div class="guild-resources">
-      <span class="guild-resource">🏅 <b>{data.fame.total}</b> fame</span>
-      <span class="guild-resource">🛋️ <b>{data.comfort.total}</b> comfort</span>
-      <span class="guild-resource">🪵 <b>{data.planks}</b> planks</span>
-    </div>
+  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <h2 class="eyebrow" style="color: var(--accent)">Hall map</h2>
+    <span class="text-xs text-ink-400">
+      {map.rooms.length} room{map.rooms.length === 1 ? '' : 's'} · {activeCount} active
+    </span>
   </div>
 
   {#if error}
     <p class="banner mb-3" style={accentStyle(ACCENT.ember)} role="alert">{error}</p>
   {/if}
 
-  <div class="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_250px]">
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_250px]">
     <div class="min-w-0">
       <HallMap
         {data}
