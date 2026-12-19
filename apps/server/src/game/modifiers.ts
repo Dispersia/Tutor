@@ -1,6 +1,5 @@
 import type { Mod, ModKind, SkillId } from './skills'
-import { ACTION_BY_ID, ACTIONS, SKILL_BY_ID, skillLevelsFrom } from './skills'
-import type { TalentDef } from './talents'
+import { ACTIONS, SKILL_BY_ID } from './skills'
 
 export interface Bonuses {
   globalXp: number
@@ -19,12 +18,10 @@ interface Leveled {
   mod: Mod
 }
 
-export function computeBonuses(levels: Map<string, number>, talents: TalentDef[]): Bonuses {
+export function computeBonuses(levels: Map<string, number>): Bonuses {
   const leveled = leveledEffects(levels)
-  const talentMods = talentModsOf(talents, levels)
-  const forAction = (actionId: string, kind: ModKind) =>
-    actionBonus(leveled, talentMods, actionId, kind)
-  const global = (kind: ModKind) => globalBonus(leveled, talentMods, kind)
+  const forAction = (actionId: string, kind: ModKind) => actionBonus(leveled, actionId, kind)
+  const global = (kind: ModKind) => globalBonus(leveled, kind)
   return {
     globalXp: global('global_xp'),
     xp: (actionId) => forAction(actionId, 'xp'),
@@ -49,35 +46,14 @@ function leveledEffects(levels: Map<string, number>): Leveled[] {
   return leveled
 }
 
-function talentModsOf(talents: TalentDef[], levels: Map<string, number>): Mod[] {
-  const derived = skillLevelsFrom(levels)
-  return talents
-    .flatMap((t) => t.mods)
-    .map((m) => (m.synergy ? { ...m, value: m.value * (derived.get(m.synergy) ?? 1) } : m))
-}
-
-function actionBonus(
-  leveled: Leveled[],
-  talentMods: Mod[],
-  actionId: string,
-  kind: ModKind,
-): number {
-  const skillId = ACTION_BY_ID.get(actionId)?.skillId
-  const own = leveled
+function actionBonus(leveled: Leveled[], actionId: string, kind: ModKind): number {
+  return leveled
     .filter((l) => l.actionId === actionId && l.mod.kind === kind)
     .reduce((n, l) => n + l.mod.value, 0)
-  const scoped = talentMods
-    .filter((m) => m.kind === kind && m.skill === skillId)
-    .reduce((n, m) => n + m.value, 0)
-  return own + scoped
 }
 
-function globalBonus(leveled: Leveled[], talentMods: Mod[], kind: ModKind): number {
-  const fromActions = leveled
-    .filter((l) => l.mod.kind === kind)
-    .reduce((n, l) => n + l.mod.value, 0)
-  const fromTalents = talentMods.filter((m) => m.kind === kind).reduce((n, m) => n + m.value, 0)
-  return fromActions + fromTalents
+function globalBonus(leveled: Leveled[], kind: ModKind): number {
+  return leveled.filter((l) => l.mod.kind === kind).reduce((n, l) => n + l.mod.value, 0)
 }
 
 export function applyYield(

@@ -17,9 +17,6 @@
     if (!skills.length) return 1
     return Math.round(skills.reduce((n, s) => n + s.level, 0) / skills.length)
   })
-  const pendingTalents = $derived(
-    board.skills.filter((s) => s.talent.pendingChoice || s.talent.mastery.pending.length > 0),
-  )
 
   const groups = $derived(
     (['gathering', 'artisan', 'support', 'combat'] as SkillCategory[])
@@ -51,7 +48,7 @@
 {/if}
 
 {#if data}
-  <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+  <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
     <div class="stile" style={accentStyle(ACCENT.seal)}>
       <span class="stile__icon" aria-hidden="true"><Icon name="trophy" size={20} /></span>
       <div class="min-w-0">
@@ -73,13 +70,6 @@
         <div class="stile__label">Rigs running</div>
       </div>
     </div>
-    <div class="stile" style={accentStyle(ACCENT.violet)}>
-      <span class="stile__icon" aria-hidden="true">✨</span>
-      <div class="min-w-0">
-        <div class="stile__value">{pendingTalents.length}</div>
-        <div class="stile__label">Talents ready</div>
-      </div>
-    </div>
   </div>
 
   <div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
@@ -92,23 +82,6 @@
       >+{pct(data.bonuses.drop)} drops</span
     >
   </div>
-{/if}
-
-{#if pendingTalents.length}
-  <a
-    href={href(`/skills/${pendingTalents[0]!.id}`)}
-    class="gcard mt-4 flex min-h-11 items-center gap-3 p-3 pt-3.5 text-sm"
-    style={accentStyle(ACCENT.violet)}
-  >
-    <span class="medal" aria-hidden="true">✨</span>
-    <span class="min-w-0 flex-1">
-      <span class="display block text-ink-100">A talent is ready</span>
-      <span class="block truncate text-xs text-violet-300"
-        >{pendingTalents.map((s) => s.name).join(', ')}</span
-      >
-    </span>
-    <span class="text-ink-400" aria-hidden="true">→</span>
-  </a>
 {/if}
 
 <a

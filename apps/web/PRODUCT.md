@@ -62,7 +62,7 @@ decks (a per-member frequency path, grown on a topic or built from an
 instruction); spaced repetition and an n+1
 frequency path with sentence building; XP/levels/streaks/daily goal (a day starts
 at the member's own midnight);
-professions, talents, materials, gear and combat; per-member history and
+professions, materials, gear and combat; per-member history and
 settings; admin account management.
 
 Binding constraints:

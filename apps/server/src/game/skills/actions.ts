@@ -1,15 +1,24 @@
 import { BAND_BY_ID, type BandId } from '../bands'
+import { seededUnit } from '../engagement'
 import type { ActionChoice, ActionDef, Cost, LootEntry, SkillId, UnlockReq } from './types'
 import { ACTIONS } from './actions.data'
-import { SKILLS } from './skills.data'
 
 export function bandLevelRequired(action: ActionDef, choiceId?: string): number {
   const choice = actionChoice(action, choiceId)
   return choice?.bandLevel ?? action.bandLevel ?? 1
 }
 
+const TIER_XP = [10, 12, 14, 17, 20]
+
+export function tierBaseXp(tier: number): number {
+  const index = Math.min(TIER_XP.length, Math.max(1, tier)) - 1
+  return TIER_XP[index]!
+}
+
 export function actionXp(action: ActionDef, choiceId?: string): number {
-  return actionChoice(action, choiceId)?.xp ?? action.xp
+  const base = tierBaseXp(action.tier)
+  const jitter = 0.9 + seededUnit(`action-xp:${action.id}:${choiceId ?? ''}`) * 0.2
+  return Math.max(1, Math.round(base * jitter))
 }
 
 function requirementLevel(action: ActionDef): number {
@@ -40,12 +49,6 @@ export function skillLevelOf(skillId: SkillId, levels: Map<string, number>): num
   if (!acts.length) return 1
   const total = acts.reduce((n, a) => n + Math.max(1, levels.get(a.id) ?? 1), 0)
   return Math.round(total / acts.length)
-}
-
-export function skillLevelsFrom(levels: Map<string, number>): Map<SkillId, number> {
-  const out = new Map<SkillId, number>()
-  for (const s of SKILLS) out.set(s.id, skillLevelOf(s.id, levels))
-  return out
 }
 
 export function missingUnlocks(action: ActionDef, levelOf: (s: SkillId) => number): UnlockReq[] {

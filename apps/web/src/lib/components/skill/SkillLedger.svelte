@@ -1,18 +1,17 @@
 <script lang="ts">
   import { href } from '#lib/paths'
-  import { ACCENT, accentStyle } from '#lib/theme'
+  import { accentStyle } from '#lib/theme'
   import { pct } from '#lib/skillview'
   import Icon from '#lib/components/Icon.svelte'
-  import type { RigsSummary, SkillDTO, SkillPageResponse } from '#lib/skills'
+  import type { RigsSummary, SkillDTO } from '#lib/skills'
 
   interface Props {
     skill: SkillDTO
     accent: string
     rigs: RigsSummary
-    fedBy: SkillPageResponse['fedBy']
   }
 
-  let { skill, accent, rigs, fedBy }: Props = $props()
+  let { skill, accent, rigs }: Props = $props()
 </script>
 
 <section style={accentStyle(accent)}>
@@ -56,33 +55,3 @@
     </a>
   {/if}
 </section>
-
-{#if skill.talent.synergy.taken.length}
-  <a
-    href={href(`/skills/${skill.talent.synergy.target}`)}
-    class="flex items-center gap-2.5 border-b border-ink-700 py-3 text-sm"
-    style={accentStyle(ACCENT.violet)}
-  >
-    <Icon name="link" size={16} cls="text-violet-300" />
-    <span class="min-w-0 flex-1 text-ink-300">
-      Feeds <span class="text-ink-100">{skill.talent.synergy.name}</span>
-      <span class="text-ink-400">· {skill.talent.synergy.label}</span>
-    </span>
-    <span class="text-ink-400">→</span>
-  </a>
-{/if}
-
-{#each fedBy.filter((f) => f.taken.length) as f (f.skillId)}
-  <a
-    href={href(`/skills/${f.skillId}`)}
-    class="flex items-center gap-2.5 border-b border-ink-700 py-3 text-sm"
-    style={accentStyle(ACCENT.violet)}
-  >
-    <Icon name="link" size={16} cls="text-violet-300" />
-    <span class="min-w-0 flex-1 text-ink-300">
-      Fed by <span class="text-ink-100">{f.name}</span>
-      <span class="text-ink-400">· {f.label}</span>
-    </span>
-    <span class="text-ink-400">←</span>
-  </a>
-{/each}

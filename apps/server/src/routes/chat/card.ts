@@ -36,22 +36,28 @@ async function saveHandler(c: Context<AppEnv>) {
 function readSuggestion(body: Record<string, unknown>): ChatCardInput | undefined {
   const deckId = idField(body, 'deckId', toDeckId)
   const targetLang = str(body, 'targetLang')
-  const card = readCard(obj(body, 'card'))
+  const card = readCard(obj(body, 'card'), targetLang)
   if (!deckId || !targetLang || !card) return undefined
   return { deckId, targetLang, card }
 }
 
-function readCard(raw: Record<string, unknown> | undefined): PlannedCard | undefined {
+function readCard(
+  raw: Record<string, unknown> | undefined,
+  targetLang: string | undefined,
+): PlannedCard | undefined {
   if (!raw || typeof raw.front !== 'string' || typeof raw.back !== 'string') return undefined
   const template = raw.template
-  return sanitizePlannedCard({
-    template: template === 'sentence' || template === 'grammar' ? template : 'vocab',
-    front: raw.front,
-    back: raw.back,
-    reading: typeof raw.reading === 'string' ? raw.reading : undefined,
-    payload: isRecord(raw.payload) ? raw.payload : undefined,
-    metadata: isRecord(raw.metadata) ? raw.metadata : undefined,
-  })
+  return sanitizePlannedCard(
+    {
+      template: template === 'sentence' || template === 'grammar' ? template : 'vocab',
+      front: raw.front,
+      back: raw.back,
+      reading: typeof raw.reading === 'string' ? raw.reading : undefined,
+      payload: isRecord(raw.payload) ? raw.payload : undefined,
+      metadata: isRecord(raw.metadata) ? raw.metadata : undefined,
+    },
+    targetLang,
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

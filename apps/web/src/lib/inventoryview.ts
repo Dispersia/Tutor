@@ -28,6 +28,7 @@ export const SLOTS: SlotDef[] = [
   { id: 'trinket2', label: 'Trinket 2', icon: '🧿', family: ['trinket1', 'trinket2'] },
   { id: 'mainHand', label: 'Main hand', icon: '🗡️', family: ['mainHand'] },
   { id: 'offHand', label: 'Off hand', icon: '🛡️', family: ['offHand'] },
+  { id: 'tool', label: 'Tool', icon: '⛏️', family: ['tool'] },
 ]
 
 export const STAT_ORDER: GearStatId[] = [
@@ -68,14 +69,31 @@ export function lockedText(g: GearInstanceDTO): string {
   return g.missing.map((m) => `${m.name} ${m.current}/${m.level}`).join(' · ')
 }
 
+export function enchantEffectText(e: {
+  value: number
+  stat?: string
+  tool?: { kind: 'speed' | 'yield'; value: number }
+}): string {
+  if (e.tool) {
+    const label = e.tool.kind === 'speed' ? 'speed' : 'yield'
+    return `+${Math.round(e.tool.value * 100)}% ${label}`
+  }
+  return `+${e.value} ${e.stat ?? ''}`.trim()
+}
+
 export function enchantsText(
   g: GearInstanceDTO,
-  byId: Map<string, { name: string; value: number; stat: string }>,
+  byId: Map<
+    string,
+    { name: string; value: number; stat?: string; tool?: { kind: string; value: number } }
+  >,
 ): string {
   return (g.enchant ?? [])
     .map((id) => {
       const e = byId.get(id)
-      return e ? `${e.name} (+${e.value} ${e.stat})` : id
+      return e
+        ? `${e.name} (${enchantEffectText(e as Parameters<typeof enchantEffectText>[0])})`
+        : id
     })
     .join(' · ')
 }

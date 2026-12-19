@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test'
-import { rigGainedSince, rigGatheredTotal, rigRunLengthSec } from './idle'
-import type { IdleRigDTO } from './skills'
+import {
+  anyRigActive,
+  itemRigs,
+  rigGain,
+  rigGainedSince,
+  rigGatheredTotal,
+  rigRunLengthSec,
+  rigRunning,
+} from './idle'
+import type { IdleRigDTO, SkillDTO } from './skills'
 
 function rig(over: Partial<IdleRigDTO> = {}): IdleRigDTO {
   return {
@@ -83,9 +91,45 @@ test('rigGainedSince continues from the carried craft fraction', () => {
   expect(rigGainedSince(r, now, now + 30_000)).toEqual({ ore: 2 })
 })
 
+test('rigGain reads 0 for an item with no completed craft yet, never NaN', () => {
+  const now = 1_000_000
+  const r = rig({ runEndsAt: now + 100_000, crafts: 0 })
+  expect(rigGain(r, 'ore', now, now + 5_000)).toBe(0)
+  expect(rigGain(r, 'ore', now, now + 40_000)).toBe(2)
+  expect(rigGain(null, 'ore', now, now + 30_000)).toBe(0)
+})
+
 test('rigGatheredTotal ignores still rigs', () => {
   const now = 1_000_000
   expect(rigGatheredTotal(rig({ active: false }), now)).toEqual({})
+})
+
+test('rigRunning is false once the run clock has passed, even if the board still says active', () => {
+  const now = 1_000_000
+  expect(rigRunning(rig({ runEndsAt: now + 1 }), now)).toBe(true)
+  expect(rigRunning(rig({ runEndsAt: now }), now)).toBe(false)
+  expect(rigRunning(rig({ active: false, runEndsAt: now + 1_000 }), now)).toBe(false)
+  expect(rigRunning(null, now)).toBe(false)
+})
+
+test('rigGatheredTotal and rigGainedSince read empty for a run whose clock passed', () => {
+  const now = 1_000_000
+  const r = rig({ runEndsAt: now - 1 })
+  expect(rigGatheredTotal(r, now)).toEqual({})
+  expect(rigGainedSince(r, now - 10_000, now)).toEqual({})
+})
+
+test('itemRigs and anyRigActive ignore a run whose clock passed', () => {
+  const now = 1_000_000
+  const skills = [
+    {
+      id: 'mining',
+      category: 'gathering',
+      actions: [{ id: 'mine', idle: rig({ runEndsAt: now - 1 }) }],
+    },
+  ] as unknown as SkillDTO[]
+  expect(itemRigs(skills, now).size).toBe(0)
+  expect(anyRigActive(skills, now)).toBe(false)
 })
 
 test('rigRunLengthSec reads the run itself, not the lifetime capacity', () => {

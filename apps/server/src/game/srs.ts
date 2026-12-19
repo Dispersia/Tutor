@@ -144,11 +144,21 @@ export function schedule(
   opts: ScheduleOptions = {},
 ): ScheduleResult {
   const ctx = schedCtx(now, rating, opts)
+  return keepMissedDue(prev, ctx, scheduleFrom(prev, ctx))
+}
+
+function scheduleFrom(prev: FsrsState, ctx: SchedCtx): ScheduleResult {
   if (prev.state === 'new') return newCard(prev, ctx)
-  const elapsed = prev.lastReviewAt == null ? 0 : Math.max(0, (now - prev.lastReviewAt) / DAY_MS)
+  const elapsed =
+    prev.lastReviewAt == null ? 0 : Math.max(0, (ctx.now - prev.lastReviewAt) / DAY_MS)
   if (elapsed < 1) return sameDay(prev, ctx)
   const r = retrievability(prev.stability, elapsed)
-  return rating === AGAIN ? lapse(prev, r, ctx) : reviewPass(prev, r, ctx)
+  return ctx.rating === AGAIN ? lapse(prev, r, ctx) : reviewPass(prev, r, ctx)
+}
+
+function keepMissedDue(prev: FsrsState, ctx: SchedCtx, result: ScheduleResult): ScheduleResult {
+  if (ctx.rating !== AGAIN || prev.state === 'new' || prev.dueAt > ctx.now) return result
+  return { ...result, dueAt: ctx.now, state: { ...result.state, dueAt: ctx.now } }
 }
 
 function schedCtx(now: number, rating: Rating, opts: ScheduleOptions): SchedCtx {

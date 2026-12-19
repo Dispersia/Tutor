@@ -1,16 +1,18 @@
 <script lang="ts">
   import { fmtClock, fmtInterval } from '#lib/idle'
+  import { href } from '#lib/paths'
   import type { SkillOutcome } from '#lib/skills'
 
   interface Props {
     idle: NonNullable<SkillOutcome['idle']>
+    skillId: string
     accent: string
     rigsRunning: number
     maxLiveRigs: number
     stoppedName?: string
   }
 
-  let { idle, accent, rigsRunning, maxLiveRigs, stoppedName }: Props = $props()
+  let { idle, skillId, accent, rigsRunning, maxLiveRigs, stoppedName }: Props = $props()
 
   const toFull = $derived(Math.max(0, idle.maxRunSec - idle.secondsLeft))
 </script>
@@ -42,9 +44,11 @@
   </div>
   {#if idle.maxed}
     <p class="mt-2 text-xs text-jade-300">
-      Full at {fmtClock(idle.maxRunSec)} — the run is as long as it gets. Switch to another action to
-      power a fresh one.
+      Full at {fmtClock(idle.maxRunSec)} — the run is as long as it gets.
     </p>
+    <a href={href(`/skills/${skillId}`)} class="btn btn-primary mt-2 w-full py-2.5 text-xs">
+      Change action
+    </a>
   {:else}
     <p class="mt-2 text-xs text-ink-400">
       {fmtClock(toFull)} of run left to add before this rig is full at {fmtClock(idle.maxRunSec)}.

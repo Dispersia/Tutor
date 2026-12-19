@@ -40,12 +40,19 @@ function rigsHandler(c: Context<AppEnv>) {
 }
 
 function rigView(
-  r: { actionId: string; runEndsAt: number; runStartedAt: number; completions: number },
+  r: {
+    actionId: string
+    runEndsAt: number
+    runStartedAt: number
+    completions: number
+    lastChoice: string
+  },
   now: number,
 ) {
   return {
     actionId: r.actionId,
     name: ACTION_BY_ID.get(r.actionId)?.name ?? r.actionId,
+    choice: r.lastChoice || '',
     runEndsAt: r.runEndsAt,
     runStartedAt: r.runStartedAt,
     runSec: Math.round(rigRunLengthSec(r)),

@@ -1,6 +1,7 @@
 import type { Hono } from 'hono'
 import type { Db } from './db/client'
 import type { PublicUser } from './db/repo'
+import type { Role } from './env'
 import type { Planner, ChatPlanner } from './deck/plan'
 import type { Reviewer } from './deck/review'
 import type { PitchFetcher } from './deck/pitch'
@@ -18,6 +19,7 @@ export interface Deps {
   audio?: AudioService
   events: EventBus
   defaultModel: string
+  roleModels?: Record<Role, string>
   serverKey?: string
   secret?: string
   allowRegistration: boolean
@@ -32,3 +34,7 @@ export interface Deps {
 
 export type AppEnv = { Variables: { deps: Deps; user: PublicUser | null } }
 export type App = Hono<AppEnv>
+
+export function modelDefaultFor(deps: Deps, role: Role): string {
+  return deps.roleModels?.[role] ?? deps.defaultModel
+}

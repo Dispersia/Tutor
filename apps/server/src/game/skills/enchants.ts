@@ -1,15 +1,21 @@
 import type { Cost, GearStats, Slot } from './types'
 import { essenceId, type EssenceId } from './essences'
 
+interface ToolEnchantEffect {
+  kind: 'speed' | 'yield'
+  value: number
+}
+
 export interface EnchantDef {
   id: string
   name: string
   slot: Slot
-  stat: keyof GearStats
+  stat?: keyof GearStats
   value: number
   level: number
   tier: number
   reagents: Cost[]
+  tool?: ToolEnchantEffect
 }
 
 const SLOT_WORD: Partial<Record<Slot, string>> = {
@@ -110,24 +116,56 @@ function enchantTier(level: number): number {
   return Math.min(ENCHANT_TIER_MAX, Math.max(1, Math.ceil(level / 10)))
 }
 
-export const ENCHANTS: EnchantDef[] = ENCHANT_TABLE.map(([slot, stat, level]) => {
-  const tier = enchantTier(level)
-  const reagent = REAGENT_TIERS[tier - 1]!
-  const reagents: Cost[] = [
-    { item: essenceId(familyForStat(stat)), count: Math.max(1, Math.round(level / 4)) },
-    { item: reagent.ore, count: 10 * tier + level },
-    { item: reagent.combat, count: tier },
-  ]
-  return {
-    id: `${slot}:${stat}`,
-    name: `${cap(stat)} ${SLOT_WORD[slot] ?? 'piece'}`,
-    slot,
-    stat,
-    value: 1 + Math.floor(level / 4),
-    level,
-    tier,
-    reagents,
-  }
-})
+const TOOL_ENCHANT_REAGENTS: Cost[] = [
+  { item: essenceId('metal'), count: 1 },
+  { item: 'copper_ore', count: 5 },
+  { item: 'slime_goo', count: 1 },
+]
+
+const TOOL_ENCHANTS: EnchantDef[] = [
+  {
+    id: 'tool:speed',
+    name: 'Honed edge',
+    slot: 'tool',
+    value: 0.25,
+    level: 5,
+    tier: 1,
+    reagents: TOOL_ENCHANT_REAGENTS,
+    tool: { kind: 'speed', value: 0.25 },
+  },
+  {
+    id: 'tool:yield',
+    name: 'Bountiful edge',
+    slot: 'tool',
+    value: 0.25,
+    level: 5,
+    tier: 1,
+    reagents: TOOL_ENCHANT_REAGENTS,
+    tool: { kind: 'yield', value: 0.25 },
+  },
+]
+
+export const ENCHANTS: EnchantDef[] = [
+  ...ENCHANT_TABLE.map(([slot, stat, level]) => {
+    const tier = enchantTier(level)
+    const reagent = REAGENT_TIERS[tier - 1]!
+    const reagents: Cost[] = [
+      { item: essenceId(familyForStat(stat)), count: Math.max(1, Math.round(level / 4)) },
+      { item: reagent.ore, count: 10 * tier + level },
+      { item: reagent.combat, count: tier },
+    ]
+    return {
+      id: `${slot}:${stat}`,
+      name: `${cap(stat)} ${SLOT_WORD[slot] ?? 'piece'}`,
+      slot,
+      stat,
+      value: 1 + Math.floor(level / 4),
+      level,
+      tier,
+      reagents,
+    }
+  }),
+  ...TOOL_ENCHANTS,
+]
 
 export const ENCHANT_BY_ID = new Map(ENCHANTS.map((e) => [e.id, e]))

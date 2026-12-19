@@ -12,11 +12,13 @@
     hitSeq: number
     drank: { item: string; buff: { kind: string; value: number } } | null
     itemMap: Map<string, ItemDTO>
+    contractName: string
     busy: boolean
     onFlee: () => void
   }
 
-  let { encounter, hit, justHit, hitSeq, drank, itemMap, busy, onFlee }: Props = $props()
+  let { encounter, hit, justHit, hitSeq, drank, itemMap, contractName, busy, onFlee }: Props =
+    $props()
 
   const name = (id: string) => itemName(itemMap, id)
 </script>
@@ -32,7 +34,20 @@
   {/if}
   <div class="flex items-center justify-between text-sm">
     <span class="display text-ink-200">{encounter.monsterIcon} {encounter.monsterName}</span>
-    <span class="text-ink-400">{encounter.monsterHp}/{encounter.monsterMaxHp}</span>
+    <span class="flex flex-wrap items-center justify-end gap-1.5">
+      {#if encounter.frenzied}
+        <span class="chip" style="--accent: {ACCENT.ember}">Frenzied! +25% damage</span>
+      {/if}
+      {#if (encounter.enrage ?? 0) > 0}
+        <span class="chip" style="--accent: {ACCENT.ember}">
+          Enraged ×{encounter.enrage} (+{encounter.enrage * 25}% damage)
+        </span>
+      {/if}
+      {#if contractName && encounter.contract !== 'standard'}
+        <span class="chip" style="--accent: {ACCENT.gold}">{contractName}</span>
+      {/if}
+      <span class="text-ink-400">{encounter.monsterHp}/{encounter.monsterMaxHp}</span>
+    </span>
   </div>
   <div class="bar mt-1 mb-3" style="--accent: {ACCENT.ember}">
     <i style="width: {(encounter.monsterHp / encounter.monsterMaxHp) * 100}%"></i>

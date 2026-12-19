@@ -9,14 +9,13 @@ design/tutor/
 ├── index.html          the guild hall — hero, daily goal, running rigs, study rhythm, bank
 ├── skills.html         professions — 23 trades in four groups
 ├── profession.html     profession detail — Mining: the action list and its live rig
-├── talents.html        talents — the milestone ladder, done / open / locked, two capstones
 ├── learn.html          the Scriptorium — build a deck, drill a deck, edit a card
 ├── practice.html       the drill — a correct answer powers the rig
 ├── styles/
 │   ├── game.css        tokens, reset, shell, and the shared component set
-│   └── game-ui.css     forms, sheets, the character cell, the talent ladder, rails
+│   └── game-ui.css     forms, sheets, the character cell, rails
 ├── assets/
-│   ├── game.js         the inline SVG icon sprite, rig ticker, sheets, talents, drill
+│   ├── game.js         the inline SVG icon sprite, rig ticker, sheets, drill
 │   └── fonts/          977 self-hosted woff2 files + fonts.css (see below)
 └── tools/
     └── fetch-fonts.sh  re-vendors assets/fonts from the npm registry
@@ -37,8 +36,7 @@ Any static file server works too, but nothing requires one.
 | --- | --- |
 | `index.html` | Account level medallion, gold / streak / drills-today figures, the daily-goal bar, three rigs ticking live, a 14-week activity map, and the bank ledger. One ember action: **Start a drill**. |
 | `skills.html` | All 23 professions as ruled rows with level bars, grouped Gathering / Artisan / Support / Combat, each group carrying its own accent. |
-| `profession.html` | Mining at Lv 34: the running action and its live rig, a talent summary, five actions with tier / XP / unlock level / outputs (one locked), and the cross-profession feed into Smithing. |
-| `talents.html` | The whole ladder — Lv 10 and 20 bound, Lv 30 open with three choices, Lv 40–90 locked, capstones at Lv 50 and Lv 100. Choices persist in `localStorage`; the open node can be respec'd. |
+| `profession.html` | Mining at Lv 34: the running action and its live rig, five actions with tier / XP / unlock level / outputs (one locked), and the cross-profession feed into Smithing. |
 | `learn.html` | Four frequency-path decks (Japanese, Mandarin with Zhuyin, Korean, Russian), one generating, one errored with a retry, a deck builder that validates inline, and a card-editor sheet. |
 | `practice.html` | The character cell, a translate prompt, an answer field, and a Submit that reveals the FSRS result, the XP, the material, and the rig extension. |
 
@@ -53,8 +51,6 @@ Any static file server works too, but nothing requires one.
   clock.
 - **Sheets.** `[data-sheet-open]` opens a bottom sheet (a centred dialog at ≥1024px), moves
   focus in, traps Tab, closes on `Escape` or a scrim click, and returns focus.
-- **Talents.** Choices are recorded per profession in `localStorage` and the ladder
-  re-renders; the open node has a respec.
 - **Builder and drill.** The builder validates on submit with an inline error and never
   leaves its button disabled; the drill grades the answer and reveals the result panel.
 

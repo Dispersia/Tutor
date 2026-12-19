@@ -1,24 +1,19 @@
 import type { UserId } from '../ids'
 import {
-  addGatherLog,
   addItems,
-  spendableCount,
-  getRigState,
   listEquipment,
   listInventory,
   listRigStates,
   setRigState,
+  type HaulEvent,
 } from '../db/repo'
 import type { Db } from '../db/client'
 import type { EventBus } from '../events'
 import {
   IDLE,
-  MAX_LIVE_RIGS,
   SETTLE_ORDER,
+  actionSpeed,
   capLiveRigs,
-  extendRig,
-  liveRigCount,
-  newRig,
   rigIntervalSec,
   rigRunFill,
   rigRunFull,
@@ -31,21 +26,17 @@ import {
   type RigState,
 } from '../game/idle'
 import { rigYields, type RigYield } from '@tutor/core'
+import { applyLuckyProc, recordAwayHaul } from './idleEffects'
 import {
-  ACTION_BY_ID,
   actionConsumes,
   actionExpected,
   actionOdds,
-  actionRoll,
-  bandLevelRequired,
   type ActionDef,
   type Cost,
 } from '../game/skills'
-import { distillBurn, distillPerCraft, getDistillConfig } from './distill'
-import { consumeItems, grantItems } from './items'
+import { distillBurn, getDistillConfig } from './distill'
 import { awardAllXp, loadProgress, type ProgressCtx } from './progress'
-import { atomic, inTransaction } from '../db/repo/helpers'
-import { bandLevelMap } from './bands'
+import { inTransaction } from '../db/repo/helpers'
 
 export interface IdleRigView {
   actionId: string
@@ -72,6 +63,8 @@ export interface SettleReport {
   spent: Cost[]
   xp: Map<string, number>
   awards: Map<string, number>
+  levelUps: { actionId: string; level: number }[]
+  events: HaulEvent[]
   rigs: Map<string, RigState>
   progress: ProgressCtx
 }
@@ -86,7 +79,7 @@ export function idleView(
   return {
     actionId: action.id,
     completions: rig.completions,
-    ...rigClock(rig, action, now),
+    ...rigClock(rig, action, now, recipe.speed ?? actionSpeed(action)),
     crafts: rig.crafts,
     xpPerCraft,
     produces: rigYields(recipe.produces ?? [], recipe, rig.remainder),
@@ -95,7 +88,7 @@ export function idleView(
   }
 }
 
-function rigClock(rig: RigState, action: ActionDef, now: number) {
+function rigClock(rig: RigState, action: ActionDef, now: number, speed: number) {
   const secondsLeft = Math.max(0, Math.round((rig.runEndsAt - now) / 1000))
   return {
     active: rig.runEndsAt > now,
@@ -107,7 +100,7 @@ function rigClock(rig: RigState, action: ActionDef, now: number) {
     runFullAtCompletions: IDLE.runFullAtCompletions,
     runProgress: rigRunFill(secondsLeft),
     maxed: rigRunFull(secondsLeft),
-    intervalSec: rigIntervalSec(rig.completions, action.tier),
+    intervalSec: rigIntervalSec(rig.completions, action.tier, speed),
   }
 }
 
@@ -132,14 +125,40 @@ function settleRigsTx(
   const before = new Map(bank)
   const rigs = listRigStates(db, userId)
   const progress = pre ?? loadProgress(db, userId)
-  const totals = settleEach({ db, userId, now, progress, bank, rigs })
+  const totals = settleEach({ db, bus, userId, now, progress, bank, rigs })
   capAndPersist(db, userId, rigs, now)
   writeBank(db, userId, bank, before)
-  const gained = toCosts(totals.produced)
-  const spent = toCosts(totals.consumed)
-  const awards = awardAllXp(db, bus, userId, totals.xp, progress)
-  if (gained.length || spent.length) bus.emit('idle.settled', { userId, gained, spent })
-  return { gained, spent, xp: totals.xp, awards, rigs, progress }
+  return finishSettle({ db, bus, userId, now, totals, progress, rigs })
+}
+
+interface FinishArgs {
+  db: Db
+  bus: EventBus
+  userId: UserId
+  now: number
+  totals: SettleTotals
+  progress: ProgressCtx
+  rigs: Map<string, RigState>
+}
+
+function finishSettle(a: FinishArgs): SettleReport {
+  const gained = toCosts(a.totals.produced)
+  const spent = toCosts(a.totals.consumed)
+  const awards = awardAllXp(a.db, a.bus, a.userId, a.totals.xp, a.progress)
+  recordAwayHaul(a.db, a.userId, { totals: a.totals, awards, now: a.now })
+  if (gained.length || spent.length) {
+    a.bus.emit('idle.settled', { userId: a.userId, gained, spent })
+  }
+  return {
+    gained,
+    spent,
+    xp: a.totals.xp,
+    awards: awards.xp,
+    levelUps: awards.levelUps,
+    events: a.totals.events,
+    rigs: a.rigs,
+    progress: a.progress,
+  }
 }
 
 function inventoryMap(db: Db, userId: UserId): Map<string, number> {
@@ -152,6 +171,7 @@ function inventoryMap(db: Db, userId: UserId): Map<string, number> {
 
 interface SettleCtx {
   db: Db
+  bus: EventBus
   userId: UserId
   now: number
   progress: ProgressCtx
@@ -163,10 +183,12 @@ interface SettleTotals {
   produced: Record<string, number>
   consumed: Record<string, number>
   xp: Map<string, number>
+  awayMs: number
+  events: HaulEvent[]
 }
 
 function settleEach(ctx: SettleCtx): SettleTotals {
-  const totals: SettleTotals = { produced: {}, consumed: {}, xp: new Map() }
+  const totals: SettleTotals = { produced: {}, consumed: {}, xp: new Map(), awayMs: 0, events: [] }
   for (const action of SETTLE_ORDER) settleOne(ctx, action, totals)
   return totals
 }
@@ -176,10 +198,33 @@ function settleOne(ctx: SettleCtx, action: ActionDef, totals: SettleTotals): voi
   if (!rig) return
   const outcome =
     action.id === 'distill' ? distillOutcome(ctx, rig, action) : recipeOutcome(ctx, rig, action)
+  addLuckyProc(ctx, rig, action.id, outcome, totals)
   persistRig(ctx, action.id, rig, outcome.settle)
   mergeInto(totals.produced, outcome.settle.produced)
   mergeInto(totals.consumed, outcome.settle.consumed)
+  totals.awayMs = Math.max(totals.awayMs, Math.round(outcome.settle.creditedSec * 1000))
   if (outcome.xp > 0) totals.xp.set(action.id, outcome.xp)
+}
+
+function addLuckyProc(
+  ctx: SettleCtx,
+  rig: RigState,
+  actionId: string,
+  outcome: Outcome,
+  totals: SettleTotals,
+): void {
+  applyLuckyProc({
+    userId: ctx.userId,
+    actionId,
+    from: rig.settledAt,
+    to: ctx.now,
+    settle: outcome.settle,
+    bank: ctx.bank,
+    events: totals.events,
+    emit: (item, count) => {
+      ctx.bus.emit('item.gained', { userId: ctx.userId, itemId: item, count })
+    },
+  })
 }
 
 interface Outcome {
@@ -218,11 +263,14 @@ export function rigRecipe(
   progress: ProgressCtx,
 ): RigRecipe {
   const { bonuses, levels } = progress
+  const tool = progress.tools.get(action.skillId)
+  const toolScale = Math.max(0.2, 1 - (tool?.speed ?? 0))
   return {
     produces: actionExpected(action, choiceId),
     consumes: actionConsumes(action, choiceId),
     tier: action.tier,
-    yieldBonus: bonuses.yield(action.id) + bonuses.double(action.id),
+    speed: actionSpeed(action) * toolScale,
+    yieldBonus: bonuses.yield(action.id) + bonuses.double(action.id) + (tool?.yield ?? 0),
     itemBonus: { coins: bonuses.coins(action.id) },
     successChance: actionOdds(action, choiceId, levels.get(action.id) ?? 1),
   }
@@ -244,193 +292,8 @@ function writeBank(
   }
 }
 
-export interface DrillRigResult {
-  gained: Cost[]
-  consumed: Cost[]
-  idle: IdleRigView | null
-  xp: number
-  rigsRunning: number
-  maxLiveRigs: number
-  stoppedRig: { actionId: string; name: string; skillId: string } | null
-}
-
-function completeActionTx(
-  db: Db,
-  bus: EventBus,
-  userId: UserId,
-  req: { actionId: string; now?: number; rand?: () => number; choiceId?: string },
-): DrillRigResult {
-  const now = req.now ?? Date.now()
-  const report = settleRigs(db, bus, userId, now)
-  const settledXp = xpTotal(report)
-  const action = ACTION_BY_ID.get(req.actionId)
-  if (!action) return noRigResult(report, settledXp, now)
-  return drillAction({ db, bus, userId, action, now, report, settledXp, opts: req })
-}
-
-export const completeAction = atomic(completeActionTx)
-
-function xpTotal(report: SettleReport): number {
-  return [...report.xp.values()].reduce((n, v) => n + v, 0)
-}
-
-interface DrillReq {
-  db: Db
-  bus: EventBus
-  userId: UserId
-  action: ActionDef
-  now: number
-  report: SettleReport
-  settledXp: number
-  opts: { rand?: () => number; choiceId?: string }
-}
-
-function drillAction(req: DrillReq): DrillRigResult {
-  const rand = req.opts.rand ?? Math.random
-  const current = getRigState(req.db, req.userId, req.action.id) ?? newRig()
-  const choiceId = req.opts.choiceId ?? (current.choice || undefined)
-  const strike = drillStrike(req.db, req.bus, req.userId, {
-    action: req.action,
-    choiceId,
-    rand,
-    levels: req.report.progress.levels,
-  })
-  const powered = machinable(req.action, choiceId) ? powerRig(req, current, choiceId) : null
-  const stoppedRig = capAfterDrill(req.db, req.userId, req.report.rigs, req.action.id, req.now)
-  return drillResult(req, strike, powered, stoppedRig)
-}
-
-function noRigResult(report: SettleReport, settledXp: number, now: number): DrillRigResult {
-  return {
-    gained: report.gained,
-    consumed: report.spent,
-    idle: null,
-    xp: settledXp,
-    rigsRunning: liveRigCount(report.rigs, now),
-    maxLiveRigs: MAX_LIVE_RIGS,
-    stoppedRig: null,
-  }
-}
-
-const NO_STRIKE: DrillStrike = { gained: [], spent: [] }
-
-interface StrikeReq {
-  action: ActionDef
-  choiceId?: string
-  rand: () => number
-  levels: Map<string, number>
-}
-
-function drillStrike(db: Db, bus: EventBus, userId: UserId, req: StrikeReq): DrillStrike {
-  const spent = actionConsumes(req.action, req.choiceId)
-  if (spent.some((c) => spendableCount(db, userId, c.item) < c.count)) return NO_STRIKE
-  const chance = actionOdds(req.action, req.choiceId, req.levels.get(req.action.id) ?? 1)
-  const hit = chance >= 1 || req.rand() < chance
-  const gained = hit
-    ? grantItems(db, bus, userId, {
-        actionId: req.action.id,
-        costs: actionRoll(req.action, req.choiceId, req.rand),
-      })
-    : []
-  if (spent.length) consumeItems(db, bus, userId, spent)
-  return { gained, spent }
-}
-
-function powerRig(req: DrillReq, current: RigState, choiceId?: string): RigState {
-  const powered = extendRig({ ...current, settledAt: req.now, choice: choiceId ?? '' }, req.now)
-  setRigState(req.db, req.userId, req.action.id, powered)
-  addGatherLog(req.db, req.userId, req.action.id, powered.completions)
-  req.report.rigs.set(req.action.id, powered)
-  return powered
-}
-
-function capAfterDrill(
-  db: Db,
-  userId: UserId,
-  rigs: Map<string, RigState>,
-  actionId: string,
-  now: number,
-): DrillRigResult['stoppedRig'] {
-  const stopped = capLiveRigs(rigs, now, [actionId])
-  for (const id of stopped) setRigState(db, userId, id, rigs.get(id)!)
-  const action = stopped[0] ? ACTION_BY_ID.get(stopped[0]) : undefined
-  return action ? { actionId: action.id, name: action.name, skillId: action.skillId } : null
-}
-
-interface DrillStrike {
-  gained: Cost[]
-  spent: Cost[]
-}
-
-function machinable(action: ActionDef, choiceId?: string): boolean {
-  if (action.id === 'distill') return true
-  return actionConsumes(action, choiceId).length > 0 || actionExpected(action, choiceId).length > 0
-}
-
-function drillResult(
-  req: DrillReq,
-  strike: DrillStrike,
-  powered: RigState | null,
-  stoppedRig: DrillRigResult['stoppedRig'],
-): DrillRigResult {
-  const perCraft = req.action.id === 'distill' ? distillPerCraft(req.db, req.userId) : undefined
-  const recipe = rigRecipe(req.action, powered?.choice || undefined, req.report.progress)
-  const rate = perCraft ?? rigXpPerCraft(req.action, powered?.choice)
-  const idle = powered ? idleView(powered, req.action, req.now, recipe, rate) : null
-  return {
-    gained: mergeCosts(req.report.gained, strike.gained),
-    consumed: mergeCosts(req.report.spent, strike.spent),
-    idle,
-    xp: req.settledXp,
-    rigsRunning: liveRigCount(req.report.rigs, req.now),
-    maxLiveRigs: MAX_LIVE_RIGS,
-    stoppedRig,
-  }
-}
-
-function stopRigTx(
-  db: Db,
-  bus: EventBus,
-  userId: UserId,
-  actionId: string,
-  now = Date.now(),
-): boolean {
-  const report = settleRigs(db, bus, userId, now)
-  const rig = report.rigs.get(actionId)
-  if (!rig || rig.runEndsAt <= now) return false
-  setRigState(db, userId, actionId, { ...rig, runEndsAt: 0, settledAt: now })
-  return true
-}
-
-export const stopRig = atomic(stopRigTx)
-
-function setRigChoiceTx(
-  db: Db,
-  bus: EventBus,
-  userId: UserId,
-  pick: { actionId: string; choiceId: string },
-): boolean {
-  const { actionId, choiceId } = pick
-  const action = ACTION_BY_ID.get(actionId)
-  if (!action?.choices?.length) return false
-  if (!action.choices.some((c) => c.id === choiceId)) return false
-  const bandLevel = action.band ? (bandLevelMap(db, userId).get(action.band) ?? 1) : 1
-  if (bandLevelRequired(action, choiceId) > bandLevel) return false
-  const current = settleRigs(db, bus, userId).rigs.get(actionId) ?? newRig()
-  setRigState(db, userId, actionId, { ...current, choice: choiceId })
-  return true
-}
-
-export const setRigChoice = atomic(setRigChoiceTx)
-
 function toCosts(map: Record<string, number>): Cost[] {
   return Object.entries(map)
     .filter(([, n]) => n > 0)
     .map(([item, count]) => ({ item, count }))
-}
-
-function mergeCosts(...lists: Cost[][]): Cost[] {
-  const out = new Map<string, number>()
-  for (const list of lists) for (const c of list) out.set(c.item, (out.get(c.item) ?? 0) + c.count)
-  return [...out].map(([item, count]) => ({ item, count })).filter((c) => c.count > 0)
 }

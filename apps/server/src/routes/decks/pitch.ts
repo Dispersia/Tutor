@@ -1,7 +1,7 @@
 import { toDeckId, type UserId, type DeckId } from '../../ids'
 import type { Context } from 'hono'
-import type { App, AppEnv, Deps } from '../../context'
-import { getDeck, getModel, listCards } from '../../db/repo'
+import { modelDefaultFor, type App, type AppEnv, type Deps } from '../../context'
+import { getDeck, getRoleModel, listCards } from '../../db/repo'
 import {
   backfillDeckPitch,
   composeFetchers,
@@ -73,8 +73,8 @@ async function pitchFetcherFor(
 
 function llmAnnotator(deps: Deps, userId: UserId, key: string, targetLang: string): PitchFetcher {
   return llmPitchFetcher(
-    new OpenRouter(key, deps.or.baseUrl),
-    getModel(deps.db, userId, deps.defaultModel),
+    new OpenRouter(key, deps.or.baseUrl, { role: 'generator', userId }),
+    getRoleModel(deps.db, userId, 'generator', modelDefaultFor(deps, 'generator')),
     roleReasoning.generator,
     targetLang,
   )

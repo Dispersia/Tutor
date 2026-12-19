@@ -13,7 +13,7 @@ export interface Lexicon {
   words: Record<string, LexiconEntry>
 }
 
-export interface LexiconHint {
+export interface WordInfo {
   reading?: string
   meaning?: string
 }
@@ -60,9 +60,9 @@ export function lexiconOrder(lang: string): string[] | undefined {
   return [...map.entries()].sort((a, b) => a[1].rank - b[1].rank).map(([word]) => word)
 }
 
-export function lexiconHints(lang: string, words: string[]): Record<string, LexiconHint> {
+export function lexiconHints(lang: string, words: string[]): Record<string, WordInfo> {
   const map = loadLexicon(lang)
-  const out: Record<string, LexiconHint> = {}
+  const out: Record<string, WordInfo> = {}
   if (!map) return out
   for (const word of words) {
     const hint = hintOf(map.get(word))
@@ -71,9 +71,9 @@ export function lexiconHints(lang: string, words: string[]): Record<string, Lexi
   return out
 }
 
-function hintOf(entry: LexiconEntry | undefined): LexiconHint | undefined {
+function hintOf(entry: LexiconEntry | undefined): WordInfo | undefined {
   if (!entry) return undefined
-  const hint: LexiconHint = {}
+  const hint: WordInfo = {}
   if (entry.reading) hint.reading = entry.reading
   if (entry.meaning) hint.meaning = entry.meaning
   return hint.reading || hint.meaning ? hint : undefined

@@ -1,15 +1,7 @@
-import type {
-  ActionDTO,
-  BandDTO,
-  DistillConfigDTO,
-  ItemDTO,
-  OwnedTalent,
-  SkillDTO,
-  TalentOption,
-} from './skills'
+import type { ActionDTO, BandDTO, DistillConfigDTO, ItemDTO, SkillDTO } from './skills'
 import type { ModKind } from './types'
 import { CATEGORY, type SkillCategory } from './theme'
-import { fmtInterval, rigGainedSince, rigSecondsLeft } from './idle'
+import { fmtInterval, rigGainedSince, rigRunning, rigSecondsLeft } from './idle'
 
 export const EMBLEM: Record<SkillCategory, string> = {
   gathering: '⛏️',
@@ -42,7 +34,7 @@ export function runningRigs(skills: SkillDTO[], fetchedAt: number, now: number):
 }
 
 function runningIn(s: SkillDTO, fetchedAt: number, now: number): RunningRig | undefined {
-  const active = s.actions.filter((a) => a.idle?.active)
+  const active = s.actions.filter((a) => rigRunning(a.idle, now))
   if (!active.length) return undefined
   const soonest = active.reduce((min, a) =>
     rigSecondsLeft(a.idle!, now) < rigSecondsLeft(min.idle!, now) ? a : min,
@@ -113,15 +105,6 @@ export function lockedReason(a: ActionDTO, nameOf: (itemId: string) => string): 
   return ''
 }
 
-export function unmetOf(o: TalentOption): string {
-  return (o.requires ?? [])
-    .filter((r) => !r.met)
-    .map((r) => `needs ${r.skill} ${r.level}`)
-    .join(', ')
-}
-
-export const isBlocked = (o: TalentOption): boolean => (o.requires ?? []).some((r) => !r.met)
-
 export const pct = (v: number): string => `${Math.round(v * 100)}%`
 
 export interface Distillable {
@@ -158,49 +141,6 @@ export function queuedDistillables(
     .map((itemId) => queuedRow(itemId, counts, itemMap))
     .filter((d): d is Distillable => d !== null)
     .sort((a, b) => b.value - a.value)
-}
-
-export interface TalentRow {
-  milestone: number
-  kind: 'choice' | 'mastery'
-  state: 'done' | 'open' | 'locked'
-  owned?: OwnedTalent
-  options: TalentOption[]
-}
-
-export function buildTalentRail(s: SkillDTO): TalentRow[] {
-  const rows: TalentRow[] = []
-  for (let m = 10; m <= 100; m += 10) {
-    rows.push(choiceRow(s, m))
-    const mastery = masteryRow(s, m)
-    if (mastery) rows.push(mastery)
-  }
-  return rows
-}
-
-function choiceRow(s: SkillDTO, m: number): TalentRow {
-  const chosen = s.talent.owned.find((t) => t.milestone === m)
-  const open = s.talent.pendingChoice && s.talent.milestone === m
-  return {
-    milestone: m,
-    kind: 'choice',
-    state: chosen ? 'done' : open ? 'open' : 'locked',
-    owned: chosen,
-    options: open ? s.talent.options : [],
-  }
-}
-
-function masteryRow(s: SkillDTO, m: number): TalentRow | undefined {
-  if (!s.talent.mastery.milestones.includes(m)) return undefined
-  const capstone = s.talent.mastery.owned.find((t) => t.milestone === m)
-  const open = s.talent.mastery.pending.find((p) => p.milestone === m)
-  return {
-    milestone: m,
-    kind: 'mastery',
-    state: capstone ? 'done' : open ? 'open' : 'locked',
-    owned: capstone,
-    options: open?.options ?? [],
-  }
 }
 
 export function buildBandGroups(

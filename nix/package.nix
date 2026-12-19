@@ -62,6 +62,7 @@ let
       pkgs.cacert
     ];
     dontConfigure = true;
+    dontFixup = true;
     buildPhase = ''
       export HOME=$TMPDIR
       export BUN_INSTALL_CACHE_DIR=$TMPDIR/bun-cache
@@ -97,7 +98,7 @@ let
     '';
     outputHashMode = "recursive";
     outputHashAlgo = "sha256";
-    outputHash = "sha256-CxF8355uSl8TUESxmwje05/Q6sxlK/IlVajZkej7CcM=";
+    outputHash = "sha256-jFS+lBGmzamVFGYmjXxBCrDGZaafdcXd4zS//7eC0/U=";
   };
 
   appFiles = pkgs.stdenvNoCC.mkDerivation {

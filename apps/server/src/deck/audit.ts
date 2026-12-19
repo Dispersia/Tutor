@@ -3,7 +3,7 @@ import type { ExerciseContext } from '@tutor/core'
 import type { Db } from '../db/client'
 import { deleteCards, getCard, listCards, updateCard, type ServerCard } from '../db/repo'
 import { verifyCard } from '../exercises/verify'
-import { unseenParts } from './context'
+import { unseenParts } from './known'
 import type { PlannedCard } from './plan'
 
 export interface AuditIssue {
@@ -63,7 +63,7 @@ async function issueFor(
   vocab: Map<number, string>,
 ): Promise<AuditIssue | undefined> {
   const known = knownAt(vocab, stepOf(card))
-  const parts = unseenParts(plannedCard(card), new Set(known))
+  const parts = unseenParts(card.targetLang, plannedCard(card), new Set(known))
   const reasons = await problems(card, known, parts.words)
   const strip = clueStrip(card)
   if (!reasons.length && !parts.distractors.length && !strip.length) return undefined

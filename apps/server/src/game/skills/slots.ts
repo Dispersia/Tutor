@@ -14,6 +14,7 @@ export const SLOTS: { id: Slot; label: string; icon: string; family: Slot[] }[] 
   { id: 'trinket2', label: 'Trinket 2', icon: '🧿', family: ['trinket1', 'trinket2'] },
   { id: 'mainHand', label: 'Main hand', icon: '🗡️', family: ['mainHand'] },
   { id: 'offHand', label: 'Off hand', icon: '🛡️', family: ['offHand'] },
+  { id: 'tool', label: 'Tool', icon: '⛏️', family: ['tool'] },
 ]
 
 export function slotFamily(slot: Slot): Slot[] {

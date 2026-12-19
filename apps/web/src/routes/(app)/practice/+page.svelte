@@ -28,6 +28,7 @@
   import PracticeHeader from '#lib/components/practice/PracticeHeader.svelte'
   import DoneTodayPanel from '#lib/components/practice/DoneTodayPanel.svelte'
   import SkillReward from '#lib/components/practice/SkillReward.svelte'
+  import ResultCard from '#lib/components/practice/ResultCard.svelte'
   import ResultActions from '#lib/components/practice/ResultActions.svelte'
   import ExerciseStage from '#lib/components/practice/ExerciseStage.svelte'
   import { nextLessonAfter, nextLessonTitleOf, quietClock } from '#lib/practiceview'
@@ -88,6 +89,11 @@
       ? (board.skills.find((s) => s.actions.some((a) => a.id === actionId))?.name ?? '')
       : '',
   )
+  const action = $derived(
+    actionId
+      ? (board.skills.flatMap((s) => s.actions).find((a) => a.id === actionId) ?? null)
+      : null,
+  )
   const words = $derived((result?.detail?.words as WordFeedback[] | undefined) ?? [])
   const nextLessonTitle = $derived(nextLessonTitleOf(curriculum, nextLessonId))
   const canRetry = $derived(Boolean(instance && spoke && result && !result.correct))
@@ -126,8 +132,8 @@
     applyLesson(id)
   }
 
-  async function refreshSrs() {
-    await srsTotals.refresh()
+  function refreshSrs() {
+    void Promise.all([srsTotals.refresh(), board.refresh()])
   }
 
   async function loadNext() {
@@ -341,7 +347,7 @@
     {skillName}
     {lesson}
     {actionName}
-    {skill}
+    {action}
     {skillMap}
     {quietActive}
     {quietLeft}
@@ -395,21 +401,16 @@
           {/if}
         </div>
       {/if}
+      <ResultCard {result} {words} {srs} {canRetry} {attempt} spoken={spoke} />
       {#if skill}
         <SkillReward {skill} {skillMap} {actionName} {itemMap} />
       {/if}
-
       <ResultActions
-        {result}
-        {words}
-        {srs}
         {canRetry}
-        {attempt}
         {lessonCompleted}
         {nextLessonId}
         {nextLessonTitle}
         {advancing}
-        spoken={spoke}
         cardId={instance?.cardId}
         onRetry={retry}
         onNext={nextStep}

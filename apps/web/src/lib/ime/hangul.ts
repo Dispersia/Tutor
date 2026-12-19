@@ -229,6 +229,7 @@ export const hangul: ImeEngine = {
   columns: 10,
   rows: ROWS,
   symbols: SYMBOL_ROWS,
+  punctuation: [',', '.'],
   shift: SHIFT,
   physical: PHYSICAL,
   initial: emptyState,

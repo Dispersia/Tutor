@@ -37,11 +37,18 @@
   {#if rigs.length}
     <ul class="mt-1">
       {#each rigs as r (r.actionId)}
-        <li class="flex items-center gap-3 border-b border-ink-700 py-2.5 last:border-0">
-          <span class="w-5 shrink-0 text-center text-base" aria-hidden="true">{r.icon}</span>
+        <li class="flex items-start gap-3 border-b border-ink-700 py-2.5 last:border-0">
+          <span
+            class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-ink-700 bg-ink-900 text-lg"
+            title={r.itemName || r.skillName}
+            aria-hidden="true">{r.leadIcon}</span
+          >
           <div class="min-w-0 flex-1">
             <div class="flex items-baseline justify-between gap-2">
-              <span class="truncate text-sm text-ink-200">{r.actionName}</span>
+              <span class="min-w-0 truncate text-sm text-ink-200">
+                <span class="text-ink-500">{r.skillName}</span>
+                <span class="text-ink-600"> · </span>{r.actionName}
+              </span>
               <span class="flex shrink-0 items-baseline gap-2">
                 <span
                   class="display text-xs font-bold text-gold-200 tabular-nums"
@@ -53,10 +60,39 @@
                 >
               </span>
             </div>
-            <div class="mt-0.5 flex items-baseline justify-between gap-2 text-xs text-ink-400">
-              <span class="truncate">{r.yields || '—'}</span>
-              <span class="shrink-0 tabular-nums">{fmtClock(r.left)} left</span>
+
+            <div class="mt-1 flex flex-wrap items-center gap-1">
+              {#if r.inputs.length}
+                {#each r.inputs as inp (inp.itemId)}
+                  <span
+                    class="chip chip--tight"
+                    style={accentStyle(inp.have < inp.cost ? ACCENT.ember : ACCENT.ink)}
+                    title="Uses {inp.cost} {inp.name} per craft · you have {inp.have}"
+                  >
+                    <span aria-hidden="true">{inp.icon}</span>
+                    −{inp.cost}
+                    {inp.name}
+                    <span class="chip__have"
+                      ><span class="hidden sm:inline">have </span>{inp.have}</span
+                    >
+                  </span>
+                {/each}
+              {:else}
+                <span class="chip chip--tight" style={accentStyle(ACCENT.jade)} title="Gathers">
+                  <span aria-hidden="true">{r.icon}</span>
+                  {r.yields || '—'}
+                </span>
+              {/if}
             </div>
+
+            <div class="mt-1 flex items-baseline justify-between gap-2 text-[11px] text-ink-400">
+              <span class="tabular-nums">{fmtClock(r.left)} left</span>
+              <span
+                class="display font-bold text-gold-200 tabular-nums"
+                title="Gathered since this rig started">+{r.total} gathered</span
+              >
+            </div>
+
             <div
               class="bar mt-1.5 h-1"
               role="progressbar"
@@ -69,28 +105,22 @@
             </div>
           </div>
           <div class="flex shrink-0 flex-col items-end gap-1">
-            <span
-              class="display text-sm font-bold text-gold-200 tabular-nums"
-              title="Gathered since this rig started">+{r.total}</span
+            <a
+              href={drillHref(r)}
+              class="btn btn-primary min-h-6 px-2 py-0 text-[11px]"
+              title="Drill this action to top up the rig"
             >
-            <span class="flex items-center gap-1">
-              <a
-                href={drillHref(r)}
-                class="btn btn-primary min-h-6 px-2 py-0 text-[11px]"
-                title="Drill this action to top up the rig"
-              >
-                Extend
-              </a>
-              <button
-                type="button"
-                class="btn btn-ghost min-h-6 px-2 py-0 text-[11px] text-ink-400 hover:text-ember-300"
-                disabled={busy}
-                onclick={() => onCancel(r)}
-                title="Stop this rig now and free its slot"
-              >
-                Stop
-              </button>
-            </span>
+              Extend
+            </a>
+            <button
+              type="button"
+              class="btn btn-ghost min-h-6 px-2 py-0 text-[11px] text-ink-400 hover:text-ember-300"
+              disabled={busy}
+              onclick={() => onCancel(r)}
+              title="Stop this rig now and free its slot"
+            >
+              Stop
+            </button>
           </div>
         </li>
       {/each}

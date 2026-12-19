@@ -5,6 +5,8 @@ export interface LevelCurve {
   max?: number
 }
 
+export const PROGRESSION_CURVE: LevelCurve = { base: 180, step: 0.025, power: 3 }
+
 export interface CurveLevelInfo {
   level: number
   intoLevel: number

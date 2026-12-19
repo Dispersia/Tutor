@@ -24,11 +24,22 @@ loadEnvFile(join(homedir(), '.config/tutor/env'))
 export type Role = 'conversation' | 'judge' | 'generator' | 'translator'
 export const ROLES: Role[] = ['conversation', 'judge', 'generator', 'translator']
 
+const FALLBACK_MODEL = 'qwen/qwen3.8-27b'
+
+function roleModels(base: string): Record<Role, string> {
+  return {
+    conversation: process.env.TUTOR_MODEL_CONVERSATION ?? base,
+    judge: process.env.TUTOR_MODEL_JUDGE ?? base,
+    generator: process.env.TUTOR_MODEL_GENERATOR ?? base,
+    translator: process.env.TUTOR_MODEL_TRANSLATOR ?? base,
+  }
+}
+
 export const roleReasoning: Record<Role, 'none' | 'low' | 'medium' | 'high' | 'xhigh'> = {
   conversation: 'none',
   judge: 'low',
   generator: 'none',
-  translator: 'none',
+  translator: 'low',
 }
 
 const num = (v: string | undefined, fallback: number): number =>
@@ -71,5 +82,6 @@ export const env = {
 
   pushSubject: process.env.TUTOR_PUSH_SUBJECT ?? 'mailto:push@localhost',
 
-  defaultModel: process.env.TUTOR_MODEL ?? 'qwen/qwen3.8-27b',
+  defaultModel: process.env.TUTOR_MODEL ?? FALLBACK_MODEL,
+  modelRoles: roleModels(process.env.TUTOR_MODEL ?? FALLBACK_MODEL),
 } as const

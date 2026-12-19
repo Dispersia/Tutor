@@ -9,6 +9,7 @@ import { knownWordsFor, loadLearnerData, type LoadedCards } from '../../services
 import { actionGate, type ActionRequest } from './action'
 import { exerciseCtx, learnerOf } from './exerciseCtx'
 import { readingMap } from './select'
+import { explainWrong } from './explain'
 import { wasIssued } from './issued'
 import { judgeFor } from './judge'
 import { recordGrade } from './record'
@@ -73,8 +74,9 @@ async function gradeAttempt(call: GradeCall) {
   const data = loadLearnerData(deps.db, user.id)
   const ctx = await gradeCtx(call, data)
   const instance = await def.generate(ctx)
-  const result: GradeResult = await def.grade(ctx, instance, body.answer)
   const answer = answerText(body.answer)
+  const raw: GradeResult = await def.grade(ctx, instance, body.answer)
+  const result = await explainWrong({ ctx, instance, result: raw, answer })
   if (answer) result.answer = answer
   return c.json(recordGrade(deps, gradeInput(call, data, result, instance)))
 }

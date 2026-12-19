@@ -198,7 +198,7 @@ function salvageGearTx(
   bus: EventBus,
   userId: UserId,
   instanceId: GearInstanceId,
-): { ok: boolean; error?: string; materials?: Cost[] } {
+): { ok: boolean; error?: string; materials?: Cost[]; xp?: number } {
   const worn = listEquipment(db, userId).some((e) => e.instanceId === instanceId)
   if (worn) return { ok: false, error: 'unequip it first' }
   const instance = getGearInstance(db, userId, instanceId)
@@ -208,7 +208,15 @@ function salvageGearTx(
   const materials = salvageYield(item, instance.quality as GearQuality)
   deleteGearInstance(db, userId, instanceId)
   grantMaterials(db, bus, userId, materials)
-  return { ok: true, materials }
+  const xp = salvageXp(item, instance.quality as GearQuality)
+  awardActionXp(db, bus, userId, { actionId: 'distill', amount: xp })
+  return { ok: true, materials, xp }
+}
+
+function salvageXp(item: ItemDef, quality: GearQuality): number {
+  const tier = Math.max(1, item.itemLevel ?? 1)
+  const yieldBonus = SALVAGE_YIELD[quality] ?? 1
+  return Math.max(1, Math.round((tier * yieldBonus) / 2))
 }
 
 export const salvageGear = atomic(salvageGearTx)
@@ -267,7 +275,7 @@ function applyEnchantTx(
   userId: UserId,
   instanceId: GearInstanceId,
   opts: { enchantId: string; levels?: Map<string, number> },
-): { ok: boolean; error?: string; enchantingLevel?: number } {
+): { ok: boolean; error?: string; enchantingLevel?: number; xp?: number } {
   const def = ENCHANT_BY_ID.get(opts.enchantId)
   if (!def) return { ok: false, error: 'unknown enchant' }
   const instance = getGearInstance(db, userId, instanceId)
@@ -277,7 +285,13 @@ function applyEnchantTx(
   consumeItems(db, bus, userId, def.reagents)
   setGearInstanceEnchant(db, userId, instanceId, JSON.stringify([def.id]))
   bus.emit('item.enchanted', { userId, instanceId, band: def.id })
-  return { ok: true }
+  const xp = enchantXp(def)
+  awardActionXp(db, bus, userId, { actionId: 'distill', amount: xp })
+  return { ok: true, xp }
+}
+
+function enchantXp(def: { level: number; tier: number }): number {
+  return Math.max(2, Math.round(def.level * 0.75 + def.tier * 4))
 }
 
 export const applyEnchant = atomic(applyEnchantTx)

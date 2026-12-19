@@ -13,10 +13,12 @@ import { atomic } from '../db/repo/helpers'
 import type { EventBus } from '../events'
 import {
   clampFoodThreshold,
+  CONTRACT_BY_ID,
   FOOD_THRESHOLD_DEFAULT,
   MONSTER_BY_ID,
   playerMaxHp,
   playerPower,
+  type CombatContract,
   type MonsterDef,
 } from '../game/combat'
 import {
@@ -132,7 +134,7 @@ function pieceTotals(db: Db, userId: UserId, row: EquipmentRow, item: ItemDef, r
   const instance = row.instanceId ? getGearInstance(db, userId, row.instanceId) : undefined
   let stats = addStats(running, instance ? parseStats(instance.statsJson) : statsOf(item))
   const def = instance ? enchantOf(instance) : undefined
-  if (def) stats = { ...stats, [def.stat]: stats[def.stat] + def.value }
+  if (def?.stat) stats = { ...stats, [def.stat]: stats[def.stat] + def.value }
   return {
     stats,
     power: numberOr(instance?.power, item.power, 0),
@@ -218,6 +220,33 @@ export function currentHp(db: Db, userId: UserId, maxHp: number): number {
   return Math.max(DEFEAT_HP, Math.min(stored, maxHp))
 }
 
+export interface Eaten {
+  item: string
+  heal: number
+  playerHp: number
+}
+
+export function autoEat(
+  db: Db,
+  bus: EventBus,
+  userId: UserId,
+  state: { playerHp: number; maxHp: number; foodEaten: number },
+): { playerHp: number; foodEaten: number; ate: Eaten | null } {
+  const { maxHp, foodEaten } = state
+  if (state.playerHp <= 0 || state.playerHp / maxHp >= foodThreshold(db, userId)) {
+    return { playerHp: state.playerHp, foodEaten, ate: null }
+  }
+  const food = bestFood(db, userId)
+  if (!food?.heal) return { playerHp: state.playerHp, foodEaten, ate: null }
+  consumeItems(db, bus, userId, [{ item: food.id, count: 1 }])
+  const healed = Math.min(maxHp, state.playerHp + food.heal)
+  return {
+    playerHp: healed,
+    foodEaten: foodEaten + 1,
+    ate: { item: food.id, heal: food.heal, playerHp: healed },
+  }
+}
+
 export function foodThreshold(db: Db, userId: UserId): number {
   const raw = getUserSetting(db, userId, 'foodThreshold')
   const n = raw ? Number(raw) : NaN
@@ -250,7 +279,7 @@ function bestConsumable(
   return best
 }
 
-export function bestFood(db: Db, userId: UserId): ItemDef | undefined {
+function bestFood(db: Db, userId: UserId): ItemDef | undefined {
   return bestConsumable(db, userId, (i) => i.heal)
 }
 
@@ -290,22 +319,42 @@ interface EncounterStart {
   xpReward: number
   playerHp: number
   playerMaxHp: number
+  contract: string
 }
 
 export type StartResult =
   | { ok: true; monster: MonsterDef; encounter: EncounterStart; drank: Drank }
   | { ok: false; error: string }
 
-function startEncounterTx(db: Db, bus: EventBus, userId: UserId, monsterId: string): StartResult {
+function startEncounterTx(
+  db: Db,
+  bus: EventBus,
+  userId: UserId,
+  monsterId: string,
+  contractId = 'standard',
+): StartResult {
   const m = MONSTER_BY_ID.get(monsterId)
   if (!m) return { ok: false, error: 'unknown monster' }
+  const contract = CONTRACT_BY_ID.get(contractId)
+  if (!contract) return { ok: false, error: 'unknown contract' }
   if (getEncounter(db, userId))
     return { ok: false, error: 'finish or flee the current fight first' }
   const pc = loadPlayerCombat(db, userId, loadProgress(db, userId).levels)
-  const potion = drinkBestPotion(db, bus, userId, pc.maxHp)
+  const potion = startPotion(db, bus, userId, pc.maxHp, contract)
   const startHp = currentHp(db, userId, potion.maxHp)
-  upsertEncounter(db, userId, startRow(monsterId, m, potion, startHp))
-  return startOk(monsterId, m, potion, startHp)
+  upsertEncounter(db, userId, startRow(monsterId, m, potion, startHp, contract))
+  return startOk(monsterId, m, potion, startHp, contract)
+}
+
+function startPotion(
+  db: Db,
+  bus: EventBus,
+  userId: UserId,
+  maxHp: number,
+  contract: CombatContract,
+): DrinkResult {
+  if (contract.noFood) return { maxHp, powerBonus: 0, potionId: null, drank: null }
+  return drinkBestPotion(db, bus, userId, maxHp)
 }
 
 export const startEncounter = atomic(startEncounterTx)
@@ -315,30 +364,52 @@ function startOk(
   m: MonsterDef,
   potion: DrinkResult,
   startHp: number,
+  contract: CombatContract,
 ): StartResult {
   return {
     ok: true,
     monster: m,
-    encounter: startView(monsterId, m, potion, startHp),
+    encounter: startView(monsterId, m, potion, startHp, contract),
     drank: potion.drank,
   }
 }
 
-function startRow(monsterId: string, m: MonsterDef, potion: DrinkResult, startHp: number) {
+function contractNumbers(m: MonsterDef, contract: CombatContract) {
+  return {
+    monsterDamage: Math.max(1, Math.round(m.damage * contract.damageMult)),
+    xpReward: Math.max(1, Math.round(m.xp * contract.xpMult)),
+  }
+}
+
+function battleFields(m: MonsterDef, contract: CombatContract) {
+  const numbers = contractNumbers(m, contract)
+  return {
+    monsterHp: m.hp,
+    monsterMaxHp: m.hp,
+    monsterDamage: numbers.monsterDamage,
+    monsterLevel: m.level,
+    xpReward: numbers.xpReward,
+  }
+}
+
+function startRow(
+  monsterId: string,
+  m: MonsterDef,
+  potion: DrinkResult,
+  startHp: number,
+  contract: CombatContract,
+) {
   return {
     monsterId,
-    monsterHp: m.hp,
+    ...battleFields(m, contract),
     playerHp: startHp,
     playerMaxHp: potion.maxHp,
-    monsterMaxHp: m.hp,
-    monsterDamage: m.damage,
-    monsterLevel: m.level,
-    xpReward: m.xp,
     powerBonus: potion.powerBonus,
     potionId: potion.potionId,
     foodEaten: 0,
     totalDamage: 0,
     xpEarned: 0,
+    contract: contract.id,
   }
 }
 
@@ -347,15 +418,13 @@ function startView(
   m: MonsterDef,
   potion: DrinkResult,
   startHp: number,
+  contract: CombatContract,
 ): EncounterStart {
   return {
     monsterId,
-    monsterHp: m.hp,
-    monsterMaxHp: m.hp,
-    monsterDamage: m.damage,
-    monsterLevel: m.level,
-    xpReward: m.xp,
+    ...battleFields(m, contract),
     playerHp: startHp,
     playerMaxHp: potion.maxHp,
+    contract: contract.id,
   }
 }

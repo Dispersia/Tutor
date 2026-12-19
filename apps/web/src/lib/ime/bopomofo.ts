@@ -111,6 +111,8 @@ export const bopomofo: ImeEngine = {
   columns: 11,
   rows: ROWS,
   symbols: SYMBOL_ROWS,
+  punctuation: ['，', '。'],
+  punctuationLabels: [',', '.'],
   physical: PHYSICAL,
   initial: emptyState,
   press,

@@ -4,6 +4,7 @@ import { SENTENCE_POS, buildSentence, canBuildSentence } from '../../game/gramma
 import { hasPayloadSentence, payloadTokens } from '../payload'
 import { hashSeed, seededRandom } from '../seeded'
 import { sentenceKey } from '../../text/normalize'
+import { variantFold } from '../grading'
 import { shuffle } from '../shared'
 
 export const sentenceBuild: ExerciseDef<unknown> = {
@@ -27,7 +28,7 @@ export const sentenceBuild: ExerciseDef<unknown> = {
     if (tokens.length >= 2) return payloadInstance(ctx, this.id, tokens)
     return grammarInstance(ctx, this.id)
   },
-  async grade(_ctx, instance, answer) {
+  async grade(ctx, instance, answer) {
     const tokens = (instance.data.tokens as string[] | undefined) ?? []
     const expected = tokens.join('')
     const built = Array.isArray(answer)
@@ -35,7 +36,10 @@ export const sentenceBuild: ExerciseDef<unknown> = {
       : typeof answer === 'string'
         ? answer
         : String((answer as { tokens?: string[] })?.tokens?.join('') ?? '')
-    const correct = expected.length > 0 && sentenceKey(built) === sentenceKey(expected)
+    const lang = ctx.card.targetLang
+    const correct =
+      expected.length > 0 &&
+      sentenceKey(variantFold(built, lang)) === sentenceKey(variantFold(expected, lang))
     return {
       score: correct ? 100 : 0,
       correct,

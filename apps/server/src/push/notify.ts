@@ -114,19 +114,31 @@ async function pushOne(
   return false
 }
 
-function alertPayload(rows: { actionId: string; runEndsAt: number }[], now: number) {
+interface AlertRow {
+  actionId: string
+  runEndsAt: number
+  lastChoice?: string
+}
+
+function drillUrl(row: AlertRow): string {
+  const choice = row.lastChoice ? `&choice=${encodeURIComponent(row.lastChoice)}` : ''
+  return `/practice?action=${encodeURIComponent(row.actionId)}${choice}`
+}
+
+function alertPayload(rows: AlertRow[], now: number) {
   const names = rows.map((r) => ACTION_BY_ID.get(r.actionId)?.name ?? r.actionId)
   const minutes = Math.max(
     1,
     Math.round((Math.min(...rows.map((r) => r.runEndsAt)) - now) / 60_000),
   )
+  const urgent = rows.slice().sort((a, b) => a.runEndsAt - b.runEndsAt)[0]!
   const title =
     names.length === 1 ? `${names[0]} is running low` : `${names.length} rigs are running low`
   const body =
     names.length === 1
-      ? `${names[0]} has ${minutes} minutes left — drill to keep it going.`
-      : `${names.join(', ')} have under ${minutes} minutes left — drill to keep them going.`
-  return { title, body, url: '/home', tag: 'rigs' }
+      ? `${names[0]} has ${minutes} minutes left — tap to drill and keep it going.`
+      : `${names.join(', ')} have under ${minutes} minutes left — tap to drill and keep them going.`
+  return { title, body, url: drillUrl(urgent), tag: 'rigs' }
 }
 
 export function startRigNotifier(deps: RigAlertDeps): () => void {

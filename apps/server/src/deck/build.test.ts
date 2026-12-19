@@ -2,14 +2,10 @@ import { expect, test } from 'bun:test'
 import { openDb } from '../db/client'
 import { createDeck, createUser, listCards } from '../db/repo'
 import { fillDeck } from './build'
+import { writeFallbackCards } from './fallback'
 import { acceptPlanned } from './intro'
-import {
-  motionWithoutPlace,
-  persistOne,
-  readingsForPlanned,
-  unseenParts,
-  zhuyinFromPinyin,
-} from './context'
+import { persistOne, readingsForPlanned, zhuyinFromPinyin } from './context'
+import { unseenParts } from './known'
 import { mandarinSentenceZhuyin } from './mandarin'
 import type { PlannedCard, Planner } from './plan'
 
@@ -199,6 +195,48 @@ test('a grammar example that uses an unmet word is not stored', async () => {
   sqlite.close()
 })
 
+test('a word whose intro card is skipped still ends up with a stored card', async () => {
+  const { db, sqlite, userId, deckId, vocabOf } = emptyDeck('ja')
+  const point: PlannedCard = {
+    template: 'grammar',
+    front: 'polite ending',
+    back: 'ます',
+    payload: {
+      prompt: '私が___書きます。',
+      answer: 'ます',
+      options: ['ます'],
+      rule: 'polite',
+      explanation: 'Use ます to speak politely about the present or the future.',
+      intro: true,
+    },
+  }
+  const planner: Planner = async (req) => (req.reinforce ? [] : [point])
+  const res = await fillDeck(db, userId, deckId, {
+    ctx: { ...ctx, targetLang: 'ja' },
+    opts: { words: ['ます'], count: 1 },
+    planner,
+  })
+  expect(res.newWords).toEqual(['ます'])
+  expect(vocabOf()).toEqual(['ます'])
+  const card = listCards(db, userId, deckId)[0]!
+  expect(String(card.payload.explanation ?? '').length).toBeGreaterThanOrEqual(20)
+  sqlite.close()
+})
+
+test('a function word with no card gets a plain card that explains it', async () => {
+  const { db, sqlite, userId, deckId } = emptyDeck('zh')
+  const zh = { ...ctx, targetLang: 'zh', sourceLang: 'en' }
+  const written = writeFallbackCards(
+    { db, userId, deckId, ctx: zh, knownWords: [], futureWords: new Set() },
+    [{ word: '個', step: 1 }],
+  )
+  expect(written).toEqual(['個'])
+  const card = listCards(db, userId, deckId)[0]!
+  expect(card.payload.template).toBe('vocab')
+  expect(String(card.payload.explanation ?? '').length).toBeGreaterThanOrEqual(20)
+  sqlite.close()
+})
+
 test('a batch that returns fewer words only counts those, and retries the rest', async () => {
   const { db, sqlite, userId, deckId, vocabOf } = emptyDeck()
   const asked: string[][] = []
@@ -231,13 +269,55 @@ test('invented vocabulary is not persisted', async () => {
   sqlite.close()
 })
 
-test('a Chinese motion verb left without a place is a bad sentence', () => {
-  const bad = sentence('來這，去那。', ['來', '這', '去', '那'])
-  expect(motionWithoutPlace('zh', bad)).toBe(true)
-  expect(motionWithoutPlace('zh', sentence('來這裡。', ['來', '這裡']))).toBe(false)
-  expect(motionWithoutPlace('zh', sentence('我去了。', ['我', '去', '了']))).toBe(false)
-  expect(motionWithoutPlace('zh', sentence('去這家店。', ['去', '這', '家', '店']))).toBe(false)
-  expect(motionWithoutPlace('es', bad)).toBe(false)
+const politePoint = (): PlannedCard => ({
+  template: 'grammar',
+  front: 'Polite verb ending: ます / ません / ました / ませんでした',
+  back: 'ます',
+  payload: {
+    prompt: '書き___。',
+    answer: 'ます',
+    options: ['ます', 'です'],
+    rule: 'polite verb ending',
+    explanation: 'Use ます to speak politely, ません for the negative and ました for the past.',
+    intro: true,
+  },
+})
+
+test('a polite sentence is dropped until the ます point is introduced', async () => {
+  const { db, sqlite, userId, deckId } = emptyDeck('ja')
+  const planner: Planner = async (req) => {
+    if (req.reinforce) return []
+    return [...req.words.map(vocab), sentence('私は書きます。', ['私', 'は', '書きます'])]
+  }
+  await fillDeck(db, userId, deckId, {
+    ctx: { ...ctx, targetLang: 'ja' },
+    opts: { words: ['書く', '私', 'は'], count: 3 },
+    planner,
+  })
+  expect(examplesOf(db, userId, deckId)).toEqual([])
+  sqlite.close()
+})
+
+test('a polite sentence is kept once ます is introduced, with its kana', async () => {
+  const { db, sqlite, userId, deckId } = emptyDeck('ja')
+  const planner: Planner = async (req) => {
+    if (req.reinforce) return []
+    return [
+      ...req.words.map(vocab),
+      politePoint(),
+      sentence('私は書きます。', ['私', 'は', '書きます']),
+    ]
+  }
+  await fillDeck(db, userId, deckId, {
+    ctx: { ...ctx, targetLang: 'ja' },
+    opts: { words: ['書く', '私', 'は'], count: 3 },
+    planner,
+  })
+  const cards = examplesOf(db, userId, deckId)
+  expect(cards.map((card) => card.back)).toEqual(['ます', '私は書きます。'])
+  expect(String(cards[0]!.payload?.explanation)).toContain('Godan')
+  expect(String(cards[0]!.payload?.explanation)).toContain('Ichidan')
+  sqlite.close()
 })
 
 test('the build drops a Chinese sentence that writes 來這 or 去那', async () => {
@@ -277,15 +357,15 @@ test('a Chinese sentence that uses a word introduced later is dropped', async ()
 
 test('the unseen-word check runs for every language, not just Chinese', () => {
   const ko = sentence('사람 있어요.', ['사람', '있어요.'])
-  expect(unseenParts(ko, new Set(['사람'])).words).toEqual(['있어요.'])
-  expect(unseenParts(ko, new Set(['사람', '있어요'])).words).toEqual([])
+  expect(unseenParts('ko', ko, new Set(['사람'])).words).toEqual(['있어요.'])
+  expect(unseenParts('ko', ko, new Set(['사람', '있어요'])).words).toEqual([])
 
   const ja = sentence('私です。', ['私', 'です'])
-  expect(unseenParts(ja, new Set(['私'])).words).toEqual(['です'])
-  expect(unseenParts(ja, new Set(['私', 'です'])).words).toEqual([])
+  expect(unseenParts('ja', ja, new Set(['私'])).words).toEqual(['です'])
+  expect(unseenParts('ja', ja, new Set(['私', 'です'])).words).toEqual([])
 
   const es = sentence('Bebo agua.', ['Bebo', 'agua'])
-  expect(unseenParts(es, new Set(['Bebo'])).words).toEqual(['agua'])
+  expect(unseenParts('es', es, new Set(['Bebo'])).words).toEqual(['agua'])
 })
 
 test('a sentence without tokens is checked by its own text', () => {
@@ -295,17 +375,17 @@ test('a sentence without tokens is checked by its own text', () => {
     back: '사람 있어요.',
     payload: {},
   }
-  expect(unseenParts(bare, new Set(['사람'])).words).toEqual(['있어요'])
+  expect(unseenParts('ko', bare, new Set(['사람'])).words).toEqual(['있어요'])
 })
 
 test('a punctuation-only token is not an unknown word', () => {
   const card = sentence('저는...', ['저', '는', '...'])
-  expect(unseenParts(card, new Set(['저', '는'])).words).toEqual([])
+  expect(unseenParts('ko', card, new Set(['저', '는'])).words).toEqual([])
 })
 
 test("a particle's other form counts as a word the learner has met", () => {
   const card = sentence('친구가 없어요.', ['친구', '가', '없어요'])
-  expect(unseenParts(card, new Set(['친구', '이', '없어요'])).words).toEqual([])
+  expect(unseenParts('ko', card, new Set(['친구', '이', '없어요'])).words).toEqual([])
 })
 
 test('a word a card needs is introduced before the card that needs it', async () => {
@@ -378,7 +458,7 @@ test('a grammar prompt is checked against the known words in every script', () =
     back: '는',
     payload: { prompt: '저___ 학생이에요.', answer: '는' },
   }
-  expect(unseenParts(ko, new Set(['저', '는'])).words).toEqual(['학생이에요'])
+  expect(unseenParts('ko', ko, new Set(['저', '는'])).words).toEqual(['학생이에요'])
 })
 
 test('a Chinese sentence that uses a word outside the deck is dropped', async () => {

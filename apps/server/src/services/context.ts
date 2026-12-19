@@ -8,8 +8,7 @@ import { settleRigs } from './idle'
 import { actionLevelInfo } from '../game/skills'
 import { actionProgressView, skillSummaries, type ActionProgress } from './board'
 import { bandView } from './bands'
-import { talentView } from './talents'
-import { aggregateBonuses, type ProgressCtx } from './progress'
+import { aggregateBonuses, loadToolBonuses, type ProgressCtx } from './progress'
 
 export function loadLearnerData(db: Db, userId: UserId): LoadedCards {
   return { cards: listCards(db, userId), srs: srsStateMap(db, userId) }
@@ -22,8 +21,8 @@ export interface PlayerCtx {
   levels: Map<string, number>
   bands: ReturnType<typeof bandView>
   progress: Map<string, ReturnType<typeof skillSummaries>[number]>
-  talents: Map<string, ReturnType<typeof talentView>[number]>
   bonuses: Bonuses
+  tools: ReturnType<typeof loadToolBonuses>
 }
 
 export function loadPlayerCtx(db: Db, bus: EventBus, userId: UserId, now = Date.now()): PlayerCtx {
@@ -39,14 +38,18 @@ export function loadPlayerCtx(db: Db, bus: EventBus, userId: UserId, now = Date.
     levels,
     bands: bandView(db, userId, byAction),
     progress: new Map(skillSummaries(db, userId, byAction).map((s) => [s.skillId, s])),
-    talents: new Map(talentView(db, userId, levels).map((t) => [t.skillId, t])),
     bonuses: settled.awards.size ? aggregateBonuses(db, userId, levels) : pre.bonuses,
+    tools: pre.tools,
   }
 }
 
 function settleState(db: Db, userId: UserId, byAction: Map<string, ActionProgress>): ProgressCtx {
   const levels = actionLevels(byAction)
-  return { levels, bonuses: aggregateBonuses(db, userId, levels) }
+  return {
+    levels,
+    bonuses: aggregateBonuses(db, userId, levels),
+    tools: loadToolBonuses(db, userId),
+  }
 }
 
 function applyAwards(byAction: Map<string, ActionProgress>, awards: Map<string, number>): void {

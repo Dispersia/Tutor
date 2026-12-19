@@ -12,6 +12,7 @@ const ICON = `${base}/icons/icon-192.png`
 interface RigClock {
   actionId: string
   name: string
+  choice?: string
   runEndsAt: number
   runStartedAt: number
   runSec: number
@@ -94,12 +95,13 @@ async function announce(rig: RigClock, key: string): Promise<void> {
   if (document.visibilityState !== 'visible' || !document.hasFocus()) return
   markSeen(key)
   const minutes = Math.max(1, Math.round((rig.runEndsAt - Date.now()) / 60_000))
+  const choice = rig.choice ? `&choice=${encodeURIComponent(rig.choice)}` : ''
   try {
     await show({
       title: `${rig.name} is running low`,
-      body: `${minutes} minutes left — drill to keep it going.`,
+      body: `${minutes} minutes left — tap to drill and keep it going.`,
       tag: `rigs-${rig.actionId}`,
-      url: '/home',
+      url: `/practice?action=${encodeURIComponent(rig.actionId)}${choice}`,
     })
   } catch {
     toast('Could not show the rig reminder', 'error')

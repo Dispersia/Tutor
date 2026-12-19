@@ -145,14 +145,14 @@ test('Distill burns an item for Enchanting XP by value, and yields its essence (
   sqlite.close()
 })
 
-test('an enchant fits the slot, needs its level and reagents, and grants no XP (§13.5.3.2)', () => {
+test('an enchant fits the slot, needs its level and reagents, and grants Enchanting XP (§13.5.3.2)', () => {
   const { db, bus, user, sqlite } = setup()
   const piece = addGearPiece(db, user.id, ITEM_BY_ID.get('iron_sword')!)
 
   expect(applyEnchant(db, bus, user.id, piece, { enchantId: 'chest:stamina' }).ok).toBe(false)
   expect(applyEnchant(db, bus, user.id, piece, { enchantId: 'mainHand:strength' }).ok).toBe(false)
 
-  awardActionXp(db, bus, user.id, { actionId: 'distill', amount: bandXpToLevel(5) })
+  awardActionXp(db, bus, user.id, { actionId: 'distill', amount: xpForLevel(5) })
   expect(skillLevelOf(db, user.id, 'enchanting')).toBe(5)
   expect(applyEnchant(db, bus, user.id, piece, { enchantId: 'mainHand:strength' }).ok).toBe(false)
   addItems(db, user.id, 'metal_essence', 2)
@@ -161,7 +161,7 @@ test('an enchant fits the slot, needs its level and reagents, and grants no XP (
   addItems(db, user.id, 'slime_goo', 2)
   const xpBefore = getActionXp(db, user.id, 'distill')
   expect(applyEnchant(db, bus, user.id, piece, { enchantId: 'mainHand:strength' }).ok).toBe(true)
-  expect(getActionXp(db, user.id, 'distill')).toBe(xpBefore)
+  expect(getActionXp(db, user.id, 'distill')).toBeGreaterThan(xpBefore)
   expect(getItemCount(db, user.id, 'copper_ore')).toBe(5)
   expect(getItemCount(db, user.id, 'slime_goo')).toBe(1)
   const row = listGearInstances(db, user.id).find((g) => g.id === piece)!
@@ -189,9 +189,14 @@ test('every band has a reagent item and realms grow richer per material (§13.5.
     expect(ITEM_BY_ID.get(band.reagent)).toBeDefined()
     expect(band.gearUnlockLevel).toBe(40)
   }
-  const bronze = ACTION_BY_ID.get('forge-bronze')!.choices!.find((c) => c.id === 'bronze_chest')!
-  const iron = ACTION_BY_ID.get('forge-iron')!.choices!.find((c) => c.id === 'iron_chest')!
-  expect(iron.xp! / 12).toBeGreaterThan(bronze.xp! / 8)
+  const gearValue = (actionId: string, choiceId: string) => {
+    const itemId = ACTION_BY_ID.get(actionId)!.choices!.find((c) => c.id === choiceId)!
+      .produces![0]!.item
+    return itemValue(ITEM_BY_ID.get(itemId)!)
+  }
+  expect(gearValue('forge-iron', 'iron_chest')).toBeGreaterThan(
+    gearValue('forge-bronze', 'bronze_chest'),
+  )
   expect(loadPlayerCombat).toBeDefined()
 })
 
@@ -209,7 +214,7 @@ test('prospecting is ONE action — you choose the ore (§13.5.3.1)', () => {
   const { db, bus, user, sqlite } = setup()
   const tier1 = ['uncut_ruby1', 'uncut_emerald1', 'uncut_sapphire1']
   const count = (ids: string[]) => ids.reduce((n, i) => n + getItemCount(db, user.id, i), 0)
-  addItems(db, user.id, 'copper_ore', 5)
+  addItems(db, user.id, 'copper_ore', 1)
   completeAction(db, bus, user.id, {
     actionId: 'prospect',
     now: Date.now(),
@@ -219,7 +224,7 @@ test('prospecting is ONE action — you choose the ore (§13.5.3.1)', () => {
   expect(getItemCount(db, user.id, 'copper_ore')).toBe(0)
   expect(count(tier1)).toBe(0)
 
-  addItems(db, user.id, 'iron_ore', 5)
+  addItems(db, user.id, 'iron_ore', 1)
   completeAction(db, bus, user.id, {
     actionId: 'prospect',
     now: Date.now(),
@@ -250,7 +255,7 @@ test('Smithing forges the band; Jewellery sets a gem of that tier (§13.5.3.1)',
   const forge = ACTION_BY_ID.get('forge-bronze')!
   expect(forge.band).toBe('bronze')
   const band = forge.choices!.find((c) => c.id === 'bronze_band')!
-  expect(band.consumes).toEqual([{ item: 'bronze_bar', count: 2 }])
+  expect(band.consumes).toEqual([{ item: 'bronze_bar', count: 1 }])
   const set = ACTION_BY_ID.get('set-gems-copper')!
   expect(set.band).toBe('copper')
   expect(set.choices?.map((c) => c.id).sort()).toEqual(['emerald', 'ruby', 'sapphire'])

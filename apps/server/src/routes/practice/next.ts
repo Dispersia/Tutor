@@ -163,7 +163,7 @@ function pickCard(req: PickReq): ServerCard | undefined | 'card not found' {
   if (body.cardId) return getCard(deps.db, body.cardId, user.id)
   const byId = new Map(data.cards.map((c) => [c.id, c]))
   const ordered = ids.map((id) => byId.get(id)).filter((c): c is ServerCard => Boolean(c))
-  return pickStudyCard(deps, user.id, ordered, data.srs)
+  return pickStudyCard(ordered, data.srs)
 }
 
 function notFound(message: string): GuardError {
@@ -197,7 +197,7 @@ function budgetForDeck(
 ): StudyBudget {
   const budget = studyBudget(deps.db, userId, opts.now, data)
   if (opts.targeted) return budget
-  const next = pickStudyItem(deps, userId, cards, data.srs)
+  const next = pickStudyItem(cards, data.srs)
   if (!next || withinBudget(next.fresh, budget)) return budget
   raiseAllowance(deps.db, userId, next.fresh, budget)
   return studyBudget(deps.db, userId, opts.now, data)

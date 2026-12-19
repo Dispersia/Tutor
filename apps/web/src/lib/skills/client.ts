@@ -10,9 +10,6 @@ import type {
 export const getItem = (id: string) =>
   api<ItemDetailDTO>(`/api/skills/items/${encodeURIComponent(id)}`)
 
-export const chooseTalent = (talentId: string) =>
-  api('/api/skills/talents', { method: 'POST', body: JSON.stringify({ talentId }) })
-
 export const chooseAction = (actionId: string, choiceId: string) =>
   api('/api/skills/choice', { method: 'POST', body: JSON.stringify({ actionId, choiceId }) })
 

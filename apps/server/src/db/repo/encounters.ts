@@ -53,6 +53,8 @@ export interface EncounterPatch {
   foodEaten?: number
   totalDamage?: number
   xpEarned?: number
+  enrage?: number
+  contract?: string
 }
 
 export function upsertEncounter(db: Db, userId: UserId, patch: EncounterPatch): void {
@@ -84,6 +86,8 @@ function encounterValues(userId: UserId, patch: EncounterPatch) {
     foodEaten: patch.foodEaten ?? 0,
     totalDamage: patch.totalDamage ?? 0,
     xpEarned: patch.xpEarned ?? 0,
+    enrage: patch.enrage ?? 0,
+    contract: patch.contract ?? 'standard',
     createdAt: now(),
     updatedAt: now(),
   }
@@ -101,6 +105,8 @@ function encounterExtras(patch: EncounterPatch) {
     ...(patch.foodEaten !== undefined ? { foodEaten: patch.foodEaten } : {}),
     ...(patch.totalDamage !== undefined ? { totalDamage: patch.totalDamage } : {}),
     ...(patch.xpEarned !== undefined ? { xpEarned: patch.xpEarned } : {}),
+    ...(patch.enrage !== undefined ? { enrage: patch.enrage } : {}),
+    ...(patch.contract !== undefined ? { contract: patch.contract } : {}),
   }
 }
 

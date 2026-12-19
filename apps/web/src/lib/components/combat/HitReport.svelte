@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { href } from '#lib/paths'
   import { ACCENT } from '#lib/theme'
   import Icon from '#lib/components/Icon.svelte'
   import { itemName } from './itemName'
@@ -28,11 +27,20 @@
     {#if hit.haste}
       <span class="chip" style="--accent: {ACCENT.azure}">Haste strike</span>
     {/if}
+    {#if hit.weak}
+      <span class="chip" style="--accent: {ACCENT.violet}">Weakness hit +25%</span>
+    {/if}
+  {/if}
+  {#if hit.frenzied}
+    <span class="chip" style="--accent: {ACCENT.ember}">Frenzied strike!</span>
   {/if}
   {#if hit.playerDamage > 0}
     <span class="chip gap-1" style="--accent: {ACCENT.ember}"
       ><Icon name="burst" size={12} /> it hit you for {hit.playerDamage}</span
     >
+  {/if}
+  {#if !hit.correct && (hit.enrage ?? 0) > 0}
+    <span class="chip" style="--accent: {ACCENT.ember}">Monster enraged ×{hit.enrage}!</span>
   {/if}
   {#if hit.xp > 0}
     <span class="chip" style="--accent: {ACCENT.azure}">
@@ -44,10 +52,5 @@
     <span class="chip gap-1" style="--accent: {ACCENT.brass}">
       <Icon name="food" size={12} /> auto-ate {name(hit.ate.item)} (+{hit.ate.heal})
     </span>
-  {/if}
-  {#if hit.talentUnlocked}
-    <a href={href(`/skills/${hit.skill}`)} class="chip" style="--accent: {ACCENT.gold}">
-      Talent unlocked — choose one
-    </a>
   {/if}
 </div>

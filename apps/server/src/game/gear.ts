@@ -230,7 +230,7 @@ function requirementSkill(item: ItemDef): SkillId | null {
     if (style === 'magic') return 'magic'
     return null
   }
-  if (item.armourType === 'jewelry') return null
+  if (item.slot === 'tool' || item.armourType === 'jewelry') return null
   return 'strength'
 }
 

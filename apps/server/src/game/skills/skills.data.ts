@@ -40,7 +40,7 @@ export const SKILLS: SkillDef[] = [
   artisan('herblore', 'Herblore', '🧪', 'Brew herbs into potions'),
   artisan('fletching', 'Fletching', '🏹', 'Carve logs into bows and arrows'),
   artisan('runecrafting', 'Runecrafting', '🔮', 'Bind essence into runes'),
-  artisan('jewelcrafting', 'Jewelcrafting', '💎', 'Cut gems, make vials and jewellery'),
+  artisan('jewelcrafting', 'Jewelcrafting', '💎', 'Cut gems, make vials and jewelry'),
   artisan('leatherworking', 'Leatherworking', '🟫', 'Tan hides into leather and ranged armour'),
   artisan('tailoring', 'Tailoring', '🧵', 'Weave cloth into robes and magic armour'),
   {

@@ -222,6 +222,23 @@ test('per-user model selection', async () => {
   expect(bobSettings.model).toBe('qwen/test')
 })
 
+test('per-task models are saved for the signed-in user', async () => {
+  const { app } = makeApp()
+  const alice = await signup(app, 'alice')
+  const put = await app.request('/api/settings', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', cookie: alice.cookie },
+    body: JSON.stringify({ models: { generator: 'anthropic/claude-fable-5.2' } }),
+  })
+  expect(put.status).toBe(200)
+  const settings = (await (
+    await app.request('/api/settings', { headers: { cookie: alice.cookie } })
+  ).json()) as { models: Record<string, string>; modelDefaults: Record<string, string> }
+  expect(settings.models.generator).toBe('anthropic/claude-fable-5.2')
+  expect(settings.models.judge).toBe(defaultModel)
+  expect(settings.modelDefaults.generator).toBe(defaultModel)
+})
+
 test('admin can list users; non-admin cannot', async () => {
   const { app, sqlite } = makeApp()
   const admin = await signup(app, 'admin')

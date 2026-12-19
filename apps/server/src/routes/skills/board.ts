@@ -41,8 +41,6 @@ import {
 } from '../../services'
 import type { Deps } from '../../context'
 
-export type Board = ReturnType<typeof boardSkills>
-
 interface BoardData extends PlayerCtx {
   db: Deps['db']
   userId: UserId
@@ -76,7 +74,6 @@ function skillView(s: SkillDef, d: BoardData) {
     level: p.level,
     xp: p.xp,
     progress: p.progress,
-    talent: d.talents.get(s.id)!,
     bands: bandsOf(actions, d),
     actions: actions.map((a) => actionView(a, s, d)),
   }

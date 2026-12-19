@@ -8,10 +8,11 @@ import {
   type AudioService,
 } from './audio/service'
 import { openDb, type Db } from './db/client'
-import { clearDeckBuilds, getSetting, listUsers } from './db/repo'
+import { clearDeckBuilds, getSetting, listUsers, recordLlmUsage } from './db/repo'
 import { env } from './env'
 import { EventBus } from './events'
 import { OpenRouter } from './llm/openrouter'
+import { setUsageSink } from './llm/usage'
 import { backfillGearInstances, normalizeGearInstances } from './services/gearInstances'
 import { SpeechSupervisor } from './speech/supervisor'
 
@@ -23,6 +24,7 @@ export interface Built {
 export function buildDeps(cfg: typeof env): Built {
   const { db, sqlite } = openDb(join(cfg.dataDir, 'tutor.db'))
   clearDeckBuilds(db)
+  wireUsage(db)
   const pieces = backfillGearInstances(db)
   if (pieces) console.log(`[gear] backfilled ${pieces} gear instances from legacy bank stacks`)
   const normalized = normalizeGearInstances(db)
@@ -37,6 +39,21 @@ export function buildDeps(cfg: typeof env): Built {
   })
   resumeBackfill(db, audio)
   return { deps: depsOf(cfg, { db, or, supervisor, audio }), close: () => sqlite.close() }
+}
+
+function wireUsage(db: Db): void {
+  setUsageSink((event) =>
+    recordLlmUsage(db, {
+      role: event.role ?? 'unknown',
+      model: event.model,
+      userId: event.userId,
+      label: event.label,
+      promptTokens: event.promptTokens,
+      completionTokens: event.completionTokens,
+      totalTokens: event.totalTokens,
+      costUsd: event.costUsd,
+    }),
+  )
 }
 
 function speechSupervisor(cfg: typeof env): SpeechSupervisor {
@@ -69,6 +86,7 @@ function depsOf(cfg: typeof env, core: Cores): Deps {
     ...core,
     events: new EventBus(),
     defaultModel: cfg.defaultModel,
+    roleModels: cfg.modelRoles,
     serverKey: cfg.openrouterKey,
     secret: cfg.secret,
     allowRegistration: cfg.allowRegistration,

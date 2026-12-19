@@ -24,10 +24,10 @@ const BAR: RigRecipe = {
 
 describe('idle curves', () => {
   test('interval starts slow, speeds up and saturates at the floor', () => {
-    expect(rigIntervalSec(0)).toBe(20)
-    expect(rigIntervalSec(10)).toBeCloseTo(15, 6)
-    expect(rigIntervalSec(50)).toBeCloseTo(10.3125, 6)
-    for (const c of [0, 1, 5, 30, 120, 1000]) expect(rigIntervalSec(c)).toBeGreaterThanOrEqual(10)
+    expect(rigIntervalSec(0)).toBe(80)
+    expect(rigIntervalSec(10)).toBeCloseTo(60, 6)
+    expect(rigIntervalSec(50)).toBeCloseTo(41.25, 6)
+    for (const c of [0, 1, 5, 30, 120, 1000]) expect(rigIntervalSec(c)).toBeGreaterThanOrEqual(40)
     expect(rigIntervalSec(500)).toBeCloseTo(IDLE.floorIntervalSec, 3)
   })
 

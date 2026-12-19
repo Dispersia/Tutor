@@ -8,6 +8,8 @@ import { storedTemplate } from './plan'
 import { kanjiumContour } from './kanjium'
 import { loadLexicon } from './lexicon'
 import { mandarinSentenceZhuyin, mandarinZhuyin } from './mandarin'
+import { inflectionReading, pointExplanation } from './inflection'
+import { hasUnseen, pruneDistractors, stringsOf, unseenParts } from './known'
 import { kanaFromWords, storedReadings } from '../text/readings'
 import { wordKey } from '../text/normalize'
 
@@ -110,7 +112,8 @@ function applyJapaneseReading(
 ): void {
   const lexicon = loadLexicon('ja')
   if (!lexicon) return
-  const readingOf = (word: string) => hints?.[word]?.reading ?? lexicon.get(word)?.reading
+  const readingOf = (word: string) =>
+    hints?.[word]?.reading ?? lexicon.get(word)?.reading ?? inflectionReading('ja', word)
   for (const card of planned) {
     const words = cardWords(card)
     if (!words) continue
@@ -154,107 +157,6 @@ function hasFuture(value: unknown, future: ReadonlySet<string>): boolean {
   return Array.isArray(value) && value.some((t) => typeof t === 'string' && future.has(t))
 }
 
-export interface UnseenParts {
-  words: string[]
-  distractors: string[]
-}
-
-export function unseenParts(card: PlannedCard, known: ReadonlySet<string>): UnseenParts {
-  return {
-    words: notMet(wordFields(card), known),
-    distractors: notMet(distractorFields(card), known),
-  }
-}
-
-function hasUnseen(parts: UnseenParts): boolean {
-  return parts.words.length > 0 || parts.distractors.length > 0
-}
-
-function notMet(words: string[], known: ReadonlySet<string>): string[] {
-  return words.filter((word) => !wordKnown(word, known))
-}
-
-function wordFields(card: PlannedCard): string[] {
-  if (card.template === 'sentence') return sentenceWords(card)
-  if (card.template === 'grammar') return grammarWords(card.payload)
-  return []
-}
-
-function sentenceWords(card: PlannedCard): string[] {
-  const tokens = stringsOf(card.payload?.tokens)
-  return tokens.length ? tokens : wordsIn(card.back)
-}
-
-function distractorFields(card: PlannedCard): string[] {
-  return card.template === 'sentence' ? stringsOf(card.payload?.distractors) : []
-}
-
-function grammarWords(payload: Record<string, unknown> | undefined): string[] {
-  const answer = typeof payload?.answer === 'string' ? [payload.answer] : []
-  const prompt = typeof payload?.prompt === 'string' ? wordsIn(payload.prompt) : []
-  return [...answer, ...prompt]
-}
-
-const WORD_RUN = /\p{L}[\p{L}\p{N}]*/gu
-
-function wordsIn(text: string): string[] {
-  return text.match(WORD_RUN) ?? []
-}
-
-function stringsOf(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
-}
-
-const PARTICLE_FORMS: Record<string, string> = {
-  가: '이',
-  이: '가',
-  를: '을',
-  을: '를',
-  은: '는',
-  는: '은',
-}
-
-export function particleAlias(word: string): string | undefined {
-  return PARTICLE_FORMS[word]
-}
-
-function particleFormKnown(word: string, known: ReadonlySet<string>): boolean {
-  const other = PARTICLE_FORMS[word]
-  return other !== undefined && known.has(other)
-}
-
-function wordKnown(word: string, known: ReadonlySet<string>): boolean {
-  if (known.has(word)) return true
-  if (particleFormKnown(word, known)) return true
-  const runs = wordsIn(word)
-  if (runs.length === 0) return true
-  return runs.every((run) => runKnown(run, known))
-}
-
-function runKnown(run: string, known: ReadonlySet<string>): boolean {
-  let at = 0
-  while (at < run.length) {
-    const len = longestKnown(run, at, known)
-    if (len === 0) return false
-    at += len
-  }
-  return true
-}
-
-function longestKnown(run: string, at: number, known: ReadonlySet<string>): number {
-  for (let len = run.length - at; len > 0; len--) {
-    if (known.has(run.slice(at, at + len))) return len
-  }
-  return 0
-}
-
-const CLAUSE_FINAL_DEMONSTRATIVE = /[來来去][這这那](?=[，。、！？,.!?\s]|$)/u
-
-export function motionWithoutPlace(targetLang: string, card: PlannedCard): boolean {
-  if (targetLang !== 'zh' && targetLang !== 'yue') return false
-  return card.template === 'sentence' && CLAUSE_FINAL_DEMONSTRATIVE.test(card.back)
-}
-
 export function exampleFails(
   targetLang: string,
   card: PlannedCard,
@@ -262,21 +164,7 @@ export function exampleFails(
   known: ReadonlySet<string>,
 ): boolean {
   if (leapsAhead(card, futureWords)) return true
-  if (hasUnseen(unseenParts(card, known))) return true
-  return motionWithoutPlace(targetLang, card)
-}
-
-export function pruneDistractors(
-  card: PlannedCard,
-  futureWords: ReadonlySet<string>,
-  known: ReadonlySet<string>,
-): void {
-  if (card.template !== 'sentence' || !card.payload) return
-  const raw = card.payload.distractors
-  if (!Array.isArray(raw)) return
-  card.payload.distractors = raw
-    .filter((d): d is string => typeof d === 'string')
-    .filter((d) => !futureWords.has(d) && wordKnown(d, known))
+  return hasUnseen(unseenParts(targetLang, card, known))
 }
 
 function skipExample(card: PlannedCard, opts: PersistOpts, known: ReadonlySet<string>): boolean {
@@ -351,7 +239,7 @@ function persistStep(run: PersistRun, c: PlannedCard): void {
   const intro = introduces(c, run)
   bookkeep(run, c, intro)
   if (intro) run.anchor = c.back
-  pruneDistractors(c, run.opts.futureWords, run.known)
+  pruneDistractors(run.opts.targetLang, c, run.opts.futureWords, run.known)
   if (skips(run, c, intro)) return
   const { db, userId, deckId, opts } = run
   if (!persistOne({ db, userId, deckId, opts, card: c, step: Math.max(run.step, 1) })) return
@@ -410,8 +298,15 @@ export function persistOne(req: PersistReq): boolean {
   const key = cardKey(template, c.back)
   if (written.has(key)) return false
   written.add(key)
+  applyPointExplanation(c, opts.targetLang)
   storeCard(req, template)
   return true
+}
+
+export function applyPointExplanation(card: PlannedCard, targetLang: string): void {
+  if (card.template !== 'grammar' || card.payload?.intro !== true) return
+  const explanation = pointExplanation(targetLang, card.back)
+  if (explanation) card.payload = { ...card.payload, explanation }
 }
 
 function storeCard(req: PersistReq, template: PlannedCard['template']): void {

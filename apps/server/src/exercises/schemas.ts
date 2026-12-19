@@ -32,3 +32,12 @@ export const PRON_SCHEMA = {
   required: ['score', 'correct', 'summary', 'words'],
   additionalProperties: false,
 }
+
+export const EXPLAIN_SCHEMA = {
+  type: 'object',
+  properties: {
+    feedback: { type: 'string' },
+  },
+  required: ['feedback'],
+  additionalProperties: false,
+}

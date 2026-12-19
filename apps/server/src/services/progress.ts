@@ -1,5 +1,11 @@
 import type { UserId } from '../ids'
-import { getActionXp, listActionProgress, listTalents, setActionXp } from '../db/repo'
+import {
+  getActionXp,
+  getGearInstance,
+  listActionProgress,
+  listEquipment,
+  setActionXp,
+} from '../db/repo'
 import type { Db } from '../db/client'
 import type { EventBus } from '../events'
 import { computeBonuses, type Bonuses } from '../game/modifiers'
@@ -7,26 +13,82 @@ import {
   ACTION_BY_ID,
   actionLevelInfo,
   actionsForSkill,
+  ENCHANT_BY_ID,
+  ITEM_BY_ID,
   skillLevelOf as meanSkillLevel,
   type ActionDef,
   type SkillId,
 } from '../game/skills'
-import { resolveTalents } from '../game/talents'
 
-export function actionLevelMap(db: Db, userId: UserId): Map<string, number> {
+function actionLevelMap(db: Db, userId: UserId): Map<string, number> {
   return new Map(
     listActionProgress(db, userId).map((r) => [r.actionId, actionLevelInfo(r.xp).level]),
   )
 }
 
+export interface ToolBonus {
+  speed: number
+  yield: number
+}
+
 export interface ProgressCtx {
   levels: Map<string, number>
   bonuses: Bonuses
+  tools: Map<SkillId, ToolBonus>
+}
+
+function enchantIds(json: string | null | undefined): string[] {
+  if (!json) return []
+  try {
+    const raw = JSON.parse(json) as unknown
+    return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function addToolBonus(map: Map<SkillId, ToolBonus>, skill: SkillId, speed: number, yieldB: number) {
+  const cur = map.get(skill) ?? { speed: 0, yield: 0 }
+  map.set(skill, { speed: cur.speed + speed, yield: cur.yield + yieldB })
+}
+
+function toolEnchant(
+  db: Db,
+  userId: UserId,
+  instanceId: string | null | undefined,
+): { speed: number; yield: number } {
+  if (!instanceId) return { speed: 0, yield: 0 }
+  const instance = getGearInstance(db, userId, instanceId as Parameters<typeof getGearInstance>[2])
+  let speed = 0
+  let yieldB = 0
+  for (const id of enchantIds(instance?.enchantJson)) {
+    const effect = ENCHANT_BY_ID.get(id)?.tool
+    if (!effect) continue
+    if (effect.kind === 'speed') speed += effect.value
+    else yieldB += effect.value
+  }
+  return { speed, yield: yieldB }
+}
+
+export function loadToolBonuses(db: Db, userId: UserId): Map<SkillId, ToolBonus> {
+  const out = new Map<SkillId, ToolBonus>()
+  for (const row of listEquipment(db, userId)) {
+    if (row.slot !== 'tool') continue
+    const base = ITEM_BY_ID.get(row.itemId)?.tool
+    if (!base) continue
+    const ench = toolEnchant(db, userId, row.instanceId)
+    addToolBonus(out, base.skill, base.speed + ench.speed, base.yield + ench.yield)
+  }
+  return out
 }
 
 export function loadProgress(db: Db, userId: UserId): ProgressCtx {
   const levels = actionLevelMap(db, userId)
-  return { levels, bonuses: aggregateBonuses(db, userId, levels) }
+  return {
+    levels,
+    bonuses: aggregateBonuses(db, userId, levels),
+    tools: loadToolBonuses(db, userId),
+  }
 }
 
 export function skillLevelOf(
@@ -42,26 +104,30 @@ export function primaryActionId(skillId: SkillId): string {
   return actionsForSkill(skillId)[0]!.id
 }
 
+export interface AllXpAwards {
+  xp: Map<string, number>
+  levelUps: { actionId: string; level: number }[]
+}
+
 export function awardAllXp(
   db: Db,
   bus: EventBus,
   userId: UserId,
   totals: Map<string, number>,
   ctx: ProgressCtx,
-): Map<string, number> {
-  const awards = new Map<string, number>()
+): AllXpAwards {
+  const xp = new Map<string, number>()
+  const levelUps: { actionId: string; level: number }[] = []
   for (const [actionId, amount] of totals) {
     const award = awardActionXp(db, bus, userId, { actionId, amount, ctx })
-    awards.set(actionId, award.xp)
+    xp.set(actionId, award.xp)
+    if (award.leveledUp) levelUps.push({ actionId, level: award.level })
   }
-  return awards
+  return { xp, levelUps }
 }
 
 export function aggregateBonuses(db: Db, userId: UserId, levels?: Map<string, number>): Bonuses {
-  return computeBonuses(
-    levels ?? actionLevelMap(db, userId),
-    resolveTalents(listTalents(db, userId)),
-  )
+  return computeBonuses(levels ?? actionLevelMap(db, userId))
 }
 
 export interface ActionAward {
@@ -72,7 +138,6 @@ export interface ActionAward {
   skillLevel: number
   leveledUp: boolean
   gained: number
-  talentUnlocked: number | null
 }
 
 export interface XpAward {
@@ -106,16 +171,13 @@ function creditXp(db: Db, bus: EventBus, req: CreditReq) {
   const xp = beforeXp + gained
   const info = actionLevelInfo(xp)
   const before = actionLevelInfo(beforeXp).level
-  const skillBefore = skillLevelOf(db, userId, action.skillId, levels)
   setActionXp(db, userId, actionId, xp, info.level)
   levels.set(actionId, info.level)
   const skillLevel = skillLevelOf(db, userId, action.skillId, levels)
   emitXp({ bus, userId, action, actionId, gained, xp, level: info.level })
   const leveledUp = info.level > before
-  const talentUnlocked = leveledUp
-    ? unlockedTalent({ bus, userId, action, level: info.level, skillBefore, skillLevel })
-    : null
-  return { xp, level: info.level, skillLevel, leveledUp, talentUnlocked }
+  if (leveledUp) emitLevelUp({ bus, userId, action, level: info.level })
+  return { xp, level: info.level, skillLevel, leveledUp }
 }
 
 interface XpEvent {
@@ -144,17 +206,13 @@ interface LevelUp {
   userId: UserId
   action: ActionDef
   level: number
-  skillBefore: number
-  skillLevel: number
 }
 
-function unlockedTalent(up: LevelUp): number | null {
+function emitLevelUp(up: LevelUp): void {
   up.bus.emit('skill.level.up', {
     userId: up.userId,
     actionId: up.action.id,
     skillId: up.action.skillId,
     level: up.level,
   })
-  const milestone = Math.floor(up.skillLevel / 10) * 10
-  return milestone >= 10 && milestone > up.skillBefore ? milestone : null
 }

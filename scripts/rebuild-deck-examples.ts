@@ -5,7 +5,7 @@ import {
   addCard,
   completeLesson,
   deleteDeck,
-  getModel,
+  getRoleModel,
   getUserSetting,
   listCards,
   updateDeckSettings,
@@ -74,7 +74,7 @@ const key = await decryptSecret(
   env.secret,
 )
 if (!key) throw new Error('no OpenRouter key for the deck owner')
-const model = getModel(db, userId, env.defaultModel)
+const model = getRoleModel(db, userId, 'generator', env.modelRoles.generator ?? env.defaultModel)
 console.log(`generator model: ${model}`)
 if (process.env.REBUILD_DRY === '1') {
   console.log(

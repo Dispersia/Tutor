@@ -19,6 +19,8 @@ export interface ImeEngine {
   columns: number
   rows: string[][]
   symbols?: string[][]
+  punctuation?: [string, string]
+  punctuationLabels?: [string, string]
   shift?: Record<string, string>
   physical?: Record<string, string>
   initial(): ImeState

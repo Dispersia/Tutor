@@ -18,6 +18,7 @@ import {
   readLexicon,
   writeLexicon,
   type Lexicon,
+  type WordInfo,
 } from '../apps/server/src/deck/lexicon'
 import { pathWords } from '../apps/server/src/deck/path'
 import { parseInstruction } from '../apps/server/src/deck/instruction'
@@ -28,7 +29,6 @@ import {
   fetchMeanings,
   harvestWords,
   wordsMissingMeanings,
-  type WordInfo,
 } from '../apps/server/src/deck/lexiconBuild'
 import type { UserId } from '../apps/server/src/ids'
 

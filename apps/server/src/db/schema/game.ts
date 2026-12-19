@@ -54,21 +54,6 @@ export const inventory = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.itemId] })],
 )
 
-export const talents = sqliteTable(
-  'talents',
-  {
-    userId: text('user_id')
-      .$type<UserId>()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    talentId: text('talent_id').notNull(),
-    skillId: text('skill_id').notNull(),
-    tier: text('tier').notNull(),
-    milestone: integer('milestone').notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.userId, t.talentId] })],
-)
-
 export const playerState = sqliteTable('player_state', {
   userId: text('user_id')
     .$type<UserId>()
@@ -96,6 +81,8 @@ export const encounters = sqliteTable('encounters', {
   foodEaten: integer('food_eaten').notNull().default(0),
   totalDamage: integer('total_damage').notNull().default(0),
   xpEarned: integer('xp_earned').notNull().default(0),
+  enrage: integer('enrage').notNull().default(0),
+  contract: text('contract').notNull().default('standard'),
   historyJson: text('history_json').notNull().default('[]'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull(),

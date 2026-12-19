@@ -37,12 +37,13 @@
   const tabs = [
     { href: '/home', label: 'Home', icon: 'home' },
     { href: '/skills', label: 'Skills', icon: 'sword' },
-    { href: '/learn', label: 'Learn', icon: 'learn' },
+    { href: '/inventory', label: 'Inventory', icon: 'shield' },
+    { href: '/bank', label: 'Bank', icon: 'bank' },
   ]
   const account = [
     { href: '/chat', label: 'Chat', icon: 'chat' },
-    { href: '/inventory', label: 'Inventory', icon: 'shield' },
-    { href: '/bank', label: 'Bank', icon: 'bank' },
+    { href: '/learn', label: 'Learn', icon: 'learn' },
+    { href: '/collection', label: 'Collection', icon: 'trophy' },
     { href: '/history', label: 'History', icon: 'history' },
     { href: '/settings', label: 'Settings', icon: 'settings' },
   ]
@@ -282,7 +283,7 @@
     class="sticky bottom-0 z-10 border-t border-ink-700/60 bg-ink-950/80 pb-safe backdrop-blur-xl lg:hidden"
     aria-label="Primary"
   >
-    <ul class="mx-auto grid max-w-2xl grid-cols-3 gap-1 px-2 pt-1.5">
+    <ul class="mx-auto grid max-w-2xl grid-cols-4 gap-1 px-2 pt-1.5">
       {#each tabs as t (t.href)}
         {@const on = active.startsWith(t.href)}
         <li>

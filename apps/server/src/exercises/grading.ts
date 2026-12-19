@@ -1,11 +1,23 @@
-import { answerKey, tonelessKey } from '../text/normalize'
+import { answerKey, bareText, tonelessKey } from '../text/normalize'
+import { foldZhVariants } from '../text/zhVariants'
 import { sameSounds } from '../pronunciation/variants'
 
 const NON_LATIN = /(?!\p{Script=Latin})\p{L}/u
 
+const isChinese = (lang: string | undefined): boolean => lang === 'zh' || lang === 'yue'
+
+export function variantFold(text: string, lang: string | undefined): string {
+  return isChinese(lang) ? foldZhVariants(text) : text
+}
+
 function folderFor(expected: string): (s: string) => string {
   if (!NON_LATIN.test(expected)) return answerKey
   return (s) => (NON_LATIN.test(s) ? answerKey(s) : tonelessKey(s))
+}
+
+function folder(expected: string, lang: string | undefined): (s: string) => string {
+  const raw = folderFor(expected)
+  return (s) => raw(variantFold(s, lang))
 }
 
 function gist(s: string): string {
@@ -66,14 +78,24 @@ export interface TextGrade {
   matched?: string
 }
 
+export function usesWord(text: string, word: string, lang: string | undefined): boolean {
+  if (!word) return false
+  return bareText(variantFold(text, lang)).includes(bareText(variantFold(word, lang)))
+}
+
+export function isWordAlone(text: string, word: string, lang: string | undefined): boolean {
+  if (!word) return false
+  return bareText(variantFold(text, lang)) === bareText(variantFold(word, lang))
+}
+
 export function gradeText(
   expected: string,
   accepted: string[],
   answer: string,
-  opts: { gloss?: boolean } = {},
+  opts: { gloss?: boolean; lang?: string } = {},
 ): TextGrade {
   const candidates = [expected, ...accepted].filter(Boolean)
-  const fold = folderFor(expected)
+  const fold = folder(expected, opts.lang)
   const typed = fold(answer)
   if (!typed) return { score: 0, correct: false }
   const key = opts.gloss ? (s: string) => fold(gist(s)) || fold(s) : fold

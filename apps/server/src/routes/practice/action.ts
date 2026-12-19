@@ -77,7 +77,8 @@ function failedAward(action: ActionDef) {
     consumed: [],
     idle: null,
     idleXp: 0,
-    talentUnlocked: null,
+    graceUsed: false,
+    graceLeft: 0,
   }
 }
 
@@ -91,12 +92,25 @@ function runRig(
     actionId: action.id,
     amount: actionXp(action, choiceId),
   })
+  awardEnchantCraftXp(deps, userId, action)
   const rig = completeAction(deps.db, deps.events, userId, {
     actionId: action.id,
     now: Date.now(),
     choiceId,
   })
   return { ...awardSummary(award), ...rigSummary(rig) }
+}
+
+const ENCHANT_CRAFT_RATIO = 0.25
+
+function awardEnchantCraftXp(
+  deps: AppEnv['Variables']['deps'],
+  userId: UserId,
+  action: ActionDef,
+): void {
+  if (!action.id.startsWith('enchant-')) return
+  const amount = Math.max(1, Math.round(actionXp(action) * ENCHANT_CRAFT_RATIO))
+  awardActionXp(deps.db, deps.events, userId, { actionId: 'distill', amount })
 }
 
 function awardSummary(award: ReturnType<typeof awardActionXp>) {
@@ -107,7 +121,6 @@ function awardSummary(award: ReturnType<typeof awardActionXp>) {
     level: award.level,
     skillLevel: award.skillLevel,
     leveledUp: award.leveledUp,
-    talentUnlocked: award.talentUnlocked,
   }
 }
 
@@ -120,5 +133,7 @@ function rigSummary(rig: ReturnType<typeof completeAction>) {
     rigsRunning: rig.rigsRunning,
     maxLiveRigs: rig.maxLiveRigs,
     stoppedRig: rig.stoppedRig,
+    graceUsed: rig.graceUsed,
+    graceLeft: rig.graceLeft,
   }
 }

@@ -11,6 +11,7 @@ import { NEW_STATE } from '../../game/srs'
 import { readStudyPrefs } from '../../services/study'
 import {
   awardXp,
+  bumpTodayCounter,
   checkLessonCompletion,
   recordReview,
   summary,
@@ -104,6 +105,8 @@ interface Settled {
 
 function finalizeWrites(deps: Deps, input: FinalizeInput): Settled {
   const { userId, result } = input
+  bumpTodayCounter(deps.db, userId, 'drills', 1)
+  if (result.correct) bumpTodayCounter(deps.db, userId, 'correct', 1)
   awardReviewXp(deps, userId, input)
   touchActivity(deps.db, deps.events, userId)
   emitCompleted(deps, input)

@@ -1,5 +1,5 @@
 import type { ExerciseContext, ExerciseDef, GradeResult } from '@tutor/core'
-import { bareText as bare } from '../../text/normalize'
+import { isWordAlone, usesWord } from '../grading'
 import { isUtterance } from '../payload'
 import { label, wordView } from '../shared'
 
@@ -34,13 +34,12 @@ export const converse: ExerciseDef<string> = {
   async grade(ctx, _instance, answer): Promise<GradeResult> {
     const text = String(answer ?? '').trim()
     if (!text) return emptyResult()
-    const target = bare(ctx.card.back)
-    if (target && bare(text) === target) return wordAloneResult(ctx.card.back)
+    if (isWordAlone(text, ctx.card.back, ctx.card.targetLang)) return wordAloneResult(ctx.card.back)
     if (ctx.judge) {
       const judged = await judgeResult(ctx, text)
       if (judged) return judged
     }
-    return fallbackResult(ctx.card.back, text, target)
+    return fallbackResult(ctx.card.back, text, ctx.card.targetLang)
   },
   xp: (r) => (r.correct ? 5 + (r.score >= 90 ? 5 : 0) : 1),
 }
@@ -87,9 +86,8 @@ const CONVERSE_SCHEMA = {
 async function judgeResult(ctx: ExerciseContext, text: string): Promise<GradeResult | undefined> {
   const out = (await ctx.judge!(prompt(ctx, text), CONVERSE_SCHEMA)) as JudgeOut | undefined
   if (!out || typeof out.score !== 'number') return undefined
-  const target = bare(ctx.card.back)
   const used = out.wordCorrect ?? out.correct ?? out.score >= 70
-  const correct = used && target !== '' && bare(text).includes(target)
+  const correct = used && usesWord(text, ctx.card.back, ctx.card.targetLang)
   return {
     score: correct ? Math.max(out.score, 75) : out.score,
     correct,
@@ -98,9 +96,9 @@ async function judgeResult(ctx: ExerciseContext, text: string): Promise<GradeRes
   }
 }
 
-function fallbackResult(back: string, text: string, target: string): GradeResult {
+function fallbackResult(back: string, text: string, lang: string | undefined): GradeResult {
   const hasTarget = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(text)
-  const usedWord = target ? bare(text).includes(target) : false
+  const usedWord = usesWord(text, back, lang)
   const feedback = usedWord
     ? 'Nice — you used the word in a sentence.'
     : hasTarget
@@ -121,6 +119,7 @@ const USE_RUBRIC = [
 function prompt(ctx: ExerciseContext, text: string): string {
   const lang = label(ctx.card.targetLang)
   const native = label(ctx.learner.nativeLang)
+  const guide = variantGuide(ctx.card.targetLang)
   return [
     `Task: the learner must use a ${lang} word in a sentence of their own.`,
     '',
@@ -128,6 +127,7 @@ function prompt(ctx: ExerciseContext, text: string): string {
     `Learner's sentence: ${text}`,
     '',
     USE_RUBRIC,
+    ...(guide ? [guide] : []),
     '',
     `feedback, in ${native}, two short sentences at most:`,
     '- The sentence is natural: brief praise and nothing more.',
@@ -135,4 +135,9 @@ function prompt(ctx: ExerciseContext, text: string): string {
     '- The word does not fit: say why in a few words.',
     "Never offer the learner's own sentence back as a suggestion, and never suggest a longer sentence than the task needs.",
   ].join('\n')
+}
+
+function variantGuide(targetLang: string): string {
+  if (targetLang !== 'zh' && targetLang !== 'yue') return ''
+  return '你 and 妳 are the same word, and so are 他 and 她: a learner who writes one where the card shows the other has used the word.'
 }

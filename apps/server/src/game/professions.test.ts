@@ -4,6 +4,7 @@ import { applyYield, computeBonuses } from './modifiers'
 import {
   ACTIONS,
   ACTION_MAX_LEVEL,
+  ACTION_XP_TO_MAX,
   ITEMS,
   ITEM_BY_ID,
   SKILLS,
@@ -16,16 +17,6 @@ import {
   skillLevelInfo,
   skillXpForLevel,
 } from './skills'
-import {
-  MASTERY_MILESTONES,
-  masteryOptions,
-  parseTalentId,
-  resolveTalents,
-  SYNERGY,
-  talentMilestones,
-  talentOptions,
-} from './talents'
-
 test('content integrity: ids, references and coverage', () => {
   const skillIds = new Set(SKILLS.map((s) => s.id))
   expect(skillIds.size).toBe(SKILLS.length)
@@ -64,16 +55,18 @@ test('combat actions are gated by forged/fletched gear', () => {
 })
 
 test('skill XP curve + level info', () => {
-  expect(skillXpForLevel(1)).toBe(50)
-  expect(skillXpForLevel(2)).toBe(50)
-  expect(skillXpForLevel(10)).toBe(70)
-  expect(skillXpForLevel(60)).toBe(920)
-  expect(skillLevelInfo(0)).toMatchObject({ level: 1, intoLevel: 0, forNext: 50 })
-  expect(skillLevelInfo(100)).toMatchObject({ level: 3, intoLevel: 0 })
-  expect(skillLevelInfo(200)).toMatchObject({ level: 4 })
+  expect(skillXpForLevel(1)).toBe(180)
+  expect(skillXpForLevel(2)).toBe(180)
+  expect(skillXpForLevel(5)).toBe(181)
+  expect(skillXpForLevel(60)).toBe(5314)
+  expect(skillXpForLevel(90)).toBe(17804)
+  expect(skillXpForLevel(90)).toBeGreaterThan(skillXpForLevel(1) * 90)
+  expect(skillLevelInfo(0)).toMatchObject({ level: 1, intoLevel: 0, forNext: 180 })
+  expect(skillLevelInfo(500).level).toBe(3)
+  expect(skillLevelInfo(1000).level).toBeGreaterThan(2)
   let total = 0
   for (let i = 1; i < ACTION_MAX_LEVEL; i++) total += skillXpForLevel(i)
-  expect(total).toBe(84_575)
+  expect(total).toBe(ACTION_XP_TO_MAX)
 })
 
 test('action levels cap at 100 (so a profession reads out of 100)', () => {
@@ -111,124 +104,15 @@ test('starter bronze chain is playable from Mining 1 (tin has a source)', () => 
   }
 })
 
-test('talent milestones: every 10 levels', () => {
-  expect(talentMilestones(9)).toEqual([])
-  expect(talentMilestones(10)).toEqual([10])
-  expect(talentMilestones(25)).toEqual([10, 20])
-  expect(talentMilestones(30)).toEqual([10, 20, 30])
-})
-
-test('talent options: three choices, unique ids, parseable', () => {
-  const opts = talentOptions('mining', 10)
-  expect(opts.length).toBe(3)
-  expect(new Set(opts.map((o) => o.id)).size).toBe(3)
-  expect(opts[0]!.description).toContain('yield')
-  expect(opts[1]!.description).toContain('XP')
-  for (const o of opts) {
-    expect(parseTalentId(o.id)).toEqual({ skillId: 'mining', milestone: 10, kind: 'choice' })
-  }
-  expect(talentOptions('attack', 10)[0]!.description).toContain('power')
-  expect(parseTalentId('mining:t:20:2')).toEqual({
-    skillId: 'mining',
-    milestone: 20,
-    kind: 'choice',
-  })
-  expect(parseTalentId('nope')).toBeNull()
-})
-
-test('every profession has a cross-profession synergy talent', () => {
-  for (const s of SKILLS) {
-    const third = talentOptions(s.id, 10)[2]!
-    expect(third.name).toBe(SYNERGY[s.id].name)
-    const mod = third.mods[0]!
-    expect(mod.skill).toBe(SYNERGY[s.id].target)
-    expect(mod.synergy).toBe(s.id)
-    expect(mod.skill).not.toBe(s.id)
-    expect(third.description).toContain(SKILL_BY_ID.get(SYNERGY[s.id].target)!.name)
-  }
-})
-
-test('a synergy talent grows with the owning profession, not the target', () => {
-  const levels = new Map<string, number>([['mine-copper', 21]])
-  const mining = computeBonuses(levels, [])
-  const talent = talentOptions('mining', 10)[2]!
-  const withTalent = computeBonuses(levels, [talent])
-  const miningLevel = Math.round((21 + 1 + 1 + 1 + 1 + 1) / 6)
-  expect(miningLevel).toBe(4)
-  expect(withTalent.xp('smelt-bronze')).toBeCloseTo(0.005 * miningLevel)
-  expect(withTalent.yield('smelt-bronze')).toBeCloseTo(mining.yield('smelt-bronze'))
-})
-
-test('mastery capstones: two options at Lv 50 and 100, each gated on the partner', () => {
-  for (const s of SKILLS) {
-    for (const milestone of MASTERY_MILESTONES) {
-      const opts = masteryOptions(s.id, milestone)
-      expect(opts.length).toBe(2)
-      expect(new Set(opts.map((o) => o.id)).size).toBe(2)
-      const partner = SYNERGY[s.id].target
-      for (const o of opts) {
-        expect(o.tier).toBe('mastery')
-        expect(o.requires.map((r) => r.skill)).toEqual([partner])
-        expect(o.requires[0]!.level).toBeGreaterThan(0)
-        expect(parseTalentId(o.id)).toEqual({
-          skillId: s.id,
-          milestone,
-          kind: 'mastery',
-        })
-      }
-      const self = opts[0]!.mods[0]!
-      expect(self.synergy).toBeUndefined()
-      expect(opts[1]!.mods[0]!.skill).toBe(partner)
-      expect(opts[1]!.mods[0]!.synergy).toBe(s.id)
-
-      if (milestone >= 100) {
-        expect(self.kind).not.toBe('xp')
-        expect(self.kind).toBe(SKILL_BY_ID.get(s.id)!.effect.kind)
-        expect(self.value).toBeGreaterThan(0)
-        if (['yield', 'double', 'coins'].includes(self.kind)) expect(self.skill).toBe(s.id)
-        else expect(self.skill).toBeUndefined()
-        expect(opts[0]!.description).toContain('forever')
-      } else {
-        expect(self.kind).toBe('xp')
-        expect(self.skill).toBe(s.id)
-      }
-    }
-  }
-})
-
-test('no Lv-100 capstone grants XP — a maxed profession cannot spend it', () => {
-  for (const s of SKILLS) {
-    for (const o of masteryOptions(s.id, 100)) {
-      for (const m of o.mods) {
-        if (m.kind === 'xp') expect(m.skill).toBe(SYNERGY[s.id].target)
-      }
-    }
-  }
-})
-
-test('a mastery Patron scales with the owning profession, and resolveTalents finds it', () => {
-  const levels = new Map<string, number>([['mine-copper', 21]])
-  const patron = masteryOptions('mining', 50)[1]!
-  const withPatron = computeBonuses(levels, [patron])
-  expect(withPatron.xp('smelt-bronze')).toBeCloseTo(0.005 * 4)
-  const grandmaster = masteryOptions('mining', 50)[0]!
-  expect(computeBonuses(levels, [grandmaster]).xp('mine-copper')).toBeCloseTo(0.25)
-  expect(resolveTalents([{ talentId: grandmaster.id }]).map((t) => t.id)).toEqual([grandmaster.id])
-})
-
-test('computeBonuses: per-action levels + talents stack', () => {
+test('computeBonuses: per-action levels stack', () => {
   const levels = new Map<string, number>([
     ['mine-copper', 11],
     ['agility-drill', 11],
   ])
-  const b = computeBonuses(levels, [])
+  const b = computeBonuses(levels)
   expect(b.yield('mine-copper')).toBeCloseTo(0.1)
   expect(b.yield('mine-essence')).toBeCloseTo(0)
   expect(b.globalXp).toBeCloseTo(0.05)
-
-  const withTalent = computeBonuses(levels, [talentOptions('mining', 10)[0]!])
-  expect(withTalent.yield('mine-copper')).toBeCloseTo(0.25)
-  expect(withTalent.yield('mine-essence')).toBeCloseTo(0.15)
 })
 
 test('applyYield applies yield bonus and double chance deterministically', () => {

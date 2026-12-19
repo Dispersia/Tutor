@@ -485,7 +485,7 @@ test('a wrong answer schedules the card to come back soon', async () => {
   sqlite.close()
 })
 
-test('a sitting opens with a few new words before the due backlog', async () => {
+test('a due review is served before a new word', async () => {
   const { app, db, sqlite } = makeApp()
   const { cookie, user } = await signupUser(app, db, 'warmup')
 
@@ -511,30 +511,9 @@ test('a sitting opens with a few new words before the due backlog', async () => 
     lastReviewAt: now - 86_400_000,
   })
 
-  const opened: string[] = []
-  for (let i = 0; i < 3; i++) {
-    const step = await nextStep(app, cookie, { deckId })
-    expect(step.instance.exerciseId).toBe('introduce')
-    expect(step.instance.cardId).not.toBe(due.id)
-    opened.push(step.instance.cardId)
-    await postJson(app, cookie, '/api/practice/grade', {
-      exerciseId: 'introduce',
-      cardId: step.instance.cardId,
-      answer: 'ok',
-    })
-    const drill = await nextStep(app, cookie, { deckId })
-    expect(drill.instance.cardId).toBe(step.instance.cardId)
-    await postJson(app, cookie, '/api/practice/grade', {
-      exerciseId: drill.instance.exerciseId,
-      cardId: drill.instance.cardId,
-      answer: '~',
-    })
-  }
-  expect(new Set(opened).size).toBe(3)
-
-  const after = await nextStep(app, cookie, { deckId })
-  expect(after.instance.cardId).toBe(due.id)
-  expect(after.instance.exerciseId).not.toBe('introduce')
+  const step = await nextStep(app, cookie, { deckId })
+  expect(step.instance.cardId).toBe(due.id)
+  expect(step.instance.exerciseId).not.toBe('introduce')
   sqlite.close()
 })
 
@@ -584,5 +563,65 @@ test('a one-word lesson does not re-show its word before the next step is due', 
   ).json()) as { instance: { exerciseId: string; cardId: string } }
   expect(after.instance.cardId).not.toBe(first.id)
   expect(after.instance.exerciseId).toBe('introduce')
+  sqlite.close()
+})
+
+test('deck learn history keeps every version of a completed card, newest first', async () => {
+  const { app, db, sqlite } = makeApp()
+  const cookie = await signup(app, db)
+  const decks = await getJson<{ decks: { id: string; level: string }[] }>(app, cookie, '/api/decks')
+  const deckId = decks.decks.find((d) => d.level === 'zhfreq')!.id
+  const { cards } = await getJson<{ cards: { id: string; back: string }[] }>(
+    app,
+    cookie,
+    `/api/decks/${deckId}/cards`,
+  )
+  const first = cards[0]!
+
+  await postJson(app, cookie, '/api/practice/grade', {
+    exerciseId: 'introduce',
+    cardId: first.id,
+    answer: 'ok',
+  })
+  const introduced = await getJson<{ cards: { cardId: string }[] }>(
+    app,
+    cookie,
+    `/api/decks/${deckId}/history`,
+  )
+  expect(introduced.cards).toHaveLength(0)
+
+  await postJson(app, cookie, '/api/practice/grade', {
+    exerciseId: 'multiple_choice',
+    cardId: first.id,
+    answer: first.back,
+  })
+  await postJson(app, cookie, '/api/practice/grade', {
+    exerciseId: 'multiple_choice',
+    cardId: first.id,
+    answer: first.back,
+  })
+
+  const body = await getJson<{
+    cards: {
+      cardId: string
+      back: string
+      reading: string
+      learned: boolean
+      attempts: number
+      versions: { at: number; exerciseId: string; exercise: string; score: number }[]
+    }[]
+  }>(app, cookie, `/api/decks/${deckId}/history`)
+  expect(body.cards).toHaveLength(1)
+  const card = body.cards[0]!
+  expect(card.cardId).toBe(first.id)
+  expect(card.back).toBe(first.back)
+  expect(card.attempts).toBe(2)
+  expect(card.versions).toHaveLength(3)
+  expect(card.versions[0]!.exerciseId).toBe('multiple_choice')
+  expect(card.versions[0]!.exercise.length).toBeGreaterThan(0)
+  expect(card.versions[card.versions.length - 1]!.exerciseId).toBe('introduce')
+
+  const missing = await app.request('/api/decks/deck_missing/history', auth(cookie))
+  expect(missing.status).toBe(404)
   sqlite.close()
 })

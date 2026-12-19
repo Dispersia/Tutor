@@ -35,7 +35,9 @@ export const grammarCloze: ExerciseDef<string> = {
   async grade(ctx, _instance, answer) {
     const expected = payloadString(ctx.card, 'answer') ?? ctx.card.back
     const explanation = payloadString(ctx.card, 'explanation')
-    const g = gradeText(expected, readingsOf(ctx), String(answer ?? ''))
+    const g = gradeText(expected, readingsOf(ctx), String(answer ?? ''), {
+      lang: ctx.card.targetLang,
+    })
     return {
       score: g.score,
       correct: g.correct,

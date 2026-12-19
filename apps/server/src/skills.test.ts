@@ -238,55 +238,22 @@ test('actions are gated by unlocks, materials and equipment', async () => {
   sqlite.close()
 })
 
-test('GET /api/skills/:id returns one profession with its talent roadmap', async () => {
+test('GET /api/skills/:id returns one profession without talents', async () => {
   const { app, db, sqlite } = makeApp()
   const cookie = await signup(app, db)
   const body = (await (await app.request('/api/skills/mining', auth(cookie))).json()) as {
-    skill: {
-      id: string
-      name: string
-      actions: unknown[]
-      talent: {
-        owned: unknown[]
-        nextMilestone: number | null
-        pendingChoice: boolean
-        synergy: {
-          target: string
-          name: string
-          label: string
-          taken: number[]
-        }
-        mastery: { milestones: number[]; pending: unknown[]; owned: unknown[] }
-      }
-    }
+    skill: { id: string; name: string; actions: unknown[]; talent?: unknown }
     items: unknown[]
     sources: Record<string, { skillId: string; actionId: string }>
-    fedBy: {
-      skillId: string
-      name: string
-      label: string
-      taken: number[]
-    }[]
+    fedBy?: unknown
   }
   expect(body.skill.id).toBe('mining')
   expect(body.skill.name).toBe('Mining')
   expect(body.skill.actions.length).toBeGreaterThan(0)
-  expect(body.skill.talent.owned).toEqual([])
-  expect(body.skill.talent.nextMilestone).toBe(10)
-  expect(body.skill.talent.pendingChoice).toBe(false)
-  expect(body.skill.talent.synergy).toEqual({
-    target: 'blacksmithing',
-    name: 'Blacksmithing',
-    label: 'Ore Sense',
-    taken: [],
-  })
-  expect(body.skill.talent.mastery.milestones).toEqual([50, 100])
-  expect(body.skill.talent.mastery.pending).toEqual([])
+  expect(body.skill.talent).toBeUndefined()
+  expect(body.fedBy).toBeUndefined()
   expect(body.items.length).toBeGreaterThan(20)
   expect(body.sources.copper_ore).toEqual({ skillId: 'mining', actionId: 'mine-copper' })
-  expect(body.fedBy).toEqual([
-    { skillId: 'blacksmithing', name: 'Blacksmithing', label: 'Deep Veins', taken: [] },
-  ])
 
   const missing = await app.request('/api/skills/nope', auth(cookie))
   expect(missing.status).toBe(404)
@@ -316,12 +283,12 @@ test('GET /api/skills/items/:id lists recipes and acquisition sources', async ()
   sqlite.close()
 })
 
-test('talent + equip endpoints validate input', async () => {
+test('talent endpoint is gone and equip validates input', async () => {
   const { app, db, sqlite } = makeApp()
   const cookie = await signup(app, db)
 
-  const bad = await app.request('/api/skills/talents', auth(cookie, json({ talentId: 'nope' })))
-  expect(bad.status).toBe(400)
+  const gone = await app.request('/api/skills/talents', auth(cookie, json({ talentId: 'nope' })))
+  expect(gone.status).toBe(404)
 
   const notEquippable = await app.request(
     '/api/skills/equip',

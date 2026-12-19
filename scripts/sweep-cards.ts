@@ -1,8 +1,9 @@
 import { env } from '../apps/server/src/env'
 import { openDb } from '../apps/server/src/db/client'
-import { getModel, getUserSetting } from '../apps/server/src/db/repo'
+import { getRoleModel, getUserSetting, recordLlmUsage } from '../apps/server/src/db/repo'
 import { decryptSecret } from '../apps/server/src/auth'
 import { OpenRouter } from '../apps/server/src/llm/openrouter'
+import { setUsageSink } from '../apps/server/src/llm/usage'
 import type { CharacterVariant } from '../apps/server/src/frequency/source'
 import { sweepDeck, type DeckRow, type SweepRun } from '../apps/server/src/deck/sweep'
 import type { DeckId, UserId } from '../apps/server/src/ids'
@@ -72,17 +73,27 @@ async function keyFor(userId: UserId): Promise<string | undefined> {
   return own ?? env.openrouterKey
 }
 
-async function main(): Promise<void> {
-  const first = chosen[0]!
-  const key = await keyFor(first.userId)
+function roleModel(userId: UserId): string {
+  const fallback = env.modelRoles.generator ?? env.defaultModel
+  return getRoleModel(db, userId, 'generator', fallback)
+}
+
+async function sweepOne(deck: DeckRow): Promise<void> {
+  const key = await keyFor(deck.userId)
   if (!key) {
-    console.error('no OpenRouter key (user or server) — set OPENROUTER_API_KEY')
-    process.exit(1)
+    console.error(`no OpenRouter key for ${deck.name} (user or server) — set OPENROUTER_API_KEY`)
+    return
   }
-  const model = modelOverride ?? getModel(db, first.userId, env.defaultModel)
-  console.log(`sweeping ${chosen.length} deck(s) with ${model}${dry ? ' (dry run)' : ''}`)
-  const or = new OpenRouter(key, undefined)
-  for (const deck of chosen) await sweepDeck({ db, run, or, model, deck, dry, concurrency, limit })
+  const model = modelOverride ?? roleModel(deck.userId)
+  const identity = { role: 'generator' as const, userId: deck.userId, label: `deck:${deck.id}` }
+  console.log(`sweeping ${deck.name} with ${model}${dry ? ' (dry run)' : ''}`)
+  const or = new OpenRouter(key, undefined, identity)
+  await sweepDeck({ db, run, or, model, deck, dry, concurrency, limit })
+}
+
+async function main(): Promise<void> {
+  setUsageSink((event) => recordLlmUsage(db, { ...event, role: event.role ?? 'generator' }))
+  for (const deck of chosen) await sweepOne(deck)
   sqlite.close()
 }
 

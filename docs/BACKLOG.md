@@ -35,9 +35,11 @@ returned 6.18 GB).
 1. **Combat feel**: are monster hits noticeable enough (damage vs armour, the
    auto-eat threshold, first-hit feedback)? Should Start gate each fight or each
    session? (The drill timer is settled: 10 s, 20 s for sentence cards.)
-2. **Sentence-build grading is stricter than the rest**: it compares
-   case-sensitively and strips less punctuation than the other drills
-   (`sentenceKey` vs `bareText` in `srv/text/normalize.ts`). Kept as it was.
+2. **Sentence-build grading**: it compares case-sensitively and strips less
+   punctuation than the other drills (`sentenceKey` vs `bareText` in
+   `srv/text/normalize.ts`). Kept as it was; it still folds the Chinese pronoun
+   gender variants (你/妳, 他/她) through `variantFold` like every other text
+   answer.
 3. **The size budget.** Twenty lines per function is enforced everywhere, and in
    places it has produced plumbing rather than clarity (`combatResolve.ts`,
    `practice/next.ts`). Raising it to 30–40 with a complexity limit is a policy
@@ -142,3 +144,8 @@ returned 6.18 GB).
 3. **Docs**: `design/tutor/` is a static prototype with an older palette than the
    shipped one — archive or delete it. `.impeccable/design.json` (design-tool
    state) is tracked while `.impeccable/review/` is ignored.
+4. **Inflected forms in sentences** (asked 2026-11-28). Phase 0 (registry,
+   index, Korean aliases) and phase 1 (Japanese polite ます) are done; the
+   remaining endings and languages are staged in `docs/CONJUGATION.md`. Start
+   with the next Japanese endings, then Korean, then Spanish.
+   `srv/deck/inflection/`, `srv/deck/known.ts`, `srv/deck/planPrompt.ts`.

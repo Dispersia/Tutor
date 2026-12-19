@@ -32,7 +32,7 @@
       <span class="tabular-nums">{daySummary(selectedDay, today)}</span>
       {#if goal > 0 && selectedDay.xp >= goal}<span class="text-jade-300"> · goal met</span>{/if}
     {:else}
-      Practise to start filling this in.
+      Practice to start filling this in.
     {/if}
   </p>
 

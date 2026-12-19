@@ -2,6 +2,7 @@ import { toDeckId, type UserId } from '../../ids'
 import type { Context } from 'hono'
 import {
   getModel,
+  getRoleModel,
   getUserSetting,
   listDecks,
   rememberedDeckInstruction,
@@ -12,7 +13,8 @@ import { INTRODUCE_ID, registry } from '../../exercises'
 import { isTimeZone, setUserTimeZone } from '../../services/clock'
 import { readStudyPrefs, writeStudyPrefs, type StudyPrefs } from '../../services/study'
 import { hasUserKey, saveUserKey } from '../../llm/userkey'
-import type { App, AppEnv, Deps } from '../../context'
+import { modelDefaultFor, type App, type AppEnv, type Deps } from '../../context'
+import { ROLES, type Role } from '../../env'
 import { idField, bool, jsonBody, num, obj, str, strArray } from '../body'
 import { fail } from '../errors'
 import { clampFoodThreshold, FOOD_THRESHOLD_DEFAULT } from '../../game/combat'
@@ -27,6 +29,8 @@ function settingsView(deps: Deps, userId: UserId) {
   return {
     model: getModel(deps.db, userId, deps.defaultModel),
     modelDefault: deps.defaultModel,
+    models: roleModelsView(deps, userId),
+    modelDefaults: roleDefaults(deps),
     study: readStudyPrefs(deps.db, userId),
     openrouter: { key: hasUserKey(deps, userId) },
     deckInstruction: rememberedDeckInstruction(deps.db, userId) ?? '',
@@ -47,9 +51,15 @@ async function updateSettings(c: Context<AppEnv>) {
   const body = await jsonBody(c)
   const model = str(body, 'model')
   const study = obj(body, 'study')
-  const error = modelError(model) ?? studyError(deps, userId, study) ?? timeZoneError(body)
+  const models = obj(body, 'models')
+  const error =
+    modelError(model) ??
+    modelsError(models) ??
+    studyError(deps, userId, study) ??
+    timeZoneError(body)
   if (error) return fail(c, 400, error)
   if (model !== undefined) setUserSetting(deps.db, userId, 'model', model.trim())
+  applyRoleModels(deps, userId, models)
   if (study) writeStudyPrefs(deps.db, userId, studyPatch(study))
   applyScalars(deps, userId, body)
   return c.json(settingsReply(deps, userId))
@@ -64,7 +74,40 @@ function timeZoneError(body: Record<string, unknown>): string | undefined {
 function settingsReply(deps: Deps, userId: UserId) {
   return {
     model: getModel(deps.db, userId, deps.defaultModel),
+    models: roleModelsView(deps, userId),
     study: readStudyPrefs(deps.db, userId),
+  }
+}
+
+function roleModelsView(deps: Deps, userId: UserId): Record<Role, string> {
+  const pairs = ROLES.map((role) => [
+    role,
+    getRoleModel(deps.db, userId, role, modelDefaultFor(deps, role)),
+  ])
+  return Object.fromEntries(pairs) as Record<Role, string>
+}
+
+function roleDefaults(deps: Deps): Record<Role, string> {
+  return Object.fromEntries(ROLES.map((role) => [role, modelDefaultFor(deps, role)])) as Record<
+    Role,
+    string
+  >
+}
+
+function modelsError(models?: Record<string, unknown>): string | undefined {
+  if (!models) return undefined
+  for (const role of ROLES) {
+    const value = models[role]
+    if (value !== undefined && typeof value !== 'string') return `invalid model for ${role}`
+  }
+  return undefined
+}
+
+function applyRoleModels(deps: Deps, userId: UserId, models?: Record<string, unknown>): void {
+  if (!models) return
+  for (const role of ROLES) {
+    const value = models[role]
+    if (typeof value === 'string') setUserSetting(deps.db, userId, `model.${role}`, value.trim())
   }
 }
 

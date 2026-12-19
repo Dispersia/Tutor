@@ -33,7 +33,7 @@ function unseenCards(deps: Deps, userId: UserId, deckId: DeckId): number {
 }
 
 async function growPath(deps: Deps, userId: UserId, deckId: DeckId, count: number): Promise<void> {
-  const planner = await plannerFor(deps, userId)
+  const planner = await plannerFor(deps, userId, `deck:${deckId}`)
   if (!planner) return
   await startDeckGrowth(deps.db, userId, deckId, {
     count,

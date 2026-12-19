@@ -7,7 +7,14 @@
   import { logout, session, updateProfile } from '#lib/session.svelte'
   import { speechStatus, unloadSpeech, wakeSpeech } from '#lib/speech'
   import { ACCENT } from '#lib/theme'
-  import type { ExerciseInfo, ModelInfo, PublicUser, SpeechStatus, StudyPrefs } from '#lib/types'
+  import type {
+    ExerciseInfo,
+    ModelInfo,
+    PublicUser,
+    RoleModels,
+    SpeechStatus,
+    StudyPrefs,
+  } from '#lib/types'
   import { haptics } from '#lib/haptics.svelte'
   import Spinner from '#lib/components/Spinner.svelte'
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte'
@@ -29,6 +36,8 @@
   let modelsLoading = $state(false)
   let keyStatus = $state<'user' | 'server' | false>(false)
   let keyInput = $state('')
+  let genModel = $state('')
+  let genDefault = $state('')
   let handle = $state('')
   let dailyGoal = $state(50)
   let foodThreshold = $state(50)
@@ -62,6 +71,8 @@
   type SettingsPayload = {
     model: string
     modelDefault: string
+    models?: Partial<RoleModels>
+    modelDefaults?: Partial<RoleModels>
     study?: StudyPrefs
     openrouter: { key: 'user' | 'server' | false }
     foodThreshold?: number
@@ -72,6 +83,8 @@
   function applySettings(s: SettingsPayload) {
     model = s.model
     modelDefault = s.modelDefault
+    genModel = s.models?.generator ?? ''
+    genDefault = s.modelDefaults?.generator ?? modelDefault
     if (s.study) {
       study = s.study
       stepsText = (s.study.learningSteps ?? []).join(', ')
@@ -202,9 +215,10 @@
     note = ''
     try {
       if (keyInput.trim()) await saveKey()
+      const generation = genModel.trim()
       const r = await api<{ model: string }>('/api/settings', {
         method: 'PUT',
-        body: JSON.stringify({ model }),
+        body: JSON.stringify({ model, models: { generator: generation, judge: generation } }),
       })
       model = r.model
       note = 'OpenRouter settings saved.'
@@ -314,6 +328,8 @@
     bind:keyInput
     bind:model
     {modelDefault}
+    bind:genModel
+    {genDefault}
     {models}
     {modelsLoading}
     onSave={saveOpenRouter}

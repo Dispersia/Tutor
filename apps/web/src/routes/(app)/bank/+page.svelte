@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { useSkills } from '#lib/skills/store.svelte'
   import { getItem, toggleDistill, type ItemDetailDTO, type ItemDTO } from '#lib/skills'
-  import { itemRigs, rigGainedSince } from '#lib/idle'
+  import { itemRigs, rigGain } from '#lib/idle'
   import { ACCENT, accentStyle, tierAccent } from '#lib/theme'
   import { href } from '#lib/paths'
   import Spinner from '#lib/components/Spinner.svelte'
@@ -10,7 +10,7 @@
 
   const board = useSkills()
   const itemMap = $derived(board.itemMap)
-  const rigs = $derived(itemRigs(board.skills))
+  const rigs = $derived(itemRigs(board.skills, board.now))
   const allowed = $derived(new Set(board.distill.allow))
   let busy = $state(false)
   let selected = $state<ItemDTO | null>(null)
@@ -114,7 +114,7 @@
           {#each group.rows as row (row.itemId)}
             {@const item = itemMap.get(row.itemId)}
             {@const rig = rigs.get(row.itemId)}
-            {@const delta = rig ? rigGainedSince(rig, board.fetchedAt, board.now)[row.itemId] : 0}
+            {@const delta = rigGain(rig ?? null, row.itemId, board.fetchedAt, board.now)}
             {@const queued = allowed.has(row.itemId)}
             <button
               class="chip"

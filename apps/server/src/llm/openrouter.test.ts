@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test'
+import { toUserId } from '../ids'
 import { OpenRouter, parseSseData } from './openrouter'
+import { setUsageSink, type UsageEvent } from './usage'
 
 test('parseSseData handles deltas, usage, done and garbage', () => {
   expect(parseSseData('[DONE]')).toEqual({ type: 'done' })
@@ -118,6 +120,41 @@ test('chatJSON requests no hidden reasoning by default and honours an override',
   expect(bodies[1]!.reasoning).toEqual({ effort: 'low' })
 
   globalThis.fetch = orig
+})
+
+test('usage is reported to the sink with the instance identity', async () => {
+  const orig = globalThis.fetch
+  globalThis.fetch = (async () =>
+    Response.json({
+      choices: [{ message: { content: '{"ok":true}' } }],
+      usage: { prompt_tokens: 7, completion_tokens: 3, total_tokens: 10, cost: 0.02 },
+    })) as unknown as typeof fetch
+  const seen: UsageEvent[] = []
+  setUsageSink((event) => seen.push(event))
+  const or = new OpenRouter('k', 'http://stub', {
+    role: 'generator',
+    label: 'deck:d1',
+    userId: toUserId('u1'),
+  })
+  await or.chatJSON({
+    model: 'fable',
+    messages: [{ role: 'user', content: 'x' }],
+    schema: { type: 'object' },
+  })
+  setUsageSink()
+  globalThis.fetch = orig
+  expect(seen).toEqual([
+    {
+      model: 'fable',
+      role: 'generator',
+      label: 'deck:d1',
+      userId: toUserId('u1'),
+      promptTokens: 7,
+      completionTokens: 3,
+      totalTokens: 10,
+      costUsd: 0.02,
+    },
+  ])
 })
 
 test('chatJSON names a response cut off by the output cap', async () => {

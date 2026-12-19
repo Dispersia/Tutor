@@ -1,4 +1,4 @@
-import { curveLevelInfo, curveXpForLevel, type LevelCurve } from './curve'
+import { curveLevelInfo, curveXpForLevel, PROGRESSION_CURVE, type LevelCurve } from './curve'
 
 type BandLine = 'plate' | 'leather' | 'cloth' | 'wood' | 'jewelry'
 
@@ -207,7 +207,7 @@ export function bandXpForLevel(level: number): number {
 
 const BAND_MAX_LEVEL = 100
 
-const BAND_CURVE: LevelCurve = { base: 50, step: 0.25, power: 2, max: BAND_MAX_LEVEL }
+const BAND_CURVE: LevelCurve = { ...PROGRESSION_CURVE, max: BAND_MAX_LEVEL }
 
 export interface BandLevelInfo {
   level: number

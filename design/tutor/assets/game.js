@@ -1,6 +1,6 @@
 /* ==========================================================================
    Tutor — interaction
-   The icon sprite, live rig ticker, sheets, talents, the deck builder and
+   The icon sprite, live rig ticker, sheets, the deck builder and
    the drill. No dependencies; everything runs from the filesystem.
    ========================================================================== */
 ;(function () {
@@ -258,78 +258,7 @@
     })
   }
 
-  /* --- 5. Talents ---------------------------------------------------------
-     A choice is recorded per profession and the ladder re-renders. */
-
-  var TALENT_KEY = 'tutor.talents'
-
-  function readTalents() {
-    try {
-      return JSON.parse(localStorage.getItem(TALENT_KEY) || '{}')
-    } catch (err) {
-      return {}
-    }
-  }
-
-  function writeTalents(data) {
-    try {
-      localStorage.setItem(TALENT_KEY, JSON.stringify(data))
-    } catch (err) {
-      /* storage unavailable; the ladder still renders its default state */
-    }
-  }
-
-  function startTalents() {
-    var ladder = document.querySelector('[data-ladder]')
-    if (!ladder) return
-    var prof = ladder.dataset.ladder
-    var respec = document.querySelector('[data-respec]')
-    var live = document.querySelector('[data-talent-log]')
-
-    function render() {
-      var taken = readTalents()[prof] || {}
-      ladder.querySelectorAll('[data-choice]').forEach(function (button) {
-        var key = button.dataset.choice
-        var isTaken = taken[key] === true
-        button.setAttribute('aria-pressed', isTaken ? 'true' : 'false')
-        button.classList.toggle('choice--taken', isTaken)
-        var mark = button.querySelector('.choice__mark use')
-        if (mark) mark.setAttribute('href', isTaken ? '#i-check' : '#i-plus')
-      })
-      if (live) {
-        var picked = Object.keys(taken).filter(function (k) {
-          return taken[k]
-        })
-        var bound = ladder.querySelectorAll('.node--done').length + picked.length
-        var total = ladder.querySelectorAll('.node').length
-        live.textContent = bound + ' of ' + total + ' bound'
-      }
-    }
-
-    ladder.addEventListener('click', function (event) {
-      var button = event.target.closest('[data-choice]')
-      if (!button || button.classList.contains('choice--taken')) return
-      var all = readTalents()
-      var taken = all[prof] || {}
-      taken[button.dataset.choice] = true
-      all[prof] = taken
-      writeTalents(all)
-      render()
-    })
-
-    if (respec) {
-      respec.addEventListener('click', function () {
-        var all = readTalents()
-        delete all[prof]
-        writeTalents(all)
-        render()
-      })
-    }
-
-    render()
-  }
-
-  /* --- 6. Deck builder ---------------------------------------------------- */
+  /* --- 5. Deck builder ---------------------------------------------------- */
 
   function startBuilder() {
     var form = document.querySelector('[data-builder]')
@@ -371,7 +300,7 @@
     }
   }
 
-  /* --- 7. Decks -----------------------------------------------------------
+  /* --- 6. Decks -----------------------------------------------------------
      A failed build retries in place: the banner goes, the skeleton returns. */
 
   function startDecks() {
@@ -412,7 +341,7 @@
     }
   }
 
-  /* --- 8. The drill ------------------------------------------------------- */
+  /* --- 7. The drill ------------------------------------------------------- */
 
   function startDrill() {
     var form = document.querySelector('[data-drill]')
@@ -480,7 +409,7 @@
     })
   }
 
-  /* --- 9. Settings -------------------------------------------------------- */
+  /* --- 8. Settings -------------------------------------------------------- */
 
   var MOTION_KEY = 'tutor.reducedMotion'
 
@@ -506,12 +435,11 @@
     })
   }
 
-  /* --- 10. Boot ----------------------------------------------------------- */
+  /* --- 9. Boot ----------------------------------------------------------- */
 
   function boot() {
     startRigs()
     startSheets()
-    startTalents()
     startBuilder()
     startDecks()
     startDrill()

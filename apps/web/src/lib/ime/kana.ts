@@ -236,6 +236,8 @@ export const kana: ImeEngine = {
   columns: 10,
   rows: ROWS,
   symbols: SYMBOL_ROWS,
+  punctuation: ['、', '。'],
+  punctuationLabels: [',', '.'],
   shift: SHIFT,
   physical: PHYSICAL,
   initial: emptyState,

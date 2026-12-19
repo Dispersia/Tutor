@@ -2,6 +2,7 @@ import type { UserId } from '../../ids'
 import { and, eq } from 'drizzle-orm'
 import type { Db } from '../client'
 import { settings, userSettings } from '../schema'
+import type { Role } from '../../env'
 
 export function getSetting(db: Db, key: string): string | undefined {
   return db.select().from(settings).where(eq(settings.key, key)).get()?.value
@@ -44,6 +45,12 @@ export function getModel(db: Db, userId: UserId, defaultModel: string): string {
   const raw = getUserSetting(db, userId, 'model')
   if (raw && raw.trim()) return raw
   return legacyModel(db, userId) ?? defaultModel
+}
+
+export function getRoleModel(db: Db, userId: UserId, role: Role, roleDefault: string): string {
+  const raw = getUserSetting(db, userId, `model.${role}`)
+  if (raw && raw.trim()) return raw
+  return getModel(db, userId, roleDefault)
 }
 
 function legacyModel(db: Db, userId: UserId): string | undefined {

@@ -3,9 +3,10 @@ import type { Card } from '@tutor/core'
 import type { Db } from '../db/client'
 import { deleteCards, listCards, updateCard } from '../db/repo'
 import type { ChatMessage, OpenRouter } from '../llm/openrouter'
-import { langName, scriptRule } from '../llm/prompts'
+import { grammarRules, langName, scriptRule } from '../llm/prompts'
 import { roleReasoning } from '../env'
 import { introducesWord, leapsAhead } from './context'
+import { unseenParts } from './known'
 import { mandarinSentenceZhuyin } from './mandarin'
 import { stripMetaCommentary, tokensMatchBack, type PlannedCard } from './plan'
 import type { CharacterVariant } from '../frequency/source'
@@ -182,11 +183,10 @@ function indexVerdicts(cards: AuditCard[] | undefined): Map<number, AuditCard> {
 }
 
 function batchMessages(ctx: SweepCtx, batch: Card[]): ChatMessage[] {
-  const system = systemFor(
-    langName(ctx.deck.targetLang),
-    langName(ctx.deck.sourceLang),
-    scriptRule(ctx.deck.targetLang, ctx.deck),
-  )
+  const rules = [scriptRule(ctx.deck.targetLang, ctx.deck), grammarRules(ctx.deck.targetLang)]
+    .filter(Boolean)
+    .join(' ')
+  const system = systemFor(langName(ctx.deck.targetLang), langName(ctx.deck.sourceLang), rules)
   return [
     { role: 'system', content: system },
     { role: 'user', content: userPrompt(ctx, batch) },
@@ -257,11 +257,11 @@ function writeRewrite(ctx: SweepCtx, card: Card, next: Rewrite, tally: DeckSweep
 }
 
 function rejection(ctx: SweepCtx, card: Card, next: Rewrite): string | undefined {
-  const invalid =
+  return (
     grammarRejection(card, next) ??
     sentenceRejection(card, next) ??
     nPlusOneRejection(ctx, card, next)
-  return invalid
+  )
 }
 
 function grammarRejection(card: Card, next: Rewrite): string | undefined {
@@ -285,6 +285,9 @@ function sentenceRejection(card: Card, next: Rewrite): string | undefined {
 function nPlusOneRejection(ctx: SweepCtx, card: Card, next: Rewrite): string | undefined {
   const future = futureWords(ctx.vocabByStep, stepOf(card))
   const planned = plannedCard(card, next)
+  const known = new Set(knownAtStep(ctx.vocabByStep, stepOf(card)))
+  const unseen = unseenParts(ctx.deck.targetLang, planned, known)
+  if (unseen.words.length) return `uses words not yet met: ${unseen.words.join(' ')}`
   const promptText = typeof next.payload.prompt === 'string' ? next.payload.prompt : ''
   const promptTokens = promptText ? tokenize(promptText.replace(/___/g, ''), ctx.vocabSorted) : []
   if (!leapsAhead(planned, future) && !promptTokens.some((t) => future.has(t))) return undefined

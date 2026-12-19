@@ -3,10 +3,20 @@ import { clearEncounter, getEncounter, setPlayerHp, upsertEncounter } from '../d
 import type { Db } from '../db/client'
 import { atomic } from '../db/repo/helpers'
 import type { EventBus } from '../events'
-import { MONSTER_BY_ID, incomingDamage, rollDrops } from '../game/combat'
+import {
+  contractOf,
+  MONSTER_BY_ID,
+  incomingDamage,
+  isWeakness,
+  monsterHitDamage,
+  nextEnrage,
+  rollDrops,
+  strikeDamage,
+  type StrikeMods,
+} from '../game/combat'
 import { type Cost, type SkillId } from '../game/skills'
-import { DEFEAT_HP, bestFood, foodThreshold, loadPlayerCombat, type PlayerCombat } from './combat'
-import { consumeItems, grantFixedItems } from './items'
+import { autoEat, DEFEAT_HP, loadPlayerCombat, type PlayerCombat } from './combat'
+import { grantFixedItems } from './items'
 import { awardXp } from './overview'
 import { awardActionXp, loadProgress, primaryActionId, type ProgressCtx } from './progress'
 
@@ -23,11 +33,14 @@ export interface HitOutcome {
   playerDamage: number
   playerHp: number
   playerMaxHp: number
+  enrage: number
+  weak: boolean
+  frenzied: boolean
+  contract: string
   outcome: 'ongoing' | 'won' | 'lost'
   drops: Cost[]
   xp: number
   ate: { item: string; heal: number; playerHp: number } | null
-  talentUnlocked: number | null
 }
 
 interface EncounterContext {
@@ -72,34 +85,22 @@ function fallbackNumbers(
   }
 }
 
-function autoEat(
-  db: Db,
-  bus: EventBus,
-  userId: UserId,
-  state: { playerHp: number; maxHp: number; foodEaten: number },
-): { playerHp: number; foodEaten: number; ate: HitOutcome['ate'] } {
-  const { maxHp, foodEaten } = state
-  if (state.playerHp <= 0 || state.playerHp / maxHp >= foodThreshold(db, userId)) {
-    return { playerHp: state.playerHp, foodEaten, ate: null }
-  }
-  const food = bestFood(db, userId)
-  if (!food?.heal) return { playerHp: state.playerHp, foodEaten, ate: null }
-  consumeItems(db, bus, userId, [{ item: food.id, count: 1 }])
-  const healed = Math.min(maxHp, state.playerHp + food.heal)
-  return {
-    playerHp: healed,
-    foodEaten: foodEaten + 1,
-    ate: { item: food.id, heal: food.heal, playerHp: healed },
-  }
-}
-
 interface StrikeHit {
   damage: number
   crit: boolean
   haste: boolean
+  weak: boolean
   monsterHp: number
   playerHp: number
   xp: number
+}
+
+function strikeMods(pc: PlayerCombat, ctx: EncounterContext, rand: () => number): StrikeMods {
+  return {
+    crit: pc.crit > 0 && rand() < pc.crit,
+    haste: pc.haste > 0 && rand() < pc.haste,
+    weak: isWeakness(ctx.monster.weakTo, pc.combatStyle),
+  }
 }
 
 function playerStrike(
@@ -108,37 +109,26 @@ function playerStrike(
   playerHp: number,
   rand: () => number,
 ): StrikeHit {
-  const crit = pc.crit > 0 && rand() < pc.crit
-  const haste = pc.haste > 0 && rand() < pc.haste
-  const damage = strikeDamage(pc, ctx, crit, haste)
+  const mods = strikeMods(pc, ctx, rand)
+  const damage = strikeDamage(pc.power, ctx.enc.powerBonus, mods)
+  return strikeHit(ctx, pc, playerHp, damage, mods)
+}
+
+function strikeHit(
+  ctx: EncounterContext,
+  pc: PlayerCombat,
+  playerHp: number,
+  damage: number,
+  mods: StrikeMods,
+): StrikeHit {
   const heal = pc.lifesteal > 0 ? Math.round(damage * pc.lifesteal) : 0
   return {
     damage,
-    crit,
-    haste,
+    ...mods,
     monsterHp: Math.max(0, ctx.enc.monsterHp - damage),
     playerHp: heal > 0 ? Math.min(ctx.maxHp, playerHp + heal) : playerHp,
     xp: Math.max(1, Math.round(ctx.xpReward / 4)),
   }
-}
-
-function strikeDamage(
-  pc: PlayerCombat,
-  ctx: EncounterContext,
-  crit: boolean,
-  haste: boolean,
-): number {
-  const multiplier = (crit ? 1.75 : 1) * (haste ? 1.5 : 1)
-  return Math.max(1, Math.round(pc.power * (1 + ctx.enc.powerBonus) * multiplier))
-}
-
-function monsterStrike(
-  pc: PlayerCombat,
-  playerHp: number,
-  monsterDamage: number,
-): { playerDamage: number; playerHp: number } {
-  const playerDamage = incomingDamage(monsterDamage, pc.armour)
-  return { playerDamage, playerHp: Math.max(0, playerHp - playerDamage) }
 }
 
 interface ExchangeState {
@@ -149,6 +139,7 @@ interface ExchangeState {
   xp: number
   drops: Cost[]
   outcome: HitOutcome['outcome']
+  enrage: number
 }
 
 function settleExchange(
@@ -205,6 +196,8 @@ function ongoingRow(ctx: EncounterContext, state: ExchangeState) {
     foodEaten: state.foodEaten,
     totalDamage: ctx.enc.totalDamage + state.damage,
     xpEarned: ctx.enc.xpEarned + state.xp,
+    enrage: state.enrage,
+    contract: ctx.enc.contract,
   }
 }
 
@@ -214,14 +207,13 @@ function awardExchange(
   userId: UserId,
   parts: { skill: SkillId; xp: number },
   progress: ProgressCtx,
-): number | null {
-  if (parts.xp <= 0) return null
-  const award = awardActionXp(db, bus, userId, {
+): void {
+  if (parts.xp <= 0) return
+  awardActionXp(db, bus, userId, {
     actionId: primaryActionId(parts.skill),
     amount: parts.xp,
     ctx: progress,
   })
-  return award.talentUnlocked
 }
 
 interface Exchange {
@@ -230,18 +222,17 @@ interface Exchange {
   damage: number
   crit: boolean
   haste: boolean
+  weak: boolean
   xp: number
   playerDamage: number
+  enrage: number
+  frenzied: boolean
 }
 
 interface Decided {
   outcome: HitOutcome['outcome']
   xp: number
   drops: Cost[]
-}
-
-interface OutcomeParts extends Decided {
-  talentUnlocked: number | null
 }
 
 interface Resolve {
@@ -267,12 +258,19 @@ function combatResolveTx(
   const progress = loadProgress(db, userId)
   const ctx = encounterContext(db, userId, enc, progress.levels)
   if (!ctx) return null
-  const eaten = autoEat(db, bus, userId, {
+  const eaten = eatenFor(db, bus, userId, enc, ctx)
+  return runEncounter({ db, bus, userId, ctx, progress, correct, eaten, rand })
+}
+
+function eatenFor(db: Db, bus: EventBus, userId: UserId, enc: EncounterRow, ctx: EncounterContext) {
+  if (contractOf(enc.contract).noFood) {
+    return { playerHp: enc.playerHp, foodEaten: enc.foodEaten, ate: null }
+  }
+  return autoEat(db, bus, userId, {
     playerHp: enc.playerHp,
     maxHp: ctx.maxHp,
     foodEaten: enc.foodEaten,
   })
-  return runEncounter({ db, bus, userId, ctx, progress, correct, eaten, rand })
 }
 
 export const combatResolve = atomic(combatResolveTx)
@@ -282,7 +280,7 @@ function runEncounter(req: Resolve): HitOutcome {
   const ex = strikeExchange(ctx, correct, eaten.playerHp, rand)
   if (correct) emitHit(req, ex)
   const decided = decideOutcome(ctx, progress, ex, rand)
-  const awarded = awardStrike(req, decided)
+  awardStrike(req, decided)
   settleExchange(req.db, req.bus, req.userId, ctx, {
     monsterHp: ex.monsterHp,
     playerHp: ex.playerHp,
@@ -291,8 +289,9 @@ function runEncounter(req: Resolve): HitOutcome {
     xp: decided.xp,
     drops: decided.drops,
     outcome: decided.outcome,
+    enrage: ex.enrage,
   })
-  return hitOutcome({ ctx, correct, ate: eaten.ate, ex, p: awarded })
+  return hitOutcome({ ctx, correct, ate: eaten.ate, ex, decided })
 }
 
 function emitHit(req: Resolve, ex: Exchange): void {
@@ -306,9 +305,21 @@ function emitHit(req: Resolve, ex: Exchange): void {
   })
 }
 
-function swingBack(ctx: EncounterContext, hit: StrikeHit | undefined, playerHp: number) {
-  if (hit && hit.monsterHp <= 0) return { playerDamage: 0, playerHp }
-  return monsterStrike(ctx.pc, playerHp, ctx.monsterDamage)
+function swingBack(
+  ctx: EncounterContext,
+  hit: StrikeHit | undefined,
+  playerHp: number,
+  enrage: number,
+) {
+  if (hit && hit.monsterHp <= 0) return { playerDamage: 0, playerHp, frenzied: false }
+  const hpAfter = hit?.monsterHp ?? ctx.enc.monsterHp
+  const punch = monsterHitDamage(ctx.monster, hpAfter, ctx.monsterMaxHp, ctx.monsterDamage)
+  const playerDamage = incomingDamage(punch.damage, ctx.pc.armour, enrage)
+  return {
+    playerDamage,
+    playerHp: Math.max(0, playerHp - playerDamage),
+    frenzied: punch.frenzied,
+  }
 }
 
 function strikeExchange(
@@ -318,15 +329,30 @@ function strikeExchange(
   rand: () => number,
 ): Exchange {
   const hit = correct ? playerStrike(ctx.pc, ctx, startHp, rand) : undefined
-  const blow = swingBack(ctx, hit, hit?.playerHp ?? startHp)
+  const enrage = nextEnrage(ctx.enc.enrage ?? 0, correct)
+  const blow = swingBack(ctx, hit, hit?.playerHp ?? startHp, enrage)
+  return exchangeView(ctx, hit, blow, enrage)
+}
+
+type Blow = ReturnType<typeof swingBack>
+
+function exchangeView(
+  ctx: EncounterContext,
+  hit: StrikeHit | undefined,
+  blow: Blow,
+  enrage: number,
+): Exchange {
   return {
     monsterHp: hit?.monsterHp ?? ctx.enc.monsterHp,
     playerHp: blow.playerHp,
     damage: hit?.damage ?? 0,
     crit: hit?.crit ?? false,
     haste: hit?.haste ?? false,
+    weak: hit?.weak ?? false,
     xp: hit?.xp ?? 0,
     playerDamage: blow.playerDamage,
+    enrage,
+    frenzied: blow.frenzied,
   }
 }
 
@@ -337,22 +363,22 @@ function decideOutcome(
   rand: () => number,
 ): Decided {
   if (ex.monsterHp <= 0) {
-    const drops = rollDrops(ctx.monster.drops, progress.bonuses.drop, rand)
+    const bonus = progress.bonuses.drop + contractOf(ctx.enc.contract).dropBonus
+    const drops = rollDrops(ctx.monster.drops, bonus, rand)
     return { outcome: 'won', xp: ex.xp + ctx.xpReward, drops }
   }
   if (ex.playerHp <= 0) return { outcome: 'lost', xp: ex.xp, drops: [] }
   return { outcome: 'ongoing', xp: ex.xp, drops: [] }
 }
 
-function awardStrike(req: Resolve, decided: Decided): OutcomeParts {
-  const talentUnlocked = awardExchange(
+function awardStrike(req: Resolve, decided: Decided): void {
+  awardExchange(
     req.db,
     req.bus,
     req.userId,
     { skill: req.ctx.pc.skill, xp: decided.xp },
     req.progress,
   )
-  return { ...decided, talentUnlocked }
 }
 
 interface HitParts {
@@ -360,7 +386,7 @@ interface HitParts {
   correct: boolean
   ate: HitOutcome['ate']
   ex: Exchange
-  p: OutcomeParts
+  decided: Decided
 }
 
 function hitOutcome(h: HitParts): HitOutcome {
@@ -369,7 +395,7 @@ function hitOutcome(h: HitParts): HitOutcome {
     skill: h.ctx.pc.skill,
     ...strikeView(h.ex),
     ...encounterNumbers(h.ctx),
-    ...h.p,
+    ...h.decided,
     ate: h.ate,
   }
 }
@@ -379,9 +405,12 @@ function strikeView(ex: Exchange) {
     damage: ex.damage,
     crit: ex.crit,
     haste: ex.haste,
+    weak: ex.weak,
     monsterHp: ex.monsterHp,
     playerDamage: ex.playerDamage,
     playerHp: ex.playerHp,
+    enrage: ex.enrage,
+    frenzied: ex.frenzied,
   }
 }
 
@@ -391,5 +420,6 @@ function encounterNumbers(ctx: EncounterContext) {
     monsterDamage: ctx.monsterDamage,
     monsterLevel: ctx.monsterLevel,
     playerMaxHp: ctx.maxHp,
+    contract: ctx.enc.contract,
   }
 }

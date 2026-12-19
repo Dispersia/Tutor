@@ -9,6 +9,8 @@
     keyInput: string
     model: string
     modelDefault: string
+    genModel: string
+    genDefault: string
     models: ModelInfo[]
     modelsLoading: boolean
     onSave: () => void
@@ -19,6 +21,8 @@
     keyInput = $bindable(),
     model = $bindable(),
     modelDefault,
+    genModel = $bindable(),
+    genDefault,
     models,
     modelsLoading,
     onSave,
@@ -47,9 +51,16 @@
     <span class="mb-1 block text-xs text-ink-400">Model</span>
     <input list="models" bind:value={model} placeholder="model id" class="field" />
   </label>
+  <label class="mt-3 block">
+    <span class="mb-1 block text-xs text-ink-400">Model for card generation — optional</span>
+    <input list="models" bind:value={genModel} placeholder={genDefault} class="field" />
+  </label>
+  <p class="mt-1 text-xs text-ink-400">
+    Writes the cards and checks them before they are stored. Empty uses the model above.
+  </p>
   {#if modelsLoading}
     <p class="mt-2 flex items-center gap-2 text-xs text-ink-400">
-      <Spinner size={12} label="Loading the model catalogue" /> Loading the model catalogue…
+      <Spinner size={12} label="Loading the model catalog" /> Loading the model catalog…
     </p>
   {/if}
   <datalist id="models">

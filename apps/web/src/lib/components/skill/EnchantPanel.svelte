@@ -1,6 +1,7 @@
 <script lang="ts">
   import { accentStyle } from '#lib/theme'
   import { focusTrap } from '#lib/focusTrap'
+  import { enchantEffectText } from '#lib/inventoryview'
   import { itemIcon as itemIconOf, itemName as itemNameOf } from '#lib/components/combat/itemName'
   import type { EnchantDTO, EquippedDTO, GearInstanceDTO, GearSetDTO, ItemDTO } from '#lib/skills'
 
@@ -37,6 +38,7 @@
     hands: 'Hands',
     mainHand: 'Main hand',
     offHand: 'Off hand',
+    tool: 'Tools',
     ring1: 'Rings',
     trinket1: 'Trinkets',
   }
@@ -168,8 +170,7 @@
                   class="truncate text-xs"
                   style="color: {locked ? 'var(--color-ink-500)' : 'var(--color-ink-100)'}"
                 >
-                  {e.name} · +{e.value}
-                  {e.stat}
+                  {e.name} · {enchantEffectText(e)}
                 </p>
                 <p class="text-[10px] text-ink-500">
                   Lv {e.level} ·

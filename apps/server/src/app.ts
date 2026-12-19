@@ -9,6 +9,8 @@ import { registerChat } from './routes/chat'
 import { registerCombat } from './routes/combat'
 import { registerCurriculum } from './routes/curriculum'
 import { registerDecks } from './routes/decks'
+import { registerEngagement } from './routes/engagement'
+import { wireEngagement } from './services/engagement'
 import { registerHealth } from './routes/health'
 import { registerIme } from './routes/ime'
 import { registerModels } from './routes/models'
@@ -32,6 +34,7 @@ export function createApp(deps: Deps, opts: { staticDir: string; log?: boolean }
   if (opts.log !== false) app.use('*', logger())
   app.use('*', contextMiddleware(deps))
   app.use('/api/*', authMiddleware)
+  wireEngagement(deps.db, deps.events)
   registerRoutes(app, opts.staticDir)
   app.onError(errorHandler)
   return app
@@ -75,5 +78,6 @@ function registerRoutes(app: App, staticDir: string): void {
   registerSessions(app)
   registerSpeech(app)
   registerPush(app)
+  registerEngagement(app)
   registerStatic(app, staticDir)
 }

@@ -48,6 +48,7 @@ export interface DueRigRow {
   completions: number
   runEndsAt: number
   runStartedAt: number
+  lastChoice: string
 }
 
 export function dueRigAlerts(db: Db, at: number, leadMs: number): DueRigRow[] {
@@ -58,6 +59,7 @@ export function dueRigAlerts(db: Db, at: number, leadMs: number): DueRigRow[] {
       completions: actionProgress.completions,
       runEndsAt: actionProgress.runEndsAt,
       runStartedAt: actionProgress.runStartedAt,
+      lastChoice: actionProgress.lastChoice,
     })
     .from(actionProgress)
     .where(
@@ -90,6 +92,7 @@ export function listActiveRigs(db: Db, userId: UserId, at: number) {
       completions: actionProgress.completions,
       runEndsAt: actionProgress.runEndsAt,
       runStartedAt: actionProgress.runStartedAt,
+      lastChoice: actionProgress.lastChoice,
     })
     .from(actionProgress)
     .where(and(eq(actionProgress.userId, userId), gt(actionProgress.runEndsAt, at)))

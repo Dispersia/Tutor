@@ -1,6 +1,12 @@
 <script lang="ts">
   import { ACCENT, accentStyle, qualityAccent } from '#lib/theme'
-  import { enchantsText, lockedText, requiresText, statsText } from '#lib/inventoryview'
+  import {
+    enchantEffectText,
+    enchantsText,
+    lockedText,
+    requiresText,
+    statsText,
+  } from '#lib/inventoryview'
   import type { EnchantDTO, GearInstanceDTO, ItemDTO } from '#lib/skills'
 
   interface Props {
@@ -81,7 +87,7 @@
               >
                 {#each options as e (e.id)}
                   <option value={e.id} disabled={enchantingLevel < e.level}
-                    >{e.name} · +{e.value} {e.stat} · Lv {e.level}</option
+                    >{e.name} · {enchantEffectText(e)} · Lv {e.level}</option
                   >
                 {/each}
               </select>

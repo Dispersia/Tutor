@@ -10,6 +10,7 @@ import { makeAssessor, type AssessFn } from '../../pronunciation/assess'
 import { actionGate } from './action'
 import { exerciseCtx } from './exerciseCtx'
 import { readingMap } from './select'
+import { explainWrong } from './explain'
 import { wasIssued } from './issued'
 import { judgeFor } from './judge'
 import { recordGrade, uncountedOutcome } from './record'
@@ -77,9 +78,11 @@ async function gradeSpoken(call: SpeakCall) {
   const ctx = await speakCtx(call)
   try {
     const instance = await call.def.generate(ctx)
-    const result = await call.def.gradeAudio!(ctx, instance, audio)
-    const transcript = result.detail?.transcript
-    if (typeof transcript === 'string' && transcript.trim()) result.answer = transcript.trim()
+    const raw = await call.def.gradeAudio!(ctx, instance, audio)
+    const transcript =
+      typeof raw.detail?.transcript === 'string' ? raw.detail.transcript.trim() : ''
+    const result = await explainWrong({ ctx, instance, result: raw, answer: transcript })
+    if (transcript) result.answer = transcript
     if (result.detail?.noSpeech || fields.retry) {
       return c.json(uncountedOutcome(deps, user.id, result))
     }

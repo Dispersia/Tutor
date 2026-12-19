@@ -23,7 +23,7 @@
 
 <div class="border-b border-ink-700 pt-4 pb-5 mb-4">
   <h1 class="display text-3xl text-ink-100">History</h1>
-  <p class="sub mt-1.5">Everything you have practised, only visible to you.</p>
+  <p class="sub mt-1.5">Everything you have practiced, only visible to you.</p>
 </div>
 
 {#if list.loading}

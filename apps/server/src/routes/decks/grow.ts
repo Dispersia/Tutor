@@ -39,7 +39,7 @@ async function growHandler(c: Context<AppEnv>) {
   const body = growBody(await jsonBody(c))
   if (!claimDeck(deckId)) return fail(c, 409, 'deck is already being built')
   try {
-    const planner = await plannerFor(deps, user.id)
+    const planner = await plannerFor(deps, user.id, `deck:${deckId}`)
     if (!planner) return needKey(c)
     const req = { c, deps, deckId, body, planner }
     return await (body.all ? finishDeck(req) : growOnce(req))

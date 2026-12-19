@@ -1,7 +1,7 @@
-import type { UserId, CardId } from '../../ids'
-import { and, eq, gte, ne, sql } from 'drizzle-orm'
+import type { UserId, CardId, DeckId } from '../../ids'
+import { and, desc, eq, gte, ne, sql } from 'drizzle-orm'
 import type { Db } from '../client'
-import { reviews } from '../schema'
+import { cards, reviews } from '../schema'
 import { id, now } from './helpers'
 
 export interface ReviewInput {
@@ -62,7 +62,48 @@ export function dailyReviewCounts(db: Db, userId: UserId, since: number): DailyR
   return { newCards: cardsGradedSince(db, userId, since), reviews: gradedCount(db, userId, since) }
 }
 
-export function cardsGradedSince(db: Db, userId: UserId, since: number): number {
+export interface DeckAttempt {
+  cardId: CardId
+  exerciseId: string
+  score: number
+  latencyMs: number
+  createdAt: number
+}
+
+function attemptOf(row: {
+  cardId: CardId | null
+  exerciseId: string | null
+  score: number | null
+  latencyMs: number | null
+  createdAt: number
+}): DeckAttempt {
+  return {
+    cardId: (row.cardId ?? '') as CardId,
+    exerciseId: row.exerciseId ?? '',
+    score: Number(row.score ?? 0),
+    latencyMs: Number(row.latencyMs ?? 0),
+    createdAt: Number(row.createdAt),
+  }
+}
+
+export function deckAttempts(db: Db, userId: UserId, deckId: DeckId): DeckAttempt[] {
+  return db
+    .select({
+      cardId: reviews.cardId,
+      exerciseId: reviews.exerciseId,
+      score: reviews.score,
+      latencyMs: reviews.latencyMs,
+      createdAt: reviews.createdAt,
+    })
+    .from(reviews)
+    .innerJoin(cards, eq(cards.id, reviews.cardId))
+    .where(and(eq(reviews.userId, userId), eq(cards.deckId, deckId)))
+    .orderBy(desc(reviews.createdAt))
+    .all()
+    .map(attemptOf)
+}
+
+function cardsGradedSince(db: Db, userId: UserId, since: number): number {
   return db
     .select({ cardId: reviews.cardId })
     .from(reviews)

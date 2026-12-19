@@ -13,6 +13,7 @@ import type { Db } from '../db/client'
 import type { EventBus } from '../events'
 import { accountLevel } from './board'
 import { dayOf, userDay, userOffsetMin } from './clock'
+import { bumpTodayCounter } from './engagement'
 import { aggregateBonuses } from './progress'
 
 function activeDays(db: Db, userId: UserId): string[] {
@@ -88,6 +89,7 @@ export function awardXp(
   const bonus = aggregateBonuses(db, userId).globalXp
   const gained = Math.max(0, Math.round(req.amount * (1 + bonus)))
   addXpEvent(db, userId, gained, req.reason, req.sourceId)
+  bumpTodayCounter(db, userId, 'xp', gained)
   const total = sumXp(db, userId)
   upsertStats(db, userId, { xpTotal: total })
   bus.emit('xp.awarded', { userId, amount: gained, reason: req.reason, total })

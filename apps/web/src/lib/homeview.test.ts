@@ -4,10 +4,43 @@ import {
   daySummary,
   HEAT_WEEKS,
   heatDays,
+  rigRows,
   trendBuckets,
   trendGeometry,
   weekStart,
 } from './homeview'
+import type { SkillsResponse } from './skills'
+
+function board(over: Partial<SkillsResponse>): SkillsResponse {
+  return {
+    items: [],
+    inventory: [],
+    skills: [],
+    ...over,
+  } as unknown as SkillsResponse
+}
+
+function idle(over: Record<string, unknown>): Record<string, unknown> {
+  return {
+    actionId: 'a',
+    completions: 1,
+    active: true,
+    runEndsAt: 1_540_000,
+    runStartedAt: 1_000_000,
+    secondsLeft: 540,
+    runSec: 600,
+    maxRunSec: 10800,
+    runFullAtCompletions: 15,
+    runProgress: 0.05,
+    maxed: false,
+    intervalSec: 20,
+    crafts: 0,
+    xpPerCraft: 0.9,
+    produces: [],
+    consumes: [],
+    ...over,
+  }
+}
 
 function addDays(day: string, n: number): string {
   const dt = new Date(`${day}T00:00:00Z`)
@@ -116,4 +149,111 @@ test('trendGeometry draws a flat line when there is no activity', () => {
   const { dots } = trendGeometry([0, 0])
   expect(dots.map((d) => d.y)).toEqual([92, 92])
   expect(trendGeometry([]).area).toBe('')
+})
+
+test('rigRows lists what a rig uses, what it costs and how many you have left', () => {
+  const now = 1_000_000
+  const rows = rigRows(
+    board({
+      items: [
+        { id: 'bronze_bar', name: 'Bronze bar', icon: '🟫' },
+        { id: 'bronze_sword', name: 'Bronze sword', icon: '🗡️' },
+      ] as unknown as SkillsResponse['items'],
+      inventory: [{ itemId: 'bronze_bar', count: 4 }],
+      skills: [
+        {
+          id: 'blacksmithing',
+          name: 'Blacksmithing',
+          icon: '🔨',
+          category: 'artisan',
+          actions: [
+            {
+              id: 'forge-bronze',
+              name: 'Forge bronze',
+              choice: 'bronze_sword',
+              idle: idle({
+                actionId: 'forge-bronze',
+                consumes: [{ item: 'bronze_bar', count: 12 }],
+                produces: [{ item: 'bronze_sword', count: 1, multiplier: 1, remainder: 0 }],
+              }),
+            },
+          ],
+        },
+      ] as unknown as SkillsResponse['skills'],
+    }),
+    now,
+  )
+
+  expect(rows).toHaveLength(1)
+  const row = rows[0]!
+  expect(row.skillName).toBe('Blacksmithing')
+  expect(row.actionName).toBe('Forge bronze')
+  expect(row.leadIcon).toBe('🟫')
+  expect(row.itemName).toBe('Bronze bar')
+  expect(row.inputs).toEqual([
+    { itemId: 'bronze_bar', icon: '🟫', name: 'Bronze bar', cost: 12, have: 4 },
+  ])
+})
+
+test('rigRows drops a rig whose run has ended, even if the board still marks it active', () => {
+  const now = 1_000_000
+  const rows = rigRows(
+    board({
+      skills: [
+        {
+          id: 'mining',
+          name: 'Mining',
+          icon: '⛏️',
+          category: 'gathering',
+          actions: [
+            {
+              id: 'mine-copper',
+              name: 'Mine copper',
+              choice: '',
+              idle: idle({ actionId: 'mine-copper', runEndsAt: now - 1 }),
+            },
+          ],
+        },
+      ] as unknown as SkillsResponse['skills'],
+    }),
+    now,
+  )
+
+  expect(rows).toHaveLength(0)
+})
+
+test('rigRows falls back to the gathered item when a rig uses no materials', () => {
+  const now = 1_000_000
+  const rows = rigRows(
+    board({
+      items: [
+        { id: 'copper_ore', name: 'Copper ore', icon: '🟠' },
+      ] as unknown as SkillsResponse['items'],
+      skills: [
+        {
+          id: 'mining',
+          name: 'Mining',
+          icon: '⛏️',
+          category: 'gathering',
+          actions: [
+            {
+              id: 'mine-copper',
+              name: 'Mine copper',
+              choice: '',
+              idle: idle({
+                actionId: 'mine-copper',
+                produces: [{ item: 'copper_ore', count: 1, multiplier: 1, remainder: 0 }],
+              }),
+            },
+          ],
+        },
+      ] as unknown as SkillsResponse['skills'],
+    }),
+    now,
+  )
+
+  const row = rows[0]!
+  expect(row.inputs).toEqual([])
+  expect(row.leadIcon).toBe('🟠')
+  expect(row.yields).toBe('Copper ore')
 })

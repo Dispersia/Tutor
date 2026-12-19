@@ -78,6 +78,18 @@ const planReq = {
   count: 1,
 }
 
+test('the reviewer is told the Mandarin grammar rules', () => {
+  const [, user] = reviewMessages({
+    instruction: 'x',
+    targetLang: 'zh',
+    sourceLang: 'en',
+    words: [],
+    knownWords: [],
+    cards: [],
+  })
+  expect(user!.content).toContain('我是好的')
+})
+
 test('a review that cannot run stores nothing instead of unreviewed cards', async () => {
   const cards = [vocab('저')]
   const failing = async () => {

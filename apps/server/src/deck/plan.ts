@@ -9,7 +9,8 @@ import {
   type PlanRequest,
 } from './planPrompt'
 import { answerRepeatsPrompt, promptEndsAtBlank } from '../exercises/shared'
-import { bareText } from '../text/normalize'
+import { bareText, stripEndPunctuation } from '../text/normalize'
+import { isFunctionWord } from './functionWords'
 
 export type PlanTemplate = 'vocab' | 'sentence' | 'grammar'
 
@@ -32,62 +33,80 @@ export function storedTemplate(card: PlannedCard): PlanTemplate {
   return tokens.length === 1 ? 'vocab' : 'sentence'
 }
 
-const PAYLOAD_SCHEMA = {
+const STRING = { type: 'string' }
+const STRINGS = { type: 'array', items: { type: 'string' } }
+
+const PITCH_SCHEMA = {
   type: 'object',
   properties: {
-    tokens: { type: 'array', items: { type: 'string' } },
-    gloss: { type: 'string' },
-    distractors: { type: 'array', items: { type: 'string' } },
-    prompt: { type: 'string' },
-    answer: { type: 'string' },
-    options: { type: 'array', items: { type: 'string' } },
-    rule: { type: 'string' },
-    explanation: { type: 'string' },
-    intro: { type: 'boolean' },
+    syllables: STRINGS,
+    levels: { type: 'array', items: { type: 'string', enum: ['H', 'L'] } },
+    drop: { type: 'integer' },
   },
+  required: ['syllables', 'levels', 'drop'],
   additionalProperties: false,
 }
 
 const METADATA_SCHEMA = {
   type: 'object',
+  properties: { pitch: PITCH_SCHEMA },
+  required: ['pitch'],
+  additionalProperties: false,
+}
+
+const VOCAB_PAYLOAD = {
+  type: 'object',
+  properties: { explanation: STRING },
+  required: ['explanation'],
+  additionalProperties: false,
+}
+
+const SENTENCE_PAYLOAD = {
+  type: 'object',
+  properties: { tokens: STRINGS, gloss: STRING, distractors: STRINGS },
+  required: ['tokens', 'gloss', 'distractors'],
+  additionalProperties: false,
+}
+
+const GRAMMAR_PAYLOAD = {
+  type: 'object',
   properties: {
-    pitch: {
-      type: 'object',
-      properties: {
-        syllables: { type: 'array', items: { type: 'string' } },
-        levels: { type: 'array', items: { type: 'string', enum: ['H', 'L'] } },
-        drop: { type: 'integer' },
-      },
-      required: ['levels'],
-      additionalProperties: false,
-    },
+    prompt: STRING,
+    answer: STRING,
+    options: STRINGS,
+    rule: STRING,
+    explanation: STRING,
+    intro: { type: 'boolean' },
   },
-  additionalProperties: true,
+  required: ['prompt', 'answer', 'options', 'rule', 'explanation', 'intro'],
+  additionalProperties: false,
 }
 
-const CARD_FIELDS = {
-  front: { type: 'string' },
-  back: { type: 'string' },
-  reading: { type: 'string' },
-  metadata: METADATA_SCHEMA,
-}
-
-function cardVariant(template: string, payloadRequired: string[] = []) {
+function cardVariant(template: PlanTemplate, payload: object, payloadRequired: boolean) {
+  const required = ['template', 'front', 'back', 'reading']
+  if (payloadRequired) required.push('payload')
   return {
     type: 'object',
     properties: {
-      template: { const: template },
-      ...CARD_FIELDS,
-      payload: { ...PAYLOAD_SCHEMA, required: payloadRequired },
+      template: { type: 'string', const: template },
+      front: STRING,
+      back: STRING,
+      reading: STRING,
+      payload,
+      metadata: METADATA_SCHEMA,
     },
-    required: ['template', 'front', 'back'],
+    required,
     additionalProperties: false,
   }
 }
 
 function cardItems() {
   return {
-    anyOf: [cardVariant('vocab'), cardVariant('sentence'), cardVariant('grammar', ['explanation'])],
+    anyOf: [
+      cardVariant('vocab', VOCAB_PAYLOAD, false),
+      cardVariant('sentence', SENTENCE_PAYLOAD, true),
+      cardVariant('grammar', GRAMMAR_PAYLOAD, true),
+    ],
   }
 }
 
@@ -139,21 +158,35 @@ export function tokensMatchBack(tokens: unknown, back: string): boolean {
   return bareText(joined) === bareText(back)
 }
 
-export function sanitizePlannedCard(card: PlannedCard): PlannedCard | undefined {
+export function sanitizePlannedCard(
+  card: PlannedCard,
+  targetLang?: string,
+): PlannedCard | undefined {
   const front = stripMetaCommentary(card.front)
   const back = stripMetaCommentary(card.back)
   if (!front || !back || META_MARKERS.test(front) || META_MARKERS.test(back)) return undefined
   if (back.includes('___')) return undefined
   const payload = cleanPayload(card, back)
   if (payload === null) return undefined
-  if (card.template === 'grammar' && !grammarHasBlank(payload)) {
-    if (payload?.intro === true)
-      return { ...card, template: 'vocab', front, back, payload: teachingOf(payload) }
-    return undefined
+  const clean: PlannedCard = { ...card, front, back, payload }
+  if (clean.template === 'grammar') return cleanGrammarCard(clean, targetLang)
+  return vocabAllowed(clean, targetLang) ? clean : undefined
+}
+
+function cleanGrammarCard(card: PlannedCard, targetLang?: string): PlannedCard | undefined {
+  const payload = card.payload
+  if (grammarHasBlank(payload)) {
+    if (payload?.intro === true && !hasExplanation(payload)) return undefined
+    return card
   }
-  if (card.template === 'grammar' && payload?.intro === true && !hasExplanation(payload))
-    return undefined
-  return { ...card, front, back, payload }
+  if (payload?.intro !== true) return undefined
+  const word: PlannedCard = { ...card, template: 'vocab', payload: teachingOf(payload) }
+  return vocabAllowed(word, targetLang) ? word : undefined
+}
+
+function vocabAllowed(card: PlannedCard, targetLang: string | undefined): boolean {
+  if (card.template !== 'vocab') return true
+  return !isFunctionWord(targetLang, card.back) || hasExplanation(card.payload)
 }
 
 export const MIN_EXPLANATION = 20
@@ -234,9 +267,12 @@ function cleanLists(payload: Record<string, unknown>): void {
       .filter((o) => o !== '')
   }
   if (Array.isArray(payload.tokens)) {
-    payload.tokens = payload.tokens
-      .map((t) => (typeof t === 'string' ? t.trim() : t))
-      .filter((t) => t !== '')
+    payload.tokens = stripEndPunctuation(
+      payload.tokens
+        .filter((t): t is string => typeof t === 'string')
+        .map((t) => t.trim())
+        .filter(Boolean),
+    )
   }
 }
 
@@ -256,17 +292,20 @@ function toPlanned(c: unknown, targetLang?: string): PlannedCard | undefined {
   if (!card || typeof card.front !== 'string' || typeof card.back !== 'string') return undefined
   const template: PlanTemplate =
     card.template === 'sentence' || card.template === 'grammar' ? card.template : 'vocab'
-  return sanitizePlannedCard({
-    template,
-    front: card.front,
-    back: card.back,
-    reading: typeof card.reading === 'string' ? card.reading : undefined,
-    payload:
-      card.payload && typeof card.payload === 'object'
-        ? (card.payload as Record<string, unknown>)
-        : undefined,
-    metadata: normalizeMetadata(card.metadata, targetLang),
-  })
+  return sanitizePlannedCard(
+    {
+      template,
+      front: card.front,
+      back: card.back,
+      reading: typeof card.reading === 'string' ? card.reading : undefined,
+      payload:
+        card.payload && typeof card.payload === 'object'
+          ? (card.payload as Record<string, unknown>)
+          : undefined,
+      metadata: normalizeMetadata(card.metadata, targetLang),
+    },
+    targetLang,
+  )
 }
 
 function normalizeMetadata(raw: unknown, targetLang?: string): Record<string, unknown> | undefined {

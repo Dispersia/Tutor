@@ -103,13 +103,43 @@ test('a lapse drops to relearning and keeps stability from growing', () => {
   const lapsed = schedule(easy.state, AGAIN, later)
   expect(lapsed.state.state).toBe('relearning')
   expect(lapsed.intervalDays).toBe(0)
-  expect(lapsed.dueAt).toBe(later + 10 * MIN_MS)
+  expect(lapsed.dueAt).toBe(later)
   expect(lapsed.state.lapses).toBe(1)
   expect(lapsed.state.stability).toBeLessThanOrEqual(easy.state.stability)
 
-  const done = schedule(lapsed.state, GOOD, later + 10 * MIN_MS)
+  const done = schedule(lapsed.state, GOOD, later)
   expect(done.state.state).toBe('review')
   expect(done.intervalDays).toBeGreaterThanOrEqual(1)
+})
+
+test('a missed due card stays due now so the due count does not drop', () => {
+  const review: FsrsState = {
+    ...NEW_STATE,
+    state: 'review',
+    stability: 20,
+    difficulty: 5,
+    reps: 3,
+    intervalDays: 20,
+    dueAt: now,
+    lastReviewAt: now - 20 * DAY,
+  }
+  const missed = schedule(review, AGAIN, now)
+  expect(missed.state.state).toBe('relearning')
+  expect(missed.dueAt).toBe(now)
+  const srs = new Map([['a', review]])
+  expect(countDue(['a'], srs, now)).toBe(1)
+  srs.set('a', missed.state)
+  expect(countDue(['a'], srs, now)).toBe(1)
+
+  const learning: FsrsState = {
+    ...NEW_STATE,
+    state: 'learning',
+    step: 1,
+    dueAt: now,
+    lastReviewAt: now,
+  }
+  const learningMissed = schedule(learning, AGAIN, now)
+  expect(learningMissed.dueAt).toBe(now)
 })
 
 test('memory updates match the ts-fsrs reference for every rating', () => {
@@ -252,7 +282,7 @@ describe('early reviews (combat drills ahead of the schedule)', () => {
     expect(due.state.state).toBe('review')
     const missed = schedule(early.state, 1, now)
     expect(missed.state.state).toBe('relearning')
-    expect(missed.dueAt).toBeGreaterThan(now)
+    expect(missed.dueAt).toBe(now)
   })
 
   test('selectCardId rotates when nothing is due instead of repeating one card', () => {

@@ -64,8 +64,8 @@ those keys at rest.
 | `GET /api/exercises` | the exercise registry |
 | `POST /api/practice/next` · `/api/practice/grade` · `/api/practice/speak` | next drill · grade it (+XP) · pronunciation |
 | `POST /api/practice/quiet` | "can't speak or listen right now": hide listen/speak cards for 15 min |
-| `GET /api/skills` | the profession board (skills, actions, talents, bank, gear) |
-| `POST /api/skills/talents` · `/api/skills/equip` | choose a talent · equip/unequip gear |
+| `GET /api/skills` | the profession board (skills, actions, bank, gear) |
+| `POST /api/skills/equip` | equip/unequip gear |
 | `GET /api/combat` · `POST /api/combat/{start,hit}` | monsters, player HP · start a fight · land a hit |
 | `GET /api/stats` | XP, level, streak |
 | `GET /api/speech/health` · `POST /api/speech/{tts,asr,wake,unload}` | speech, lazily started/stopped |

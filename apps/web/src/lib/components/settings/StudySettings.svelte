@@ -78,7 +78,7 @@
     <input type="checkbox" bind:checked={study.autoReinforce} class="h-4 w-4 accent-seal-400" />
   </label>
 
-  <p class="mt-4 text-xs text-ink-400">Exercise kinds offered when you practise.</p>
+  <p class="mt-4 text-xs text-ink-400">Exercise kinds offered when you practice.</p>
   <div class="mt-2 space-y-3">
     {#each drillGroups as group (group.modality)}
       {@const enabledCount = group.items.filter((i) => !i.disabled && !isDisabled(i.id)).length}

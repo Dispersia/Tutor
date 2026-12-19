@@ -10,6 +10,23 @@ export const lettersAndDigits = (s: string): string =>
 
 export const sentenceKey = (s: string): string => s.replace(/[\s.,!?。，！？、；：'"]/g, '').trim()
 
+const END_PUNCTUATION = /[.。！？!?…]+$/
+
+export function stripEndPunctuation(tokens: readonly string[]): string[] {
+  const out = tokens.map((t) => t.trim()).filter(Boolean)
+  while (out.length > 0) {
+    const last = out[out.length - 1]!
+    const trimmed = last.replace(END_PUNCTUATION, '')
+    if (trimmed === last) break
+    if (trimmed) {
+      out[out.length - 1] = trimmed
+      break
+    }
+    out.pop()
+  }
+  return out
+}
+
 function squash(s: string): string {
   return s
     .toLowerCase()

@@ -15,25 +15,6 @@
       0 3px 0 oklch(0.12 0.006 280 / 0.55);
     text-align: center;
   }
-  .cell::before,
-  .cell::after {
-    content: '';
-    position: absolute;
-    background: color-mix(in oklab, var(--accent) 22%, transparent);
-    pointer-events: none;
-  }
-  .cell::before {
-    left: 12%;
-    right: 12%;
-    top: 50%;
-    height: 1px;
-  }
-  .cell::after {
-    top: 12%;
-    bottom: 12%;
-    left: 50%;
-    width: 1px;
-  }
   .cell__glyph {
     position: relative;
     font-family: var(--font-display);
@@ -149,10 +130,6 @@
     border-color: var(--color-ink-700);
     background: var(--color-ink-850);
     box-shadow: none;
-  }
-  .cell--press:disabled::before,
-  .cell--press:disabled::after {
-    background: color-mix(in oklab, var(--color-ink-400) 20%, transparent);
   }
   .cell--press:disabled .cell__glyph,
   .cell--press:disabled .cell__reading {

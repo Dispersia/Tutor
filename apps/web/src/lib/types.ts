@@ -41,6 +41,13 @@ export interface ModelInfo {
   outputModalities: string[]
 }
 
+export type RoleModels = {
+  conversation: string
+  judge: string
+  generator: string
+  translator: string
+}
+
 export interface StudyPrefs {
   showZhuyin: boolean
   showFurigana: boolean

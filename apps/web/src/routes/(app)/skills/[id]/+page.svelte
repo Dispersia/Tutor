@@ -6,7 +6,6 @@
   import {
     applyEnchant,
     chooseAction,
-    chooseTalent,
     distillGear,
     setDistillMode,
     stopRig,
@@ -19,11 +18,10 @@
   import { cachedResource } from '#lib/resource.svelte'
   import { clock } from '#lib/clock.svelte'
   import { anyRigActive } from '#lib/idle'
-  import { buildBandGroups, buildTalentRail, queuedDistillables } from '#lib/skillview'
+  import { buildBandGroups, queuedDistillables } from '#lib/skillview'
   import DistillPanel from '#lib/components/skill/DistillPanel.svelte'
   import EnchantPanel from '#lib/components/skill/EnchantPanel.svelte'
   import SkillLedger from '#lib/components/skill/SkillLedger.svelte'
-  import TalentRail from '#lib/components/skill/TalentRail.svelte'
   import ActionList from '#lib/components/skill/ActionList.svelte'
   import ConfirmDialog from '#lib/components/ConfirmDialog.svelte'
   import Spinner from '#lib/components/Spinner.svelte'
@@ -33,15 +31,13 @@
     id ? `/api/skills/${encodeURIComponent(id)}` : undefined,
   )
   const data = $derived(profession.data ?? null)
-  let note = $state('')
   let busy = $state(false)
-  let changing = $state<string | null>(null)
   let flash = $state<string | null>(null)
   let pendingRig = $state<ActionDTO | null>(null)
   let highlighted = ''
 
   const skill = $derived(data?.skill ?? null)
-  const now = $derived(skill && anyRigActive([skill]) ? clock.now : Date.now())
+  const now = $derived(skill && anyRigActive([skill], Date.now()) ? clock.now : Date.now())
   const accent = $derived(skill ? categoryAccent(skill.category) : ACCENT.azure)
   const rigs = $derived(data?.rigs ?? { maxLive: 2, live: 0 })
   const catLabel = $derived(skill ? CATEGORY[skill.category].label : '')
@@ -137,8 +133,6 @@
 
   const bandGroups = $derived(skill ? buildBandGroups(skill) : null)
 
-  const rail = $derived(skill ? buildTalentRail(skill) : [])
-
   $effect(() => {
     const hash = page.url.hash
     if (!hash) highlighted = ''
@@ -163,21 +157,6 @@
   async function load() {
     profession.error = ''
     await profession.refresh()
-  }
-
-  async function pick(talentId: string) {
-    note = ''
-    busy = true
-    try {
-      await chooseTalent(talentId)
-      note = 'Talent saved.'
-      changing = null
-      await load()
-    } catch (e) {
-      profession.error = (e as Error).message
-    } finally {
-      busy = false
-    }
   }
 
   function train(a: ActionDTO) {
@@ -226,10 +205,6 @@
 {#if profession.error}
   <p class="banner mt-3" style={accentStyle(ACCENT.ember)} role="alert">{profession.error}</p>
 {/if}
-{#if note}
-  <p class="banner mt-3" style={accentStyle(ACCENT.jade)}>{note}</p>
-{/if}
-
 {#if profession.loading}
   <p class="banner mt-4 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
     <Spinner size={16} label="Loading this profession" /> Loading…
@@ -289,18 +264,7 @@
     class="flex flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] xl:items-start xl:gap-x-24"
   >
     <div class="order-1 xl:order-none xl:col-start-1 xl:row-start-1">
-      <SkillLedger {skill} {accent} {rigs} fedBy={data?.fedBy ?? []} />
-    </div>
-
-    <div class="order-3 xl:order-none xl:col-start-1 xl:row-start-2">
-      <TalentRail
-        {skill}
-        {rail}
-        {changing}
-        {busy}
-        onPick={pick}
-        onChange={(talentId) => (changing = talentId)}
-      />
+      <SkillLedger {skill} {accent} {rigs} />
     </div>
 
     <div class="order-2 xl:order-none xl:col-start-2 xl:row-start-1 xl:row-span-2">

@@ -37,6 +37,10 @@ speech:
 bench:
     cd python && uv run python -m speech.bench
 
+# per-call LLM token and cost totals (docs/DESIGN.md §17); flags: --since, --label
+usage:
+    bun scripts/llm-usage.ts
+
 # start the API (serves the built PWA from apps/web/build)
 dev:
     bun run --cwd apps/server dev

@@ -24,7 +24,8 @@ class SkillsStore extends Resource<SkillsResponse> {
   }
 
   get now(): number {
-    return anyRigActive(this.skills) ? clock.now : Date.now()
+    const at = Date.now()
+    return anyRigActive(this.skills, at) ? clock.now : at
   }
 
   override set(board: SkillsResponse): void {

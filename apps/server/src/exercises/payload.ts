@@ -1,8 +1,11 @@
 import type { Card } from '@tutor/core'
+import { stripEndPunctuation } from '../text/normalize'
 
 export function payloadTokens(card: Card): string[] {
   const t = card.payload?.tokens
-  return Array.isArray(t) ? t.filter((x): x is string => typeof x === 'string' && x.length > 0) : []
+  if (!Array.isArray(t)) return []
+  const tokens = t.filter((x): x is string => typeof x === 'string' && x.length > 0)
+  return stripEndPunctuation(tokens)
 }
 
 export const hasPayloadSentence = (card: Card): boolean => payloadTokens(card).length >= 2

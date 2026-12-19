@@ -65,7 +65,7 @@ test('lowest-value-first burns the cheap stock before the sword', () => {
   addItems(db, user.id, 'bronze_sword', 1)
 
   completeAction(db, bus, user.id, { actionId: 'distill', now: t0 })
-  settleRigs(db, bus, user.id, t0 + 30_000)
+  settleRigs(db, bus, user.id, t0 + 90_000)
 
   expect(getItemCount(db, user.id, 'copper_ore')).toBe(1)
   expect(getItemCount(db, user.id, 'bronze_sword')).toBe(1)

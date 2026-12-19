@@ -19,6 +19,18 @@ export interface MonsterDTO {
   damage: number
   xp: number
   drops: DropDef[]
+  weakTo?: string
+  frenzyAt?: number
+}
+
+export interface CombatContractDTO {
+  id: string
+  name: string
+  description: string
+  damageMult: number
+  xpMult: number
+  dropBonus: number
+  noFood: boolean
 }
 
 export interface EncounterDTO {
@@ -35,6 +47,9 @@ export interface EncounterDTO {
   potionId?: string | null
   foodEaten?: number
   totalDamage: number
+  enrage: number
+  contract: string
+  frenzied: boolean
 }
 
 interface CombatPlayerDTO {
@@ -57,6 +72,7 @@ interface CombatPlayerDTO {
 
 export interface CombatResponse {
   monsters: MonsterDTO[]
+  contracts: CombatContractDTO[]
   player: CombatPlayerDTO
   reviewCount: number
   encounter: EncounterDTO | null
@@ -72,6 +88,7 @@ export interface CombatDrillLog {
   expected: string | null
   correct: boolean
   score: number
+  feedback?: string | null
   at: number
 }
 
@@ -93,20 +110,23 @@ export interface HitResult {
   playerDamage: number
   playerHp: number
   playerMaxHp: number
+  enrage: number
+  weak: boolean
+  frenzied: boolean
+  contract: string
   outcome: 'ongoing' | 'won' | 'lost'
   drops: { item: string; count: number }[]
   xp: number
   ate: { item: string; heal: number; playerHp: number } | null
-  talentUnlocked: number | null
 }
 
-export const startFight = (monsterId: string) =>
+export const startFight = (monsterId: string, contract = 'standard') =>
   api<{
     monster: MonsterDTO
     encounter: EncounterDTO
     instance: Instance | null
     drank: { item: string; buff: Buff } | null
-  }>('/api/combat/start', { method: 'POST', body: JSON.stringify({ monsterId }) })
+  }>('/api/combat/start', { method: 'POST', body: JSON.stringify({ monsterId, contract }) })
 
 export const abandonFight = () => api<{ encounter: null }>('/api/combat/leave', { method: 'POST' })
 

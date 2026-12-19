@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { href } from '#lib/paths'
   import { ACCENT, categoryAccent } from '#lib/theme'
   import RigReport from '#lib/components/practice/RigReport.svelte'
   import type { SkillOutcome, SkillsResponse } from '#lib/skills'
@@ -14,7 +13,7 @@
   let { skill, skillMap, actionName, itemMap }: Props = $props()
 </script>
 
-<div class="mb-3 flex flex-wrap gap-2">
+<div class="mt-3 mb-3 flex flex-wrap gap-2">
   <span class="chip" style="--accent: {ACCENT.azure}">
     {skillMap.get(skill.skillId)?.icon ?? ''}
     {actionName ?? skillMap.get(skill.skillId)?.name ?? skill.skillId}
@@ -31,15 +30,16 @@
   {#if skill.idleXp > 0}
     <span class="chip" style="--accent: {ACCENT.gold}">Rigs earned +{skill.idleXp} xp</span>
   {/if}
-  {#if skill.talentUnlocked}
-    <a href={href(`/skills/${skill.skillId}`)} class="chip" style="--accent: {ACCENT.gold}">
-      Talent unlocked — choose one
-    </a>
+  {#if skill.graceUsed}
+    <span class="chip" style="--accent: {ACCENT.jade}">
+      Welcome back — double run boost ({skill.graceLeft ?? 0} left)
+    </span>
   {/if}
 </div>
 {#if skill.idle}
   <RigReport
     idle={skill.idle}
+    skillId={skill.skillId}
     accent={skill.idle.maxed
       ? ACCENT.jade
       : categoryAccent(skillMap.get(skill.skillId)?.category ?? '')}

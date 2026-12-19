@@ -42,3 +42,40 @@ test('a grammar-point word is introduced by a grammar card, never a vocab card',
 test('the planner is told a distractor must not also answer the gloss', () => {
   expect(PLAN_SYSTEM).toContain('still match the front')
 })
+
+test('the planner is told the Mandarin grammar rules', () => {
+  const text = planPrompt({
+    instruction: 'x',
+    targetLang: 'zh',
+    sourceLang: 'en',
+    words: ['好'],
+    knownWords: [],
+    count: 1,
+  })
+  expect(text).toContain('我是好的')
+  expect(text).toContain('我喜歡這個')
+})
+
+test('a due grammar point reaches the prompt with its forms', () => {
+  const text = planPrompt({
+    instruction: 'x',
+    targetLang: 'ja',
+    sourceLang: 'en',
+    words: ['書く'],
+    knownWords: ['私', '行く'],
+    count: 1,
+    points: [
+      {
+        id: 'ja.polite',
+        token: 'ます',
+        label: 'Polite verb ending: ます / ません / ました / ませんでした',
+        explanation: 'Use ます to speak politely.',
+        forms: ['ます', 'ません', 'ました', 'ませんでした'],
+        example: '行く → 行きます',
+      },
+    ],
+  })
+  expect(text).toContain('Grammar points due')
+  expect(text).toContain('行く → 行きます')
+  expect(text).toContain('payload.intro is true')
+})

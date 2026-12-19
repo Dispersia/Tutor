@@ -1,21 +1,31 @@
 import { toCardId, type UserId, type CardId } from '../ids'
-import type { ExerciseInstance, GradeResult } from '@tutor/core'
+import type { ExerciseContext, ExerciseInstance, GradeResult } from '@tutor/core'
 import type { Context } from 'hono'
 import {
   appendEncounterHistory,
+  clearCombatMiss,
   clearEncounter,
   encounterHistory,
   getCard,
   countScheduledCards,
   getEncounter,
+  listRecentCombatMisses,
+  recordCombatMiss,
   setPlayerHp,
   type PublicUser,
   type ServerCard,
 } from '../db/repo'
 import { answerText, registry } from '../exercises'
 import { isUtterance } from '../exercises/payload'
-import { MONSTERS, MONSTER_BY_ID, type CombatDrillLog, type MonsterDef } from '../game/combat'
 import {
+  CONTRACTS,
+  MONSTERS,
+  MONSTER_BY_ID,
+  type CombatDrillLog,
+  type MonsterDef,
+} from '../game/combat'
+import {
+  bumpTodayCounter,
   combatLevel,
   combatQuiet,
   combatResolve,
@@ -39,6 +49,8 @@ import {
   type SessionUser,
 } from './practice'
 import { fits } from './practice/grade'
+import { explainWrong } from './practice'
+import { judgeFor } from './practice/judge'
 import { noteIssued, wasIssued } from './practice/issued'
 import { fail, NOT_ISSUED_MESSAGE } from './errors'
 import type { App, AppEnv, Deps } from '../context'
@@ -70,9 +82,24 @@ function drillContext(deps: Deps, user: SessionUser, card: ServerCard, env: Dril
   })
 }
 
-async function buildDrill(deps: Deps, user: SessionUser, env: DrillEnv) {
+function reviewPriority(deps: Deps, userId: UserId): Set<CardId> {
+  return new Set(listRecentCombatMisses(deps.db, userId, Date.now() - 24 * 3600 * 1000))
+}
+
+function nextReviewCard(deps: Deps, user: SessionUser, env: DrillEnv) {
   const drilled = new Set(encounterHistory(deps.db, user.id).map((h) => toCardId(h.cardId)))
-  const card = pickReviewCard(deps, user.id, studyDeckId(deps, user.id), env.data, drilled)
+  return pickReviewCard({
+    deps,
+    userId: user.id,
+    deckId: studyDeckId(deps, user.id),
+    loaded: env.data,
+    exclude: drilled,
+    priority: reviewPriority(deps, user.id),
+  })
+}
+
+async function buildDrill(deps: Deps, user: SessionUser, env: DrillEnv) {
+  const card = nextReviewCard(deps, user, env)
   if (!card) return null
   const ctx = drillContext(deps, user, card, env)
   const def = pickNextExercise(deps.db, user.id, card, ctx.learner, {
@@ -99,12 +126,13 @@ function encounterView(deps: Deps, userId: UserId, levels?: Map<string, number>)
 }
 
 function encounterCore(enc: MonsterRow, monster: MonsterDef | undefined) {
+  const monsterMaxHp = enc.monsterMaxHp || monster?.hp || enc.monsterHp
   return {
     monsterId: enc.monsterId,
     monsterName: monster?.name ?? enc.monsterId,
     monsterIcon: monster?.icon ?? '👾',
     monsterHp: enc.monsterHp,
-    monsterMaxHp: enc.monsterMaxHp || monster?.hp || enc.monsterHp,
+    monsterMaxHp,
     monsterDamage: enc.monsterDamage || monster?.damage || 0,
     monsterLevel: enc.monsterLevel || monster?.level || 1,
     xpReward: enc.xpReward || monster?.xp || 0,
@@ -113,7 +141,17 @@ function encounterCore(enc: MonsterRow, monster: MonsterDef | undefined) {
     foodEaten: enc.foodEaten,
     totalDamage: enc.totalDamage,
     xpEarned: enc.xpEarned,
+    enrage: enc.enrage ?? 0,
+    ...contractState(enc, monster, monsterMaxHp),
   }
+}
+
+function contractState(enc: MonsterRow, monster: MonsterDef | undefined, maxHp: number) {
+  const frenzied =
+    monster?.frenzyAt !== undefined &&
+    enc.monsterHp > 0 &&
+    enc.monsterHp <= maxHp * monster.frenzyAt
+  return { contract: enc.contract || 'standard', frenzied }
 }
 
 type EncounterView = ReturnType<typeof encounterView>
@@ -155,6 +193,7 @@ async function combatBoard(c: Context<AppEnv>) {
   const drill = view ? await buildDrill(deps, user, drillEnv(deps, user.id)) : null
   return c.json({
     monsters: MONSTERS,
+    contracts: CONTRACTS,
     player: playerView(deps, user.id, player, level),
     reviewCount: countReviewCards(deps, user.id),
     encounter: view,
@@ -166,18 +205,22 @@ async function combatBoard(c: Context<AppEnv>) {
 async function startCombat(c: Context<AppEnv>) {
   const deps = c.get('deps')
   const user = c.get('user')!
-  const monsterId = str(await jsonBody(c), 'monsterId')
+  const body = await jsonBody(c)
+  const monsterId = str(body, 'monsterId')
+  const contract = str(body, 'contract') || 'standard'
   if (!monsterId) return fail(c, 400, 'monsterId required')
   if (countReviewCards(deps, user.id) === 0) {
     return fail(c, 409, 'review some cards in practice before you fight')
   }
-  const res = startEncounter(deps.db, deps.events, user.id, monsterId)
+  const res = startEncounter(deps.db, deps.events, user.id, monsterId, contract)
   if (!res.ok) return fail(c, startStatus(res.error), res.error)
   return beginFight(c, deps, user, res)
 }
 
-function startStatus(error: string): 404 | 409 {
-  return error === 'unknown monster' ? 404 : 409
+function startStatus(error: string): 404 | 409 | 400 {
+  if (error === 'unknown monster') return 404
+  if (error === 'unknown contract') return 400
+  return 409
 }
 
 async function beginFight(
@@ -235,11 +278,27 @@ async function hitCombat(c: Context<AppEnv>) {
   if (!fits(def, card, user)) return fail(c, 400, 'that exercise does not fit this card')
   if (!wasIssued(user.id, card.id, def.id)) return fail(c, 409, NOT_ISSUED_MESSAGE)
   const env = drillEnv(deps, user.id)
-  const graded = await gradeHit({ deps, user, card, def, body }, env)
+  const judge = await judgeFor(c, card)
+  const graded = await gradeHit({ deps, user, card, def, body, judge }, env)
   const history = appendEncounterHistory(deps.db, user.id, drillLog(card, graded))
   const hit = combatResolve(deps.db, deps.events, user.id, graded.result.correct)
   if (!hit) return fail(c, 409, 'no active encounter')
+  recordHitCounters(deps.db, user.id, card.id, graded.result.correct, hit.outcome)
   return finishHit(c, deps, user, { result: graded.result, hit, history }, env)
+}
+
+function recordHitCounters(
+  db: Deps['db'],
+  userId: UserId,
+  cardId: CardId,
+  correct: boolean,
+  outcome: 'ongoing' | 'won' | 'lost',
+): void {
+  bumpTodayCounter(db, userId, 'drills', 1)
+  if (correct) bumpTodayCounter(db, userId, 'correct', 1)
+  if (outcome === 'won') bumpTodayCounter(db, userId, 'wins', 1)
+  if (correct) clearCombatMiss(db, userId, cardId)
+  else recordCombatMiss(db, userId, cardId)
 }
 
 interface HitSettled {
@@ -270,6 +329,7 @@ interface GradeHit {
   card: NonNullable<ReturnType<typeof getCard>>
   def: NonNullable<ReturnType<typeof registry.get>>
   body: HitBody
+  judge?: ExerciseContext['judge']
 }
 
 interface Graded {
@@ -278,12 +338,17 @@ interface Graded {
 }
 
 async function gradeHit(hit: GradeHit, env: DrillEnv): Promise<Graded> {
-  const ctx = drillContext(hit.deps, hit.user, hit.card, env)
+  const ctx: ExerciseContext = {
+    ...drillContext(hit.deps, hit.user, hit.card, env),
+    judge: hit.judge,
+  }
   const instance = await hit.def.generate(ctx)
-  const result: GradeResult & { xp?: number } = hit.body.timedOut
+  const raw: GradeResult & { xp?: number } = hit.body.timedOut
     ? { score: 0, correct: false, feedback: 'Out of time — the monster strikes.', xp: 0 }
     : await hit.def.grade(ctx, instance, hit.body.answer)
   const answer = answerText(hit.body.answer)
+  const explained = await explainWrong({ ctx, instance, result: raw, answer })
+  const result: GradeResult & { xp?: number } = { ...explained, xp: raw.xp }
   if (answer) result.answer = answer
   return { result, instance }
 }
@@ -298,6 +363,7 @@ function drillLog(card: ServerCard, graded: Graded): CombatDrillLog {
     expected: result.expected ?? null,
     correct: result.correct,
     score: result.score,
+    feedback: result.feedback ?? null,
     at: Date.now(),
   }
 }

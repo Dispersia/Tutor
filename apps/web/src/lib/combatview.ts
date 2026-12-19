@@ -1,4 +1,14 @@
+import type { CombatContractDTO, EncounterDTO } from './combat'
 import type { ItemDTO, SkillsResponse } from './skills'
+
+export function contractNameOf(
+  contracts: CombatContractDTO[] | undefined,
+  encounter: EncounterDTO | null,
+): string {
+  const id = encounter?.contract ?? 'standard'
+  if (!encounter || id === 'standard') return ''
+  return contracts?.find((c) => c.id === id)?.name ?? id
+}
 
 export function countConsumables(
   inventory: SkillsResponse['inventory'],

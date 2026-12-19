@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test'
-import { feedbackFor, gradeText, levenshtein, meaningAlternatives, similarity } from './grading'
+import {
+  feedbackFor,
+  gradeText,
+  isWordAlone,
+  levenshtein,
+  meaningAlternatives,
+  similarity,
+  usesWord,
+} from './grading'
 
 test('levenshtein + similarity', () => {
   expect(levenshtein('kitten', 'sitting')).toBe(3)
@@ -82,4 +90,27 @@ test('gradeText: diacritics are optional on a romanisation, not on a spelling', 
 test('gradeText: a target-language answer keeps every word', () => {
   expect(gradeText('a veces', [], 'veces').correct).toBe(false)
   expect(gradeText('a veces', [], 'a veces')).toMatchObject({ score: 100, correct: true })
+})
+
+test('gradeText: Chinese gender variants of the same word are accepted', () => {
+  expect(gradeText('你好', [], '妳好', { lang: 'zh' })).toMatchObject({ score: 100, correct: true })
+  expect(gradeText('他', [], '她', { lang: 'zh' })).toMatchObject({ correct: true })
+  expect(gradeText('她', [], '他', { lang: 'zh' })).toMatchObject({ correct: true })
+  expect(gradeText('你', [], '妳', { lang: 'yue' })).toMatchObject({ correct: true })
+})
+
+test('gradeText: a genuinely different word is still wrong', () => {
+  expect(gradeText('是', [], '四', { lang: 'zh' })).toMatchObject({ correct: false })
+  expect(gradeText('你', [], '妳', { lang: 'ja' })).toMatchObject({ correct: false })
+  expect(gradeText('你', [], '妳', { lang: 'en' })).toMatchObject({ correct: false })
+})
+
+test('usesWord: a Chinese gender variant counts, a different word does not', () => {
+  expect(usesWord('妳是我的朋友。', '你', 'zh')).toBe(true)
+  expect(usesWord('他很好。', '她', 'zh')).toBe(true)
+  expect(usesWord('我是學生。', '你', 'zh')).toBe(false)
+  expect(usesWord('you are here', '你', 'en')).toBe(false)
+  expect(isWordAlone('妳。', '你', 'zh')).toBe(true)
+  expect(isWordAlone('妳好', '你', 'zh')).toBe(false)
+  expect(isWordAlone('你好', '你好', 'zh')).toBe(true)
 })

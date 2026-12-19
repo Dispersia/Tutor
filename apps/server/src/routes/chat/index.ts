@@ -6,7 +6,7 @@ import {
   createSession,
   getCard,
   getOwnedSession,
-  getModel,
+  getRoleModel,
   listDecks,
   listMessages,
 } from '../../db/repo'
@@ -16,7 +16,7 @@ import { cardContext, systemPrompt } from '../../llm/prompts'
 import { readStudyPrefs } from '../../services/study'
 import { fail, needKey } from '../errors'
 import { resolveKey, type ResolvedKey } from '../../llm/userkey'
-import type { App, AppEnv, Deps } from '../../context'
+import { modelDefaultFor, type App, type AppEnv, type Deps } from '../../context'
 import type { PublicUser } from '../../db/repo'
 import { idField, jsonBody, obj, oneOf, str } from '../body'
 import { registerChatCard } from './card'
@@ -93,12 +93,12 @@ async function chatHandler(c: Context<AppEnv>) {
   if (!resolved) return needKey(c)
   const body = allowed(readChatBody(await jsonBody(c)), resolved.source)
   const role = body.role ?? 'conversation'
-  const model = body.model ?? getModel(deps.db, user.id, deps.defaultModel)
+  const model = body.model ?? getRoleModel(deps.db, user.id, role, modelDefaultFor(deps, role))
   const session = ensureSession(deps, user, body.sessionId)
   const msgs = messageList(deps, user, session, role, body)
   if (body.text?.trim())
     addMessage(deps.db, { sessionId: session.id, role: 'user', text: body.text })
-  const or = new OpenRouter(resolved.key, deps.or.baseUrl)
+  const or = new OpenRouter(resolved.key, deps.or.baseUrl, { role, userId: user.id, label: 'chat' })
   return streamReply({ c, deps, or, model, role, sid: session.id, msgs })
 }
 
@@ -239,8 +239,8 @@ async function jsonHandler(c: Context<AppEnv>) {
   if (resolved.source !== 'user') return fail(c, 403, OWN_KEY_ONLY)
   const body = readJsonBody(await jsonBody(c))
   const role = body.role ?? 'judge'
-  const model = body.model ?? getModel(deps.db, user.id, deps.defaultModel)
-  const or = new OpenRouter(resolved.key, deps.or.baseUrl)
+  const model = body.model ?? getRoleModel(deps.db, user.id, role, modelDefaultFor(deps, role))
+  const or = new OpenRouter(resolved.key, deps.or.baseUrl, { role, userId: user.id, label: 'json' })
   try {
     const { json, usage } = await runJson(or, model, role, body)
     return c.json({ result: json, usage, model })

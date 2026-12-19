@@ -71,11 +71,12 @@ test('the weapon decides the skill the fight trains', () => {
   sqlite.close()
 })
 
-test('taking a hit costs HP and trains nothing', () => {
+test('taking a hit costs HP, enrages the monster and trains nothing', () => {
   const { db, bus, user, sqlite } = setup()
   startEncounter(db, bus, user.id, 'slime')
   const hit = combatResolve(db, bus, user.id, false)!
-  expect(hit.playerDamage).toBe(2)
+  expect(hit.playerDamage).toBe(3)
+  expect(hit.enrage).toBe(1)
   expect(hit.xp).toBe(0)
   expect(getActionXp(db, user.id, 'train-strength')).toBe(0)
   sqlite.close()
@@ -176,7 +177,7 @@ test('without food you just take the damage', () => {
   startEncounter(db, bus, user.id, 'slime')
   const hit = combatResolve(db, bus, user.id, false)!
   expect(hit.ate).toBeNull()
-  expect(hit.playerDamage).toBe(2)
+  expect(hit.playerDamage).toBe(3)
   sqlite.close()
 })
 

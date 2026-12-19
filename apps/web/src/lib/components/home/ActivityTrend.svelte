@@ -99,6 +99,6 @@
       <span class="text-ink-500">· best {peak} XP</span>
     </p>
   {:else}
-    <p class="mt-3 text-xs text-ink-400">Practise to start filling this in.</p>
+    <p class="mt-3 text-xs text-ink-400">Practice to start filling this in.</p>
   {/if}
 </div>

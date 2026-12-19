@@ -1,6 +1,6 @@
 /* ==========================================================================
    Tutor — UI set
-   Forms, sheets, the character cell, the talent ladder, and the rails.
+   Forms, sheets, the character cell, and the rails.
    Loaded after game.css.
    ========================================================================== */
 
@@ -364,171 +364,7 @@
   color: var(--faint);
 }
 
-/* --- 7. Talent ladder ---------------------------------------------------- */
-
-.ladder {
-  position: relative;
-  display: grid;
-  gap: 12px;
-  padding-left: 34px;
-}
-
-.ladder::before {
-  content: '';
-  position: absolute;
-  left: 15px;
-  top: 12px;
-  bottom: 12px;
-  width: 1px;
-  background: var(--border);
-}
-
-.node {
-  position: relative;
-}
-
-.node__pin {
-  position: absolute;
-  left: -34px;
-  top: 14px;
-  display: grid;
-  place-items: center;
-  width: 31px;
-  height: 31px;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  border: 2px solid var(--border);
-  color: var(--faint);
-  font: 700 0.82rem / 1 var(--font-display);
-}
-
-.node__pin svg {
-  width: 15px;
-  height: 15px;
-}
-
-.node--done .node__pin {
-  border-color: var(--jade);
-  color: var(--jade);
-  background: color-mix(in oklab, var(--jade) 14%, var(--surface));
-}
-
-.node--open .node__pin {
-  border-color: var(--violet);
-  color: var(--violet);
-  background: color-mix(in oklab, var(--violet) 16%, var(--surface));
-}
-
-.node--locked .node__card {
-  background: var(--bg);
-}
-
-.node--locked .node__pin {
-  background: var(--bg);
-}
-
-.node__card {
-  border: 1px solid var(--border);
-  border-radius: var(--r-card);
-  background: var(--surface);
-  padding: 12px;
-}
-
-.node--open .node__card {
-  border-color: color-mix(in oklab, var(--violet) 55%, var(--border));
-  background: color-mix(in oklab, var(--violet) 8%, var(--surface));
-}
-
-.node__status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font: 600 0.82rem / 1.4 var(--font-body);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-
-.node--done .node__status {
-  color: var(--jade);
-}
-
-.node--open .node__status {
-  color: var(--violet);
-}
-
-.choices {
-  display: grid;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.choice {
-  display: flex;
-  align-items: flex-start;
-  gap: 11px;
-  width: 100%;
-  text-align: left;
-  min-height: 44px;
-  padding: 11px;
-  border-radius: var(--r-btn);
-  border: 1px solid var(--border-hi);
-  background: var(--surface-2);
-  cursor: pointer;
-  color: var(--fg);
-}
-
-.choice:hover {
-  filter: brightness(1.06);
-}
-
-.choice[aria-pressed='true'] {
-  border-color: var(--violet);
-  background: color-mix(in oklab, var(--violet) 16%, var(--surface));
-}
-
-.choice__mark {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  flex: none;
-  margin-top: 1px;
-  border-radius: var(--r-pill);
-  border: 1px solid var(--border-hi);
-  color: var(--faint);
-}
-
-.choice[aria-pressed='true'] .choice__mark {
-  border-color: var(--violet);
-  background: var(--violet);
-  color: var(--ink);
-}
-
-.choice__mark svg {
-  width: 13px;
-  height: 13px;
-}
-
-.choice__name {
-  display: block;
-  font: 600 var(--step-body) / 1.3 var(--font-display);
-}
-
-.choice__desc {
-  display: block;
-  color: var(--muted);
-  font-size: var(--step-2);
-  margin-top: 2px;
-}
-
-.choice--taken {
-  cursor: default;
-  border-color: color-mix(in oklab, var(--jade) 45%, var(--border));
-  background: color-mix(in oklab, var(--jade) 8%, var(--surface));
-}
-
-/* --- 8. Activity map ----------------------------------------------------- */
+/* --- 7. Activity map ----------------------------------------------------- */
 
 .map {
   display: grid;
@@ -574,7 +410,7 @@
   text-transform: uppercase;
 }
 
-/* --- 9. Rigs ------------------------------------------------------------- */
+/* --- 8. Rigs ------------------------------------------------------------- */
 
 .rig {
   display: flex;
@@ -615,7 +451,7 @@
   margin-top: 8px;
 }
 
-/* --- 10. Decks ----------------------------------------------------------- */
+/* --- 9. Decks ----------------------------------------------------------- */
 
 .deck {
   display: grid;
@@ -674,7 +510,7 @@
   }
 }
 
-/* --- 11. Drill ----------------------------------------------------------- */
+/* --- 10. Drill ----------------------------------------------------------- */
 
 .drill {
   display: grid;
@@ -722,7 +558,7 @@
   font-size: var(--step-2);
 }
 
-/* --- 12. Misc ------------------------------------------------------------ */
+/* --- 11. Misc ------------------------------------------------------------ */
 
 .kv {
   display: grid;

@@ -26,13 +26,14 @@
   import { primaryActionButton } from '#lib/components/enterSubmit'
   import { haptics } from '#lib/haptics.svelte'
   import { peekCached } from '#lib/cache'
-  import { countConsumables } from '#lib/combatview'
+  import { contractNameOf, countConsumables } from '#lib/combatview'
   import { cachedResource } from '#lib/resource.svelte'
 
   const combat = cachedResource<CombatResponse>('/api/combat', { auto: false })
   const board = useSkills()
   const data = $derived(combat.data ?? null)
   let encounter = $state<EncounterDTO | null>(combat.data?.encounter ?? null)
+  let selectedContract = $state('standard')
   let instance = $state<Instance | null>(combat.data?.instance ?? null)
   let hit = $state<HitResult | null>(null)
   let drank = $state<{ item: string; buff: { kind: string; value: number } } | null>(null)
@@ -65,6 +66,7 @@
   const skillMap = $derived(board.skillMap)
   const fightSkill = $derived(skillMap.get(data?.player.skill ?? '')?.name ?? '')
   const fightSkillIcon = $derived(skillMap.get(data?.player.skill ?? '')?.icon ?? '')
+  const contractName = $derived(contractNameOf(data?.contracts, encounter))
   const consumables = $derived(countConsumables(board.inventory, itemMap))
   const foodCount = $derived(consumables.food)
   const potionCount = $derived(consumables.potions)
@@ -160,7 +162,7 @@
     stopTimer()
     clearReveal()
     try {
-      const r = await startFight(m.id)
+      const r = await startFight(m.id, selectedContract)
       encounter = r.encounter
       instance = r.instance
       drank = r.drank
@@ -375,7 +377,17 @@
       <Spinner size={14} label="Loading encounter" /> Loading…
     </p>
   {:else if encounter}
-    <FightBoard {encounter} {hit} {justHit} {hitSeq} {drank} {itemMap} {busy} onFlee={flee} />
+    <FightBoard
+      {encounter}
+      {hit}
+      {justHit}
+      {hitSeq}
+      {drank}
+      {itemMap}
+      {contractName}
+      {busy}
+      onFlee={flee}
+    />
 
     {#if hit}
       <HitReport {hit} {skillMap} {itemMap} />
@@ -398,7 +410,13 @@
       <p class="text-sm text-ink-400">No drill available — try again.</p>
     {/if}
   {:else if data}
-    <MonsterList {data} {itemMap} onFight={fight} />
+    <MonsterList
+      {data}
+      {itemMap}
+      contract={selectedContract}
+      onContract={(id) => (selectedContract = id)}
+      onFight={fight}
+    />
   {/if}
 </div>
 

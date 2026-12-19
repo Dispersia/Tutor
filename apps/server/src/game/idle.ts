@@ -7,8 +7,9 @@ import {
   rigRunGainSec,
   rigRunSec,
   rigYields,
+  tierFactor,
 } from '@tutor/core'
-import { ACTIONS, SKILL_BY_ID, actionXp, type ActionDef, type Cost } from './skills'
+import { ACTIONS, SKILL_BY_ID, actionXp, tierBaseXp, type ActionDef, type Cost } from './skills'
 
 export { IDLE, rigIntervalSec, rigRunFill, rigRunFull, rigRunGainSec, rigRunSec }
 
@@ -44,6 +45,17 @@ export interface RigRecipe {
   yieldBonus?: number
   itemBonus?: Record<string, number>
   successChance?: number
+  speed?: number
+}
+
+const GATHER_SPEED = 2 / 3
+
+export function actionSpeed(action: ActionDef): number {
+  return SKILL_BY_ID.get(action.skillId)?.category === 'gathering' ? GATHER_SPEED : 1
+}
+
+export function actionIntervalSec(action: ActionDef, completions: number): number {
+  return rigIntervalSec(completions, action.tier, actionSpeed(action))
 }
 
 export interface RigSettle {
@@ -92,7 +104,7 @@ export interface RigWindow {
   active: boolean
 }
 
-export function rigAdvance(state: RigState, tier: number, now: number): RigWindow {
+export function rigAdvance(state: RigState, tier: number, now: number, speed = 1): RigWindow {
   const from = Math.max(0, state.settledAt)
   const { next, idle, runEndsAt } = rigStart(state, now)
   const end = Math.min(now, runEndsAt)
@@ -100,7 +112,7 @@ export function rigAdvance(state: RigState, tier: number, now: number): RigWindo
     return { next, idle, sec: 0, wanted: 0, active: false }
   }
   const sec = clamp((end - from) / 1000, 0, IDLE.maxCreditSec)
-  const wanted = state.crafts + sec / rigIntervalSec(state.completions, tier || 1)
+  const wanted = state.crafts + sec / rigIntervalSec(state.completions, tier || 1, speed)
   return { next, idle, sec, wanted, active: true }
 }
 
@@ -110,7 +122,7 @@ export function settleRig(
   bank: BankView,
   now: number,
 ): RigSettle {
-  const { next, idle, sec, wanted, active } = rigAdvance(state, recipe.tier ?? 1, now)
+  const { next, idle, sec, wanted, active } = rigAdvance(state, recipe.tier ?? 1, now, recipe.speed)
   if (!hasRecipe(recipe) || !active) return idle
   const args: SettleArgs = { idle, next, recipe, bank, wanted, sec }
   return (recipe.consumes?.length ?? 0) > 0 ? settleArtisan(args) : settlePassive(args)
@@ -223,12 +235,12 @@ export function liveRigCount(rigs: Map<string, RigState>, now: number): number {
   return n
 }
 
-export function extendRig(state: RigState, now: number): RigState {
+export function extendRig(state: RigState, now: number, stepMultiplier = 1): RigState {
   const completions = state.completions + 1
   const base = Math.max(state.runEndsAt, now)
   const live = state.runEndsAt > now && state.runStartedAt > 0
   const runStartedAt = live ? state.runStartedAt : now
-  const gained = Math.round(rigRunGainSec(completions) * 1000)
+  const gained = Math.round(rigRunGainSec(completions) * 1000 * stepMultiplier)
   return {
     ...state,
     completions,
@@ -239,10 +251,12 @@ export function extendRig(state: RigState, now: number): RigState {
 }
 
 const XP_CARRY = '$xp'
+const RIG_XP_PER_TIER1_CRAFT = 3
 
 export function rigXpPerCraft(action: ActionDef, choiceId?: string): number {
-  const full = actionXp(action, choiceId)
-  return full > 0 ? full / 10 : IDLE.xpPerCraft
+  const base = tierBaseXp(action.tier)
+  const jitter = actionXp(action, choiceId) / base
+  return RIG_XP_PER_TIER1_CRAFT * tierFactor(action.tier) * jitter * actionSpeed(action)
 }
 
 export function wholeXp(state: RigState, crafted: number, rate: number): number {

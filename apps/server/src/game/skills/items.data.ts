@@ -1,5 +1,5 @@
 import { BANDS } from '../bands'
-import type { ArmourType, CombatStyle, GearStats, ItemDef, Slot } from './types'
+import type { ArmourType, CombatStyle, GearStats, ItemDef, SkillId, Slot } from './types'
 import { GEM_TIERS, GEM_TYPES, dustId, gemId, gemRingStats, uncutGemId } from './gems'
 import { ESSENCES, essenceId } from './essences'
 
@@ -32,6 +32,37 @@ function gear(
     tags: ['armour', armourType],
     ...extra,
   })
+}
+
+interface ToolKind {
+  suffix: string
+  name: string
+  icon: string
+  skill: SkillId
+}
+
+const TOOLS: ToolKind[] = [
+  { suffix: 'pickaxe', name: 'Pickaxe', icon: '⛏️', skill: 'mining' },
+  { suffix: 'hatchet', name: 'Hatchet', icon: '🪓', skill: 'woodcutting' },
+  { suffix: 'sickle', name: 'Sickle', icon: '🌾', skill: 'farming' },
+  { suffix: 'hammer', name: 'Smithing hammer', icon: '🔨', skill: 'blacksmithing' },
+]
+
+function toolItem(bandId: string, bandName: string, tier: number, tool: ToolKind): ItemDef {
+  const speed = 0.05 + 0.1 * tier
+  return item(
+    `${bandId}_${tool.suffix}`,
+    `${bandName} ${tool.name.toLowerCase()}`,
+    tool.icon,
+    'equipment',
+    `${tool.skill} rigs run ${Math.round(speed * 100)}% faster while equipped.`,
+    {
+      slot: 'tool',
+      tags: ['tool', tool.suffix],
+      itemLevel: tier,
+      tool: { skill: tool.skill, speed, yield: 0 },
+    },
+  )
 }
 
 export const ITEMS: ItemDef[] = [
@@ -1122,5 +1153,8 @@ export const ITEMS: ItemDef[] = [
     {
       buff: { kind: 'power', value: 0.4 },
     },
+  ),
+  ...BANDS.filter((b) => b.line === 'plate').flatMap((b) =>
+    TOOLS.map((t) => toolItem(b.id, b.name, b.tier, t)),
   ),
 ]

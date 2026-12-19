@@ -24,21 +24,6 @@ export interface GameEventMap {
   'item.gained': { userId: UserId; itemId: string; count: number; total?: number }
   'item.consumed': { userId: UserId; itemId: string; count: number; total?: number }
   'idle.settled': { userId: UserId; gained: Cost[]; spent: Cost[] }
-  'talent.chosen': {
-    userId: UserId
-    talentId: string
-    skillId: string
-    milestone: number
-    tier: 'choice' | 'mastery'
-  }
-  'talent.changed': {
-    userId: UserId
-    talentId: string
-    fromTalentId: string
-    skillId: string
-    milestone: number
-    tier: 'choice' | 'mastery'
-  }
   'item.equipped': { userId: UserId; itemId: string; slot: string }
   'item.enchanted': { userId: UserId; instanceId: GearInstanceId; band: string }
   'combat.hit': {

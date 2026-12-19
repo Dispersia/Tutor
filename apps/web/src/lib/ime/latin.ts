@@ -31,6 +31,7 @@ export const latin: ImeEngine = {
   columns: 10,
   rows: ROWS,
   symbols: SYMBOL_ROWS,
+  punctuation: [',', '.'],
   shift: SHIFT,
   initial: emptyState,
   press,

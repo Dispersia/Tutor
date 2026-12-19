@@ -56,7 +56,7 @@
         {:else if stats.todayActive}
           {toGoal} XP to your daily goal.
         {:else}
-          Practise today to keep your streak alive.
+          Practice today to keep your streak alive.
         {/if}
       </p>
     </li>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { href } from '#lib/paths'
-  import { fmtClock, fmtInterval, rigSecondsLeft } from '#lib/idle'
+  import { fmtClock, fmtInterval, rigRunning, rigSecondsLeft } from '#lib/idle'
   import { ACCENT, accentStyle } from '#lib/theme'
   import { EFFECT_LABEL, actionGate, lockedReason, pct } from '#lib/skillview'
   import type { ActionDTO, ItemDTO } from '#lib/skills'
@@ -44,6 +44,7 @@
   const gate = $derived(actionGate(a))
   const showGate = $derived(!!gate && !a.description.toLowerCase().includes(gate.toLowerCase()))
   const blocked = $derived(trainable ? '' : lockedReason(a, nameOf))
+  const running = $derived(rigRunning(a.idle, now))
 </script>
 
 <li
@@ -183,7 +184,7 @@
           class="mt-1"
           style={accentStyle(accent)}
           role="group"
-          aria-label={a.idle.active
+          aria-label={running
             ? `Rig running: ${fmtInterval(a.idle.intervalSec)} per item, ${fmtClock(idleLeft)} left`
             : 'Rig still'}
         >
@@ -209,7 +210,7 @@
               >{fmtInterval(a.idle.intervalSec)}</span
             >
             <span class="display text-gold-200 tabular-nums">+{a.idle.xpPerCraft} xp / item</span>
-            {#if a.idle.active}
+            {#if running}
               <span class="display tabular-nums" style="color: {accent}"
                 >{fmtClock(idleLeft)} left</span
               >
@@ -223,7 +224,7 @@
             {:else}
               <span class="tabular-nums">{Math.round(a.idle.runProgress * 100)}% full</span>
             {/if}
-            {#if a.idle.active}
+            {#if running}
               <button
                 type="button"
                 class="btn btn-ghost min-h-5 px-1.5 py-0 text-[11px] text-ink-400 hover:text-ember-300"
@@ -243,7 +244,7 @@
             aria-valuemin="0"
             aria-valuemax="100"
           >
-            {#if a.idle.active}
+            {#if running}
               <i style="width: {a.idle.runProgress * 100}%; background: {accent}"></i>
             {/if}
           </div>

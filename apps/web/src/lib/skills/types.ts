@@ -48,11 +48,12 @@ export interface EnchantDTO {
   id: string
   name: string
   slot: string
-  stat: string
+  stat?: string
   value: number
   level: number
   tier: number
   reagents: Cost[]
+  tool?: { kind: 'speed' | 'yield'; value: number }
 }
 
 export const EFFECT_SHORT: Record<ModKind, string> = {
@@ -123,56 +124,6 @@ export interface ActionDTO {
   equipMissing: { slot: string; tag: string } | null
 }
 
-interface TalentRequirement {
-  skill: string
-  level: number
-  met?: boolean
-}
-
-export interface TalentOption {
-  id: string
-  name: string
-  description: string
-  mods: { kind: ModKind; value: number; skill?: string; synergy?: string }[]
-  requires?: TalentRequirement[]
-}
-
-export interface OwnedTalent {
-  id: string
-  name: string
-  description: string
-  milestone: number
-  tier: 'choice' | 'mastery'
-  mods: { kind: ModKind; value: number; skill?: string; synergy?: string }[]
-  requires?: TalentRequirement[]
-  options: TalentOption[]
-}
-
-interface MasteryPending {
-  milestone: number
-  options: TalentOption[]
-}
-
-interface SkillTalentDTO {
-  pendingChoice: boolean
-  milestone: number | null
-  options: TalentOption[]
-  nextMilestone: number | null
-  owned: OwnedTalent[]
-  synergy: {
-    target: string
-    name: string
-    label: string
-    taken: number[]
-  }
-  mastery: {
-    milestones: number[]
-    next: number | null
-    pending: MasteryPending[]
-    owned: OwnedTalent[]
-  }
-}
-
 export interface SkillDTO {
   id: string
   name: string
@@ -184,7 +135,6 @@ export interface SkillDTO {
   progress: number
   effect: { kind: ModKind; value: number }
   effectLabel: string
-  talent: SkillTalentDTO
   bands: BandDTO[]
   actions: ActionDTO[]
 }
@@ -206,6 +156,7 @@ export interface ItemDTO {
   itemLevel?: number
   stats?: Partial<GearStats>
   value?: number
+  tool?: { skill: string; speed: number; yield: number }
 }
 
 interface ItemUse {
@@ -347,16 +298,8 @@ export interface SkillsResponse extends GearResponse {
   rigs: RigsSummary
 }
 
-interface FedBy {
-  skillId: string
-  name: string
-  label: string
-  taken: number[]
-}
-
 export interface SkillPageResponse extends GearResponse {
   skill: SkillDTO
-  fedBy: FedBy[]
   items: ItemDTO[]
   sources: Record<string, { skillId: string; actionId: string }>
   inventory: { itemId: string; count: number }[]
@@ -384,5 +327,6 @@ export interface SkillOutcome {
   rigsRunning?: number
   maxLiveRigs?: number
   stoppedRig?: { actionId: string; name: string; skillId: string } | null
-  talentUnlocked: number | null
+  graceUsed?: boolean
+  graceLeft?: number
 }

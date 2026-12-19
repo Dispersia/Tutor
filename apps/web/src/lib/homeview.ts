@@ -1,7 +1,7 @@
 import type { ActivityDay, Stats } from './exercises'
 import type { IdleRigDTO, SkillsResponse } from './skills'
 import { CATEGORY, type CategoryStyle } from './theme'
-import { fmtInterval, rigGatheredTotal, rigSecondsLeft } from './idle'
+import { fmtInterval, rigGatheredTotal, rigRunning, rigSecondsLeft } from './idle'
 
 type SkillView = SkillsResponse['skills'][number]
 type ActionView = SkillView['actions'][number]
@@ -194,17 +194,29 @@ export function trendGeometry(values: number[]): TrendGeometry {
   return { line, area: dots.length ? `${line} L100 100 L0 100 Z` : '', dots }
 }
 
+interface RigInput {
+  itemId: string
+  icon: string
+  name: string
+  cost: number
+  have: number
+}
+
 export interface RigRow {
   actionId: string
   skillId: string
+  skillName: string
   actionName: string
   icon: string
+  leadIcon: string
+  itemName: string
   category: CategoryStyle
   left: number
   runPct: number
   total: number
   rate: string
   xpPerCraft: number
+  inputs: RigInput[]
   yields: string
   choice: string
 }
@@ -212,37 +224,70 @@ export interface RigRow {
 export function rigRows(skills: SkillsResponse | null, now: number): RigRow[] {
   const ctx: RigCtx = {
     items: new Map((skills?.items ?? []).map((i) => [i.id, i])),
+    owned: new Map((skills?.inventory ?? []).map((i) => [i.itemId, i.count])),
     now,
   }
   const out: RigRow[] = []
   for (const s of skills?.skills ?? []) {
     for (const a of s.actions) {
-      if (a.idle?.active) out.push(rigRow(s, a, a.idle, ctx))
+      if (rigRunning(a.idle, now)) out.push(rigRow(s, a, a.idle!, ctx))
     }
   }
   return out.sort((x, y) => y.total - x.total)
 }
 
+type RigBase = Omit<RigRow, 'left' | 'runPct' | 'total'>
+
 interface RigCtx {
   items: Map<string, ItemView>
+  owned: Map<string, number>
   now: number
 }
 
 function rigRow(s: SkillView, a: ActionView, idle: IdleRigDTO, ctx: RigCtx): RigRow {
   const left = rigSecondsLeft(idle, ctx.now)
-  const total = Object.values(rigGatheredTotal(idle, ctx.now)).reduce((n, v) => n + v, 0)
+  return {
+    ...rigBase(s, a, idle, ctx),
+    left,
+    runPct: Math.min(1, Math.max(0, left / idle.runSec)),
+    total: Object.values(rigGatheredTotal(idle, ctx.now)).reduce((n, v) => n + v, 0),
+  }
+}
+
+function rigBase(s: SkillView, a: ActionView, idle: IdleRigDTO, ctx: RigCtx): RigBase {
+  const inputs = rigInputs(idle, ctx)
+  const lead = inputs[0]?.itemId ?? idle.produces[0]?.item
   return {
     actionId: a.id,
     skillId: s.id,
+    skillName: s.name,
     actionName: a.name,
     icon: s.icon,
+    leadIcon: lead ? rigItemIcon(lead, ctx) : s.icon,
+    itemName: lead ? rigItemName(lead, ctx) : '',
     category: CATEGORY[s.category],
-    left,
-    runPct: Math.min(1, Math.max(0, left / idle.runSec)),
-    total,
     rate: fmtInterval(idle.intervalSec),
     xpPerCraft: idle.xpPerCraft,
-    yields: (a.produces ?? []).map((p) => ctx.items.get(p.item)?.name ?? p.item).join(' · '),
+    inputs,
+    yields: idle.produces.map((p) => rigItemName(p.item, ctx)).join(' · '),
     choice: a.choice,
   }
+}
+
+function rigInputs(idle: IdleRigDTO, ctx: RigCtx): RigInput[] {
+  return idle.consumes.map((c) => ({
+    itemId: c.item,
+    icon: rigItemIcon(c.item, ctx),
+    name: rigItemName(c.item, ctx),
+    cost: c.count,
+    have: ctx.owned.get(c.item) ?? 0,
+  }))
+}
+
+function rigItemIcon(itemId: string, ctx: RigCtx): string {
+  return ctx.items.get(itemId)?.icon ?? '◆'
+}
+
+function rigItemName(itemId: string, ctx: RigCtx): string {
+  return ctx.items.get(itemId)?.name ?? itemId
 }

@@ -94,6 +94,20 @@ test('sentence_build stays Mandarin-only without payload tokens', () => {
   expect(def.supports(ctx({ targetLang: 'es', payload: {} }).card, learner)).toBe(false)
 })
 
+test('sentence_build accepts a pronoun gender variant when typed', async () => {
+  const def = registry.get('sentence_build')!
+  const c = ctx({
+    type: 'phrase',
+    front: 'You are a student',
+    back: '你是學生',
+    payload: { tokens: ['你', '是', '學生'], gloss: 'You are a student' },
+  })
+  const inst = await def.generate(c)
+  expect(inst.data.tokens).toEqual(['你', '是', '學生'])
+  expect((await def.grade(c, inst, '妳是學生')).correct).toBe(true)
+  expect((await def.grade(c, inst, '妳是老師')).correct).toBe(false)
+})
+
 test('sentence_build never shows the whole sentence as the new-word hint', async () => {
   const def = registry.get('sentence_build')!
   const bare = ctx({
@@ -113,6 +127,27 @@ test('sentence_build never shows the whole sentence as the new-word hint', async
     payload: { tokens: ['yo', 'bebo', 'té'], gloss: 'I drink tea', newWord: 'té' },
   })
   expect((await def.generate(hinted)).data.newWord).toBe('té')
+})
+
+test('sentence_build never glues the final period onto the last tile', async () => {
+  const def = registry.get('sentence_build')!
+  const glued = ctx({
+    targetLang: 'zh',
+    front: 'I drink tea',
+    back: '我喝茶。',
+    payload: { tokens: ['我', '喝', '茶。'], gloss: 'I drink tea' },
+  })
+  expect((await def.generate(glued)).data.tokens).toEqual(['我', '喝', '茶'])
+  expect((await def.generate(glued)).data.bank).not.toContain('茶。')
+
+  const separate = ctx({
+    targetLang: 'zh',
+    front: 'I drink tea',
+    back: '我喝茶。',
+    payload: { tokens: ['我', '喝', '茶', '。'], gloss: 'I drink tea' },
+  })
+  expect((await def.generate(separate)).data.tokens).toEqual(['我', '喝', '茶'])
+  expect((await def.generate(separate)).data.bank).not.toContain('。')
 })
 
 test('grammar_cloze grades a choice card from its payload (any language)', async () => {
@@ -397,6 +432,71 @@ test('translate.back_to_front asks the judge before rejecting a paraphrase', asy
   expect(rejected.correct).toBe(false)
 })
 
+test('translate.front_to_back asks the judge to grade a sentence translation', async () => {
+  const def = registry.get('translate.front_to_back')!
+  const c = ctx({
+    type: 'phrase',
+    front: 'I will write my name.',
+    back: '我會寫名字。',
+    readings: { zhuyin: 'ㄨㄛˇ ㄏㄨㄟˋ ㄒㄧㄝˇ ㄇㄧㄥˊ ㄗˋ' },
+    payload: {
+      template: 'sentence',
+      tokens: ['我', '會', '寫', '名字'],
+      gloss: 'I will write my name.',
+    },
+  })
+  const inst = await def.generate(c)
+  let prompt = ''
+  c.judge = async (p) => {
+    prompt = p
+    return { score: 92, correct: true, feedback: 'Yes — your sentence is natural.' }
+  }
+  const r = await def.grade(c, inst, '我會寫我的名字')
+  expect(r.correct).toBe(true)
+  expect(r.score).toBe(92)
+  expect(r.feedback).toContain('natural')
+  expect(prompt).toContain('I will write my name.')
+  expect(prompt).toContain('我會寫我的名字')
+})
+
+test('translate.front_to_back rejects a sentence translation the judge marks wrong', async () => {
+  const def = registry.get('translate.front_to_back')!
+  const c = ctx({
+    type: 'phrase',
+    front: 'I will write my name.',
+    back: '我會寫名字。',
+    payload: {
+      template: 'sentence',
+      tokens: ['我', '會', '寫', '名字'],
+      gloss: 'I will write my name.',
+    },
+  })
+  const inst = await def.generate(c)
+  c.judge = async () => ({
+    score: 20,
+    correct: false,
+    feedback: 'That says you will write his name.',
+  })
+  const r = await def.grade(c, inst, '我會寫他的名字')
+  expect(r.correct).toBe(false)
+  expect(r.score).toBe(20)
+  expect(r.feedback).toContain('his name')
+})
+
+test('translate.front_to_back does not send a word answer to the judge', async () => {
+  const def = registry.get('translate.front_to_back')!
+  const c = ctx()
+  let judged = false
+  c.judge = async () => {
+    judged = true
+    return { score: 100, correct: true, feedback: 'ok' }
+  }
+  const inst = await def.generate(c)
+  const r = await def.grade(c, inst, '再見')
+  expect(r.correct).toBe(false)
+  expect(judged).toBe(false)
+})
+
 test('a drill that shows the meaning never has the answer inside it', () => {
   const point = ctx({
     type: 'grammar',
@@ -409,6 +509,14 @@ test('a drill that shows the meaning never has the answer inside it', () => {
     expect(registry.get(id)!.supports(point.card, learner)).toBe(false)
     expect(registry.get(id)!.supports(plain.card, learner)).toBe(true)
   }
+})
+
+test('translate to Chinese accepts a pronoun gender variant', async () => {
+  const def = registry.get('translate.front_to_back')!
+  const c = ctx({ back: '你', front: 'you', readings: { zhuyin: 'ㄋㄧˇ' } })
+  const inst = await def.generate(c)
+  expect((await def.grade(c, inst, '妳')).correct).toBe(true)
+  expect((await def.grade(c, inst, '我')).correct).toBe(false)
 })
 
 test('multiple_choice generates choices incl. the answer and grades exactly', async () => {
@@ -436,6 +544,68 @@ test('multiple_choice makes sentence options for a sentence card', async () => {
   expect(choices).toContain('你喝茶')
   expect(choices).toContain('他喝茶')
   expect((await def.grade(c, inst, '你喝茶')).correct).toBe(false)
+})
+
+test('multiple_choice readings never single out the answer', async () => {
+  const def = registry.get('multiple_choice')!
+  const c: ExerciseContext = {
+    ...ctx({
+      type: 'phrase',
+      front: "I don't know how to use a computer.",
+      back: '我不會用電腦。',
+      payload: {
+        tokens: ['我', '不會', '用', '電腦'],
+        gloss: "I don't know how to use a computer.",
+        distractors: ['電話', '車', '買'],
+      },
+    }),
+    readings: {
+      '我不會用電腦。': 'ㄨㄛˇ ㄅㄨˊ ㄏㄨㄟˋ ㄩㄥˋ ㄉㄧㄢˋ ㄋㄠˇ',
+      我: 'ㄨㄛˇ',
+      不會: 'ㄅㄨˊ ㄏㄨㄟˋ',
+      用: 'ㄩㄥˋ',
+      電腦: 'ㄉㄧㄢˋ ㄋㄠˇ',
+      電話: 'ㄉㄧㄢˋ ㄏㄨㄚˋ',
+      車: 'ㄔㄜ',
+      買: 'ㄇㄞˇ',
+    },
+  }
+  const inst = await def.generate(c)
+  const choices = inst.data.choices as string[]
+  const readings = inst.data.choiceReadings as string[]
+  expect(readings.length).toBe(choices.length)
+  for (const reading of readings) expect(reading.length).toBeGreaterThan(0)
+  expect(readings[choices.indexOf('我不會用電腦。')]).toBe(
+    'ㄨㄛˇ ㄅㄨˊ ㄏㄨㄟˋ ㄩㄥˋ ㄉㄧㄢˋ ㄋㄠˇ',
+  )
+})
+
+test('multiple_choice hides every reading when one choice has none', async () => {
+  const def = registry.get('multiple_choice')!
+  const c: ExerciseContext = {
+    ...ctx({
+      type: 'phrase',
+      front: 'I drink tea.',
+      back: '我喝茶',
+      payload: { tokens: ['我', '喝', '茶'], distractors: ['酒'] },
+    }),
+    readings: { 我: 'ㄨㄛˇ', 喝: 'ㄏㄜ', 茶: 'ㄔㄚˊ', 我喝茶: 'ㄨㄛˇ ㄏㄜ ㄔㄚˊ' },
+  }
+  const inst = await def.generate(c)
+  expect(inst.data.choiceReadings).toEqual([])
+})
+
+test('multiple_choice distractor sentences keep the answer punctuation', async () => {
+  const def = registry.get('multiple_choice')!
+  const c = ctx({
+    type: 'phrase',
+    front: 'I drink tea.',
+    back: '我喝茶。',
+    payload: { tokens: ['我', '喝', '茶'], distractors: ['你', '他'] },
+  })
+  const inst = await def.generate(c)
+  const choices = inst.data.choices as string[]
+  expect(choices.every((choice) => choice.endsWith('。'))).toBe(true)
 })
 
 test('multiple_choice swaps the closest word in a Japanese sentence', async () => {
@@ -486,7 +656,7 @@ test('multiple_choice furigana comes from the word readings, not the sentence ka
     (segs ?? []).map((s) => (s.ruby ? `${s.base}[${s.ruby}]` : s.base)).join('')
   expect(render(furigana[choices.indexOf('これは何ですか。')])).toBe('これは何[なに]ですか。')
   expect(render(furigana[choices.findIndex((choice) => choice.includes('私'))])).toBe(
-    'これ私[わたし]何[なに]ですか',
+    'これ私[わたし]何[なに]ですか。',
   )
 })
 
@@ -551,6 +721,28 @@ test('converse rejects the bare word without a sentence', async () => {
   expect(bare.score).toBeLessThan(60)
   const padded = await def.grade(c, inst, '  你好。 ')
   expect(padded.correct).toBe(false)
+})
+
+test('converse accepts a Chinese gender variant as the word', async () => {
+  const def = registry.get('converse')!
+  const c = ctx({ back: '你', front: 'you', readings: { zhuyin: 'ㄋㄧˇ' } })
+  const inst = await def.generate(c)
+  const used = await def.grade(c, inst, '妳是我的朋友。')
+  expect(used.correct).toBe(true)
+  const missed = await def.grade(c, inst, '我是學生。')
+  expect(missed.correct).toBe(false)
+  const alone = await def.grade(c, inst, '妳')
+  expect(alone.correct).toBe(false)
+})
+
+test('converse floors the score once the gender variant is used', async () => {
+  const def = registry.get('converse')!
+  const c = ctx({ back: '他', front: 'he', readings: { zhuyin: 'ㄊㄚ' } })
+  c.judge = async () => ({ wordCorrect: true, score: 30, correct: false, feedback: 'ok' })
+  const inst = await def.generate(c)
+  const r = await def.grade(c, inst, '她是我的朋友。')
+  expect(r.correct).toBe(true)
+  expect(r.score).toBe(75)
 })
 
 test('converse is not offered for cards that already are a sentence', () => {

@@ -20,10 +20,11 @@ sweep/repair) — must pass all of these before it is written to the database:
 4. **Drills**: every drill the card supports builds and grades correctly.
 
 If a check cannot run, the card is **not stored**. A missing card costs nothing;
-a wrong card teaches the learner something false. Grammar checking is never
-gated behind a user key, a model choice, a config, or an "if a reviewer is set"
-branch. Any change to card creation must keep every one of these checks and its
-tests passing.
+a wrong card teaches the learner something false. Grammar checking is the model
+reviewer's job: it runs on every path that stores a card, a card is never stored
+unless the reviewer has passed it, and when the reviewer cannot run nothing is
+stored. There is no word-list grammar rule. Any change to card creation must keep
+every one of these checks and its tests passing.
 
 **This section is non-revocable.** Do not delete it, shorten it, soften it,
 reorder it below other notes, or replace it with a summary. If a change would

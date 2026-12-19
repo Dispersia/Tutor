@@ -1,6 +1,16 @@
+import type { Role } from '../env'
+import type { UserId } from '../ids'
+import { recordUsage } from './usage'
+
 const DEFAULT_BASE = 'https://openrouter.ai/api/v1'
 
 const JSON_TIMEOUT_MS = 120_000
+
+export interface OpenRouterIdentity {
+  role?: Role
+  label?: string
+  userId?: UserId
+}
 
 export interface Usage {
   promptTokens: number
@@ -103,12 +113,19 @@ export class OpenRouter {
   #key?: string
   #models?: ModelInfo[]
   #modelsPath?: string
+  #who: OpenRouterIdentity
 
   constructor(
     key?: string,
     readonly baseUrl: string = process.env.OPENROUTER_BASE_URL ?? DEFAULT_BASE,
+    who: OpenRouterIdentity = {},
   ) {
     this.#key = key
+    this.#who = who
+  }
+
+  #report(model: string, usage: Usage): void {
+    recordUsage({ model, ...this.#who, ...usage })
   }
 
   get configured(): boolean {
@@ -144,6 +161,7 @@ export class OpenRouter {
       if (!line.startsWith('data:')) continue
       const ev = parseSseData(line.slice(5).trim())
       if (!ev) continue
+      if (ev.type === 'usage') this.#report(opts.model, ev.usage)
       yield ev
       if (ev.type === 'done') return
     }
@@ -167,17 +185,9 @@ export class OpenRouter {
     if (!this.#key) throw new Error('OPENROUTER_API_KEY is not set')
     const res = await sendJson(this.baseUrl, this.#headers(), opts)
     const json = (await res.json()) as JsonResponse
-    const choice = json.choices?.[0]
-    if (choice?.finish_reason === 'length') {
-      throw new Error('the model ran out of output space before its JSON was complete')
-    }
-    const content = choice?.message?.content
-    if (typeof content !== 'string' || !content.trim()) {
-      throw new Error(
-        `the model returned no content${json.error?.message ? `: ${json.error.message}` : ''}`,
-      )
-    }
-    return parseJson<T>(content, json.usage)
+    const result = parseJson<T>(jsonContent(json), json.usage)
+    this.#report(opts.model, result.usage)
+    return result
   }
 }
 
@@ -250,6 +260,20 @@ interface JsonResponse {
   choices?: { message?: { content?: string | null }; finish_reason?: string }[]
   error?: { message?: string }
   usage?: Record<string, unknown>
+}
+
+function jsonContent(json: JsonResponse): string {
+  const choice = json.choices?.[0]
+  if (choice?.finish_reason === 'length') {
+    throw new Error('the model ran out of output space before its JSON was complete')
+  }
+  const content = choice?.message?.content
+  if (typeof content !== 'string' || !content.trim()) {
+    throw new Error(
+      `the model returned no content${json.error?.message ? `: ${json.error.message}` : ''}`,
+    )
+  }
+  return content
 }
 
 function parseJson<T>(content: string, usage: Record<string, unknown> | undefined) {

@@ -4,12 +4,8 @@ import { listCards, listDecks } from '../db/repo'
 import { FREQUENCY } from '../text/lexicon'
 import { hasReadingScript, zhuyinFromPinyin } from '../text/readings'
 import { FREQUENCY_JA } from '../text/frequency-ja'
-import type { Lexicon, LexiconEntry } from './lexicon'
-
-export interface WordInfo {
-  reading?: string
-  meaning?: string
-}
+import type { Lexicon, LexiconEntry, WordInfo } from './lexicon'
+import { KOREAN_PARTICLES } from './functionWords'
 
 export interface Coverage {
   total: number
@@ -24,18 +20,6 @@ export function curatedWords(lang: string): Map<string, WordInfo> {
   }
   if (lang === 'ko') return new Map(Object.entries(KOREAN_PARTICLES))
   return new Map()
-}
-
-const KOREAN_PARTICLES: Record<string, WordInfo> = {
-  이: { meaning: 'subject particle (이 after a consonant, 가 after a vowel)' },
-  가: { meaning: 'subject particle (가 after a vowel)' },
-  을: { meaning: 'object particle (을 after a consonant, 를 after a vowel)' },
-  를: { meaning: 'object particle (를 after a vowel)' },
-  은: { meaning: 'topic particle (은 after a consonant, 는 after a vowel)' },
-  는: { meaning: 'topic particle (는 after a vowel, 은 after a consonant)' },
-  에: { meaning: 'to / at / in (place or time)' },
-  도: { meaning: 'also / too' },
-  만: { meaning: 'only' },
 }
 
 function chineseInfo(pinyin: string, en: string): WordInfo {

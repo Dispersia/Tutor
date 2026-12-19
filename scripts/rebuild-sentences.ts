@@ -15,6 +15,7 @@ import { OpenRouter } from '../apps/server/src/llm/openrouter'
 import { llmPlanner, type Planner } from '../apps/server/src/deck/plan'
 import { llmReviewer, reviewedPlanner } from '../apps/server/src/deck/review'
 import { createDeckForBuild, fillDeck } from '../apps/server/src/deck/generate'
+import { isPointToken } from '../apps/server/src/deck/inflection'
 import type { CharacterVariant } from '../apps/server/src/deck/settings'
 import { curriculumView } from '../apps/server/src/services'
 import type { DeckId, UserId } from '../apps/server/src/ids'
@@ -101,6 +102,17 @@ function pendingSentences(temp: Cards, steps: Map<string, number>): Pending[] {
     if (c.payload?.template !== 'sentence') continue
     const step = steps.get(anchor)
     if (typeof step === 'number') out.push(toPending(c, step))
+  }
+  return out
+}
+
+function pendingPoints(temp: Cards, existing: Set<string>): Pending[] {
+  const out: Pending[] = []
+  for (const c of temp) {
+    if (c.payload?.template !== 'grammar' || c.payload?.intro !== true) continue
+    if (!isPointToken(c.targetLang, c.back) || existing.has(c.back)) continue
+    const step = Number(c.payload?.step)
+    if (Number.isFinite(step)) out.push(toPending(c, step))
   }
   return out
 }
@@ -226,25 +238,33 @@ function logHead(row: DeckRow, cards: Cards): void {
   console.log(`[sentences] ${row.name}: ${stepByWord(cards).size} words, ${old} old sentences`)
 }
 
+interface PendingCards {
+  sentences: Pending[]
+  points: Pending[]
+}
+
 async function buildPending(
   row: DeckRow,
   words: string[],
   settings: Settings,
   cards: Cards,
-): Promise<Pending[]> {
+): Promise<PendingCards> {
   const started = Date.now()
   const temp = await generateTemp(row, words, settings, await plannerFor(row.userId, row.name))
-  const pending = pendingSentences(temp, stepByWord(cards))
+  const sentences = pendingSentences(temp, stepByWord(cards))
+  const points = pendingPoints(temp, new Set(cards.map((card) => card.back)))
   console.log(
-    `[sentences] ${row.name}: built ${pending.length} in ${Math.round((Date.now() - started) / 1000)}s`,
+    `[sentences] ${row.name}: built ${sentences.length} and ${points.length} grammar points in ${Math.round((Date.now() - started) / 1000)}s`,
   )
-  return pending
+  return { sentences, points }
 }
 
-function replaceSentences(row: DeckRow, cards: Cards, pending: Pending[]): void {
+function replaceSentences(row: DeckRow, cards: Cards, pending: PendingCards): void {
   const removed = removeSentences(cards)
-  insertSentences(row, pending)
-  console.log(`[sentences] ${row.name}: removed ${removed}, added ${pending.length}`)
+  insertSentences(row, [...pending.points, ...pending.sentences])
+  console.log(
+    `[sentences] ${row.name}: removed ${removed}, added ${pending.points.length + pending.sentences.length}`,
+  )
 }
 
 async function rebuildDeck(row: DeckRow): Promise<void> {
@@ -258,7 +278,7 @@ async function rebuildDeck(row: DeckRow): Promise<void> {
   }
   keepComplete(row.userId, row.id)
   const pending = await buildPending(row, words, settings, cards)
-  if (pending.length === 0 || dry) {
+  if ((pending.sentences.length === 0 && pending.points.length === 0) || dry) {
     console.log(`[sentences] ${row.name}: ${dry ? 'dry run' : 'nothing generated'}, left untouched`)
     return
   }

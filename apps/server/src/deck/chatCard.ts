@@ -20,6 +20,8 @@ import { langName } from '../llm/prompts'
 import {
   applyDictionaryPitch,
   applyDictionaryReading,
+  applyPointExplanation,
+  exampleFails,
   maxStep,
   readingsForPlanned,
   type DeckContext,
@@ -73,15 +75,20 @@ export async function saveChatCard(
 ): Promise<ServerCard | undefined> {
   const deck = getDeck(deps.db, suggestion.deckId, user.id)
   if (!deck || deck.targetLang !== suggestion.targetLang) return undefined
-  const card = sanitizePlannedCard(suggestion.card)
+  const card = sanitizePlannedCard(suggestion.card, suggestion.targetLang)
   if (!card) return undefined
   const known = knownWordsFor(deps.db, user.id, deck.targetLang)
+  if (sentenceFails(deck, card, known)) return undefined
   if (!(await verifiedCard(deck, card, known))) return undefined
   const reviewed = await reviewedCard(deps, user.id, deck, card, known)
   if (!reviewed) return undefined
   const saved = persistChatCard(deps, user.id, deck, reviewed)
   if (saved) enqueueAudio(deps, user.id, saved)
   return saved
+}
+
+function sentenceFails(deck: Deck, card: PlannedCard, known: Set<string>): boolean {
+  return card.template === 'sentence' && exampleFails(deck.targetLang, card, new Set(), known)
 }
 
 async function reviewedCard(
@@ -172,7 +179,7 @@ function firstSuggestion(
   const card = plan?.cards[0]
   const deck = decks.find((d) => d.targetLang === (plan?.targetLang ?? defaultLang))
   if (!card || !deck) return undefined
-  const clean = sanitizePlannedCard(card)
+  const clean = sanitizePlannedCard(card, deck.targetLang)
   return clean
     ? { deckId: deck.id, deckName: deck.name, targetLang: deck.targetLang, card: clean }
     : undefined
@@ -203,6 +210,7 @@ function persistChatCard(
   card: PlannedCard,
 ): ServerCard | undefined {
   const step = maxStep(listCards(deps.db, userId, deck.id)) + 1
+  applyPointExplanation(card, deck.targetLang)
   const row = addCard(deps.db, userId, chatCard(deck, userId, card, step))
   return getCard(deps.db, row.id, userId)
 }

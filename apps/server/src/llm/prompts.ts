@@ -78,6 +78,36 @@ export const NATIVE_FEEDBACK_REMINDER = (
   (targetLang ? `, not in ${langName(targetLang)}` : '') +
   '.'
 
+export function grammarRules(targetLang: string | null | undefined): string | undefined {
+  if (targetLang === 'zh' || targetLang === 'yue') return CHINESE_GRAMMAR
+  if (targetLang === 'ja') return JAPANESE_GRAMMAR
+  if (targetLang === 'ko') return KOREAN_GRAMMAR
+  return undefined
+}
+
+const CHINESE_GRAMMAR =
+  'Mandarin grammar. A stative adjective never follows 是 with 的: 我是好的 and 他是很好的 are ' +
+  'wrong; say 我好 or 我很好, or give the noun (我是好人, 他是很好的人). 是…的 only stresses a ' +
+  'detail (我是昨天來的), and a 的 phrase needs the noun it describes, not a bare adjective. ' +
+  'Never end a sentence on a bare measure word with nothing it counts: 他有一個 is wrong, name ' +
+  'the thing (他有一個朋友). Never end on a bare 這 or 那: 我喜歡這 is wrong, say 我喜歡這個. ' +
+  'A verb of motion (來, 去) must take a place: 來這裡, 去學校, never 來這 or 去那.'
+
+const JAPANESE_GRAMMAR =
+  'Japanese particles are not optional. A place with a verb of motion takes に or へ: ' +
+  'そこに行く？ or そこへ行く？, never そこ行く？. A verb acting on a thing takes を: ' +
+  'これを食べる？, never これ食べる？. A topic takes は and a subject が. If the sentence ' +
+  'needs a particle the learner has not met, write a different sentence with the words they ' +
+  'have or leave the sentence out; never drop the particle to make it fit.'
+
+const KOREAN_GRAMMAR =
+  'Korean particles are not optional. A place with a verb of motion takes 에 or 로: ' +
+  '여기에 가요, never 여기 가요. A topic takes 은 / 는 and a subject 이 / 가: ' +
+  '저는 학생이에요, never 저 학생이에요. A verb acting on a thing takes 을 / 를: ' +
+  '이것을 먹어요, never 이것 먹어요. If the sentence needs a particle the learner has not ' +
+  'met, write a different sentence with the words they have or leave the sentence out; ' +
+  'never drop the particle to make it fit.'
+
 export interface Learner {
   nativeLang: string | null | undefined
   targetLang: string | null | undefined
@@ -107,8 +137,8 @@ export function judgeSystem(learner: Learner, prefs: ScriptPrefs = {}): string {
   return lines(
     'You grade one answer from a language learner. Return only the JSON the schema asks for.',
     `- ${NATIVE_FEEDBACK_RULE(learner.nativeLang, learner.targetLang)}`,
-    '- Feedback is one or two short sentences spoken to the learner as "you": kind, specific, no markdown.',
-    '- Grade what the task asks about and nothing else.',
+    '- Feedback is one to three short sentences spoken to the learner as "you": kind, specific, no markdown.',
+    '- Grade what the task asks about and nothing else, then explain any mistake clearly.',
     bullet(scriptRule(learner.targetLang, prefs)),
   )
 }
@@ -142,13 +172,27 @@ export function systemPrompt(role: Role, learner: Learner, extra?: string): Chat
   return [{ role: 'system', content: lines(base, extra) }]
 }
 
-export function cardContext(card: Pick<Card, 'type' | 'front' | 'back' | 'payload'>): string {
+export function cardFacts(
+  card: Pick<Card, 'type' | 'front' | 'back' | 'payload'> & { readings?: Record<string, string> },
+): string[] {
+  const reading = Object.values(card.readings ?? {})
+    .filter(Boolean)
+    .join(' / ')
+  return [
+    `- Type: ${card.type}`,
+    `- Front (meaning): ${card.front}`,
+    `- Back (target word or sentence): ${card.back}`,
+    reading && `- Reading: ${reading}`,
+    ...cardPayloadLines(card.payload),
+  ].filter((line): line is string => Boolean(line))
+}
+
+export function cardContext(
+  card: Pick<Card, 'type' | 'front' | 'back' | 'payload'> & { readings?: Record<string, string> },
+): string {
   return lines(
     'The learner just practised a card and wants to talk about it. Here is that card:',
-    `- Type: ${card.type}`,
-    `- Front: ${card.front}`,
-    `- Back: ${card.back}`,
-    ...cardPayloadLines(card.payload),
+    ...cardFacts(card),
     '',
     'Expand on the point, answer their follow-up questions about it, and keep every reply short.',
   )

@@ -29,7 +29,6 @@ export interface Mod {
   kind: ModKind
   value: number
   skill?: SkillId
-  synergy?: SkillId
 }
 
 export interface SkillDef {
@@ -78,11 +77,13 @@ export interface ItemDef {
   itemLevel?: number
   requirements?: Partial<Record<SkillId, number>>
   value?: number
+  tool?: ToolEffect
 }
 
 export type Slot =
   | 'mainHand'
   | 'offHand'
+  | 'tool'
   | 'head'
   | 'neck'
   | 'chest'
@@ -94,6 +95,12 @@ export type Slot =
   | 'ring2'
   | 'trinket1'
   | 'trinket2'
+
+interface ToolEffect {
+  skill: SkillId
+  speed: number
+  yield: number
+}
 
 export interface Cost {
   item: string

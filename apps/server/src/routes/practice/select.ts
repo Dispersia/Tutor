@@ -2,7 +2,7 @@ import type { UserId, DeckId, CardId } from '../../ids'
 import type { ServerCard } from '../../db/repo'
 import type { Card, ExerciseContext, ExerciseDef, Learner } from '@tutor/core'
 import type { Deps } from '../../context'
-import { cardsGradedSince, getDeck, lastExerciseUse, listCards, listDecks } from '../../db/repo'
+import { getDeck, lastExerciseUse, listCards, listDecks } from '../../db/repo'
 import { loadLexicon } from '../../deck/lexicon'
 import { INTRODUCE_ID, registry } from '../../exercises'
 import { buildLessons } from '../../game/curriculum'
@@ -34,37 +34,26 @@ export function studyDeckId(deps: Deps, userId: UserId, prefs?: StudyPrefs): Dec
   return getDeck(deps.db, activeId, userId) ? activeId : undefined
 }
 
-const SITTING_GAP_MS = 30 * 60_000
-
-const WARMUP_NEW_CARDS = 3
-
 export interface StudyPick {
   item: StudyItem<ServerCard>
   fresh: boolean
 }
 
 export function pickStudyItem(
-  deps: Deps,
-  userId: UserId,
   cards: ServerCard[],
   srs: Map<CardId, FsrsState>,
 ): StudyPick | undefined {
-  const now = Date.now()
   const items = studyItems(cards)
   if (items.length === 0) return undefined
-  const warm = cardsGradedSince(deps.db, userId, now - SITTING_GAP_MS) < WARMUP_NEW_CARDS
-  const fresh = warm ? items.find((i) => !itemState(i, srs)) : undefined
-  const item = fresh ?? pickItem(items, srs, now, 'study')
+  const item = pickItem(items, srs, Date.now(), 'study')
   return item ? { item, fresh: !itemState(item, srs) } : undefined
 }
 
 export function pickStudyCard(
-  deps: Deps,
-  userId: UserId,
   cards: ServerCard[],
   srs: Map<CardId, FsrsState>,
 ): ServerCard | undefined {
-  const pick = pickStudyItem(deps, userId, cards, srs)
+  const pick = pickStudyItem(cards, srs)
   return pick ? faceForItem(pick.item, srs) : undefined
 }
 
@@ -111,19 +100,33 @@ export function lessonOfCard(deps: Deps, userId: UserId, card: ServerCard): stri
   return lessons.find((l) => l.cardIds.includes(card.id))?.id
 }
 
-export function pickReviewCard(
-  deps: Deps,
-  userId: UserId,
-  deckId?: DeckId,
-  loaded?: LoadedCards,
-  exclude?: ReadonlySet<CardId>,
-): ServerCard | undefined {
+export interface ReviewPick {
+  deps: Deps
+  userId: UserId
+  deckId?: DeckId
+  loaded?: LoadedCards
+  exclude?: ReadonlySet<CardId>
+  priority?: ReadonlySet<CardId>
+}
+
+export function pickReviewCard(req: ReviewPick): ServerCard | undefined {
+  const { deps, userId, deckId, loaded, exclude, priority } = req
   const srs = loaded?.srs ?? srsStateMap(deps.db, userId)
   const cards = loaded
     ? loaded.cards.filter((c) => !deckId || c.deckId === deckId)
     : listCards(deps.db, userId, deckId)
   const items = studyItems(cards).filter((i) => itemState(i, srs))
-  return faceOfItem(pickItem(freshPass(items, exclude), srs, Date.now(), 'combat'), srs)
+  const pool = prioritize(freshPass(items, exclude), priority)
+  return faceOfItem(pickItem(pool, srs, Date.now(), 'combat'), srs)
+}
+
+function prioritize(
+  items: StudyItem<ServerCard>[],
+  priority?: ReadonlySet<CardId>,
+): StudyItem<ServerCard>[] {
+  if (!priority?.size) return items
+  const flagged = items.filter((i) => i.faces.some((f) => priority.has(f.id as CardId)))
+  return flagged.length ? flagged : items
 }
 
 function freshPass(

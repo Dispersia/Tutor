@@ -180,7 +180,10 @@ test('announces a long rig once when it crosses the lead time', async () => {
 
   expect(await runRigAlerts({ db, send, now })).toEqual({ users: 1, rigs: 1 })
   expect(calls).toHaveLength(1)
-  expect(calls[0]!.payload).toMatchObject({ title: 'Mine copper is running low' })
+  expect(calls[0]!.payload).toMatchObject({
+    title: 'Mine copper is running low',
+    url: '/practice?action=mine-copper',
+  })
 
   expect(await runRigAlerts({ db, send, now })).toEqual({ users: 0, rigs: 0 })
   expect(calls).toHaveLength(1)

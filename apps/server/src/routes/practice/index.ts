@@ -21,3 +21,4 @@ export {
   studyDeckId,
 } from './select'
 export { exerciseCtx } from './exerciseCtx'
+export { explainWrong } from './explain'

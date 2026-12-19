@@ -8,19 +8,20 @@ import {
   applyDictionaryReading,
   contextFrom,
   persistCards,
-  particleAlias,
   persistOne,
   storedKeys,
-  unseenParts,
   type BuildDeckOptions,
   type BuiltDeck,
   type DeckContext,
   type PersistOpts,
 } from './context'
+import { unseenParts } from './known'
+import { aliasOf, isPointToken } from './inflection'
+import { fallbackCard, writeFallbackCards } from './fallback'
+import { planArgs } from './planArgs'
 import { asCard, exampleField, verifiedSentenceTwice, verifyContext } from './exampleCards'
 import { PLAN_CHUNK, clamp } from './instruction'
 import { createDeckForBuild, type CreateDeckResult } from './create'
-import { lexiconHints } from './lexicon'
 import { acceptPlanned } from './intro'
 import { trackDeckJob } from './builds'
 
@@ -122,7 +123,29 @@ async function finishBatch(req: BatchReq, res: PersistResult, introduced: number
   persistDropped(req, res.dropped)
   await retryMissing(req, res)
   await attachGrammarExamples(req, res)
+  sealWords(req, res)
   accumulate(req.state, res, introduced, total, req.opts)
+}
+
+function sealWords(req: BatchReq, res: PersistResult): void {
+  const have = new Set(listCards(req.db, req.userId, req.deckId).map((card) => card.back))
+  const missing = res.newWords
+    .map((word, i) => ({ word, step: req.state.step + i }))
+    .filter(({ word }) => !have.has(word))
+  if (!missing.length) return
+  const filled = writeFallbackCards(
+    {
+      db: req.db,
+      userId: req.userId,
+      deckId: req.deckId,
+      ctx: req.ctx,
+      knownWords: req.state.known,
+      futureWords: req.state.future,
+    },
+    missing,
+  )
+  if (filled.length)
+    console.warn(`[deck] no card came back for ${filled.join(' ')} — wrote a plain card for each`)
 }
 
 function introducesCard(card: PlannedCard): boolean {
@@ -131,7 +154,7 @@ function introducesCard(card: PlannedCard): boolean {
 
 function promoteBlockers(req: BatchReq, planned: PlannedCard[], batch: string[]): boolean {
   const inBatch = new Set(batch)
-  const fresh = blockerWords(planned, req.state, inBatch).filter(
+  const fresh = blockerWords(req.ctx.targetLang, planned, req.state, inBatch).filter(
     (word) => !inBatch.has(word) && !req.state.promoted.has(word),
   )
   if (!fresh.length) return false
@@ -143,12 +166,17 @@ function promoteBlockers(req: BatchReq, planned: PlannedCard[], batch: string[])
   return true
 }
 
-function blockerWords(planned: PlannedCard[], state: FillState, batch: Set<string>): string[] {
+function blockerWords(
+  targetLang: string,
+  planned: PlannedCard[],
+  state: FillState,
+  batch: Set<string>,
+): string[] {
   const known = new Set(state.known)
   const out: string[] = []
   for (const card of planned) {
-    for (const word of unseenParts(card, known).words) {
-      if (word === card.back || aliasMet(word, known, batch)) continue
+    for (const word of unseenParts(targetLang, card, known).words) {
+      if (word === card.back || aliasMet(targetLang, word, known, batch)) continue
       if (state.future.has(word) && !out.includes(word)) out.push(word)
     }
     if (introducesCard(card)) known.add(card.back)
@@ -156,14 +184,20 @@ function blockerWords(planned: PlannedCard[], state: FillState, batch: Set<strin
   return out
 }
 
-function aliasMet(word: string, known: Set<string>, batch: Set<string>): boolean {
-  const alias = particleAlias(word)
+function aliasMet(
+  targetLang: string,
+  word: string,
+  known: Set<string>,
+  batch: Set<string>,
+): boolean {
+  const alias = aliasOf(targetLang, word)
   return alias !== undefined && (known.has(alias) || batch.has(alias))
 }
 
 function persistDropped(req: BatchReq, dropped: PersistResult['dropped']): void {
   for (const drop of dropped) {
-    const card = fallbackVocab(req, drop.word)
+    if (isPointToken(req.ctx.targetLang, drop.word)) continue
+    const card = fallbackCard(req.ctx, drop.word)
     const opts = persistOpts(req, new Set(req.state.known))
     persistOne({
       db: req.db,
@@ -226,8 +260,7 @@ async function exampleSentence(
   return verifiedSentenceTwice({
     planner: req.planner,
     request: {
-      ...planArgs(req.ctx, [word], req.state, 1),
-      knownWords: [...known],
+      ...planArgs({ ctx: req.ctx, words: [word], known, size: 1 }),
       reinforce: true,
     },
     targetLang: req.ctx.targetLang,
@@ -271,7 +304,7 @@ function stalled(req: BatchReq, words: string[]): void {
 
 function persistFallback(req: BatchReq, word: string): void {
   const { state } = req
-  const card = fallbackVocab(req, word)
+  const card = fallbackCard(req.ctx, word)
   const opts = persistOpts(req, new Set(state.known))
   persistOne({
     db: req.db,
@@ -288,11 +321,6 @@ function persistFallback(req: BatchReq, word: string): void {
   state.cardCount += 1
 }
 
-function fallbackVocab(req: BatchReq, word: string): PlannedCard {
-  const meaning = planHints(req.ctx, [word])[word]?.meaning
-  return { template: 'vocab', front: meaning ?? word, back: word }
-}
-
 async function planChunk(
   planner: Planner,
   ctx: DeckContext,
@@ -301,34 +329,11 @@ async function planChunk(
   size: number,
 ): Promise<PlannedCard[] | undefined> {
   try {
-    return await planner(planArgs(ctx, words, state, size))
+    return await planner(planArgs({ ctx, words, known: new Set(state.known), size }))
   } catch (err) {
     if (size > 1) return undefined
     throw err
   }
-}
-
-function planArgs(ctx: DeckContext, words: string[], state: FillState, size: number) {
-  return {
-    instruction: ctx.instruction,
-    targetLang: ctx.targetLang,
-    sourceLang: ctx.sourceLang,
-    topic: ctx.topic,
-    words,
-    knownWords: state.known.slice(),
-    variant: ctx.variant,
-    readingScript: ctx.readingScript,
-    count: size,
-    pitchAccent: ctx.pitchAccent,
-    hints: planHints(ctx, words),
-  }
-}
-
-function planHints(
-  ctx: DeckContext,
-  words: string[],
-): Record<string, { reading?: string; meaning?: string }> {
-  return { ...lexiconHints(ctx.targetLang, words), ...(ctx.hints ?? {}) }
 }
 
 interface PersistReq {

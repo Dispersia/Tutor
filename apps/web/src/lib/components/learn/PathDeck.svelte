@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ACCENT, accentStyle } from '#lib/theme'
+  import { href } from '#lib/paths'
   import { deckAccent, isDeckDone, nextLesson } from '#lib/learnview'
   import CharCell from '#lib/components/CharCell.svelte'
   import Spinner from '#lib/components/Spinner.svelte'
@@ -172,6 +173,7 @@
     </button>
   </div>
   <div class="mt-3 flex items-center justify-center gap-4">
+    <a href={href(`/learn/history?deck=${d.deckId}`)} class="link link-btn text-xs">History</a>
     <button type="button" onclick={() => onSettings(d)} class="link link-btn text-xs">
       Path settings
     </button>

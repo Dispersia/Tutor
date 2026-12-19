@@ -10,6 +10,7 @@ import {
 
 const PUNCTUATION = /^[\p{P}\p{S}]+$/u
 const SENTENCE_END = /[。！？!?…]/
+const END_PUNCTUATION = /[.。！？!?…]+$/
 const MAX_CHOICES = 4
 const MAX_DISTRACTORS = MAX_CHOICES - 1
 
@@ -35,7 +36,7 @@ export const multipleChoice: ExerciseDef<string> = {
       prompt: `Which one means “${ctx.card.front}”?`,
       data: {
         choices: options.map((o) => o.text),
-        choiceReadings: readingsShown(ctx) ? options.map((o) => ctx.readings?.[o.text] ?? '') : [],
+        choiceReadings: optionReadings(ctx, options),
         choiceFurigana: readingsShown(ctx)
           ? options.map((o) => furiganaTokens(ctx, o.text, o.tokens))
           : [],
@@ -45,20 +46,41 @@ export const multipleChoice: ExerciseDef<string> = {
     }
   },
   async grade(ctx, _instance, answer) {
-    const correct = String(answer ?? '').trim() === ctx.card.back
+    const picked = String(answer ?? '').trim()
+    const correct = picked === ctx.card.back
     return {
       score: correct ? 100 : 0,
       correct,
       expected: ctx.card.back,
-      feedback: correct ? undefined : `“${ctx.card.front}” is ${ctx.card.back}.`,
+      feedback: correct ? undefined : wrongChoice(ctx.card.front, ctx.card.back, picked),
     }
   },
   xp: (r) => (r.correct ? 8 : 1),
 }
 
+function wrongChoice(front: string, back: string, picked: string): string {
+  if (!picked) return `“${front}” is ${back}.`
+  return `“${front}” is ${back}, not “${picked}”.`
+}
+
 function answerOption(ctx: ExerciseContext): Option {
   const tokens = payloadTokens(ctx.card)
   return { text: ctx.card.back, tokens: tokens.length >= 2 ? tokens : [ctx.card.back] }
+}
+
+function optionReadings(ctx: ExerciseContext, options: Option[]): string[] {
+  if (!readingsShown(ctx)) return []
+  if (ctx.card.targetLang !== 'zh' && ctx.card.targetLang !== 'yue') return []
+  const readings = options.map((option) => optionReading(ctx, option))
+  return readings.every((reading) => reading.length > 0) ? readings : []
+}
+
+function optionReading(ctx: ExerciseContext, option: Option): string {
+  const direct = ctx.readings?.[option.text]
+  if (direct) return direct
+  const parts = option.tokens.map((token) => ctx.readings?.[token])
+  if (parts.length < 2 || !parts.every(Boolean)) return ''
+  return (parts as string[]).join(' ')
 }
 
 function distractorOptions(ctx: ExerciseContext): Option[] {
@@ -70,14 +92,20 @@ function distractorOptions(ctx: ExerciseContext): Option[] {
 function sentenceVariants(ctx: ExerciseContext): Option[] {
   const tokens = payloadTokens(ctx.card)
   const back = ctx.card.back
+  const tail = back.match(END_PUNCTUATION)?.[0] ?? ''
   const inSentence = new Set(tokens)
   const out: Option[] = []
   for (const word of swapWords(ctx, inSentence)) {
-    const variant = replaceToken(tokens, back, word)
+    const variant = withTail(replaceToken(tokens, back, word), tail)
     if (variant.text !== back && !out.some((o) => o.text === variant.text)) out.push(variant)
     if (out.length >= MAX_DISTRACTORS) break
   }
   return out
+}
+
+function withTail(option: Option, tail: string): Option {
+  if (!tail || option.text.endsWith(tail)) return option
+  return { ...option, text: option.text + tail }
 }
 
 function swapWords(ctx: ExerciseContext, inSentence: Set<string>): string[] {

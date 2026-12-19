@@ -2,7 +2,8 @@ import type { CardId } from '../ids'
 import type { Card, CardMetadata, CardType, ExerciseContext } from '@tutor/core'
 import type { PlannedCard, PlanRequest, Planner } from './plan'
 import { storedTemplate } from './plan'
-import { exampleFails, pruneDistractors, readingsForPlanned, type DeckContext } from './context'
+import { exampleFails, readingsForPlanned, type DeckContext } from './context'
+import { pruneDistractors } from './known'
 import { verifyCard } from '../exercises/verify'
 
 export interface GrammarExample {
@@ -24,7 +25,7 @@ export async function verifiedSentence(plan: SentencePlan): Promise<PlannedCard 
   const planned = await plan.planner(plan.request).catch(() => [] as PlannedCard[])
   for (const card of planned) {
     if (card.template !== 'sentence') continue
-    pruneDistractors(card, plan.future, plan.known)
+    pruneDistractors(plan.targetLang, card, plan.future, plan.known)
     if (exampleFails(plan.targetLang, card, plan.future, plan.known)) continue
     const verdict = await verifyCard(verifyContext(asCard(card, plan.deck), plan.deck, plan.known))
     if (verdict.ok) return card

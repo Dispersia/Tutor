@@ -29,6 +29,9 @@
                 >{h.expected}</span
               >{/if}
           </span>
+          {#if h.feedback}
+            <span class="mt-0.5 block text-ink-400">{h.feedback}</span>
+          {/if}
         </span>
       </li>
     {/each}

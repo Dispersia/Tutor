@@ -2,7 +2,7 @@
   import { accentStyle } from '#lib/theme'
   import { href } from '#lib/paths'
   import { focusTrap } from '#lib/focusTrap'
-  import { fmtClock, fmtInterval, rigSecondsLeft } from '#lib/idle'
+  import { fmtClock, fmtInterval, rigRunning, rigSecondsLeft } from '#lib/idle'
   import type { Distillable } from '#lib/skillview'
   import type { DistillConfigDTO, IdleRigDTO } from '#lib/skills'
 
@@ -39,6 +39,7 @@
   let open = $state(false)
   const stocked = $derived(queued.filter((d) => d.count > 0).length)
   const left = $derived(idle ? rigSecondsLeft(idle, now) : 0)
+  const running = $derived(rigRunning(idle, now))
 </script>
 
 <section class="panel mt-4 p-3" style={accentStyle(accent)}>
@@ -54,7 +55,7 @@
     </button>
   </div>
   <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-400">
-    {#if idle?.active}
+    {#if running && idle}
       <span class="display tabular-nums" style="color: var(--accent)"
         >{fmtInterval(idle.intervalSec)}</span
       >

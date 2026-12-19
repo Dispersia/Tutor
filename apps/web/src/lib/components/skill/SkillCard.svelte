@@ -16,7 +16,6 @@
     return `${n < 1 && n > 0 ? n.toFixed(1) : Math.round(n)}%`
   }
 
-  const pending = $derived(s.talent.pendingChoice || s.talent.mastery.pending.length > 0)
   const unlocked = $derived(s.actions.filter((a) => a.unlocked).length)
   const progress = $derived(Math.round(Math.min(1, Math.max(0, s.progress)) * 100))
 </script>
@@ -61,8 +60,6 @@
         <span class="livedot"></span>
         {live.gained > 0 ? `+${live.gained}` : live.rate}
       </span>
-    {:else if pending}
-      <span class="chip chip--tight" style={accentStyle(ACCENT.violet)}>★ Talent</span>
     {/if}
   </div>
 </a>

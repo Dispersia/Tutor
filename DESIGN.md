@@ -150,7 +150,7 @@ script.
 - **Jade** (`oklch(0.73 0.1 158)`): what grows — daily goal, player health, gathering, success.
 - **Brass** (`oklch(0.79 0.125 78)`): artisan, streak, coins, warnings.
 - **Azure** (`oklch(0.73 0.1 245)`): the academy — levels, chat, the next word.
-- **Violet** (`oklch(0.71 0.1 300)`): support and talents.
+- **Violet** (`oklch(0.71 0.1 300)`): support.
 - **Ember** (`oklch(0.66 0.14 25)`): combat, damage, danger.
 
 ### Neutral

@@ -9,7 +9,6 @@ import {
   listEquipment,
   listGearInstances,
   listRigStates,
-  listTalents,
 } from '../db/repo'
 import { EventBus } from '../events'
 import { itemRequirements } from '../game/gear'
@@ -24,13 +23,11 @@ import {
   skillXpForLevel,
   type SkillId,
 } from '../game/skills'
-import { masteryOptions, talentOptions } from '../game/talents'
 import {
   accountLevel,
   actionState,
   aggregateBonuses,
   awardActionXp,
-  chooseTalent,
   completeAction,
   distillItem,
   equipItem,
@@ -38,7 +35,6 @@ import {
   settleRigs,
   skillLevelOf,
   stopRig,
-  talentView,
   unequipItem,
 } from './index'
 function xpForLevel(level: number): number {
@@ -73,17 +69,11 @@ test('awardActionXp levels the action up; the profession rounds the mean to 100'
   const first = awardActionXp(db, bus, user.id, { actionId: 'mine-copper', amount: xpForLevel(10) })
   expect(first.level).toBe(10)
   expect(first.leveledUp).toBe(true)
-  expect(first.talentUnlocked).toBeNull()
   expect(skillLevelOf(db, user.id, 'mining')).toBe(2)
 
   setMining(db, bus, user.id, 10)
   expect(skillLevelOf(db, user.id, 'mining')).toBe(10)
   expect(events).toContain('lvl:10')
-  expect(listTalents(db, user.id).length).toBe(0)
-
-  expect(
-    awardActionXp(db, bus, user.id, { actionId: 'mine-copper', amount: 10 }).talentUnlocked,
-  ).toBeNull()
 
   setMining(db, bus, user.id, 20)
   expect(skillLevelOf(db, user.id, 'mining')).toBe(20)
@@ -108,106 +98,6 @@ test('per-action effects boost XP gains', () => {
   expect(before).toBe(1)
   expect(r.gained).toBe(Math.round(100 * (1 + bonus.xp('mine-copper') + bonus.globalXp)))
   expect(r.gained).toBeGreaterThan(100)
-  sqlite.close()
-})
-
-test('chooseTalent: pick one of three at a 10-level milestone, and change it later', () => {
-  const { db, bus, user, sqlite } = setup()
-  const changes: string[] = []
-  bus.on('talent.changed', (e) => changes.push(`${e.fromTalentId}->${e.talentId}`))
-  setMining(db, bus, user.id, 10)
-
-  const options = talentOptions('mining', 10)
-  const first = chooseTalent(db, bus, user.id, options[0]!.id)
-  expect(first.ok).toBe(true)
-  expect(first.talent?.id).toBe(options[0]!.id)
-
-  const swap = chooseTalent(db, bus, user.id, options[1]!.id)
-  expect(swap.ok).toBe(true)
-  expect(changes).toEqual([`${options[0]!.id}->${options[1]!.id}`])
-  const owned = listTalents(db, user.id).filter((t) => t.skillId === 'mining')
-  expect(owned.map((t) => t.talentId)).toEqual([options[1]!.id])
-
-  setMining(db, bus, user.id, 20)
-  expect(chooseTalent(db, bus, user.id, 'mining:t:20:1').ok).toBe(true)
-  expect(chooseTalent(db, bus, user.id, 'mining:t:20:2').ok).toBe(true)
-  const both = listTalents(db, user.id).filter((t) => t.skillId === 'mining')
-  expect(both.length).toBe(2)
-  expect(both.some((t) => t.talentId === options[1]!.id)).toBe(true)
-
-  const skipped = chooseTalent(db, bus, user.id, 'mining:t:30:1')
-  expect(skipped.ok).toBe(false)
-  expect(skipped.error).toContain('not reached')
-  sqlite.close()
-})
-
-test('talentView exposes the chosen talents and the next milestone', () => {
-  const { db, bus, user, sqlite } = setup()
-  const view = () => talentView(db, user.id).find((t) => t.skillId === 'mining')!
-
-  const at1 = view()
-  expect(at1.owned).toEqual([])
-  expect(at1.pendingChoice).toBe(false)
-  expect(at1.nextMilestone).toBe(10)
-
-  setMining(db, bus, user.id, 10)
-  const at10 = view()
-  expect(at10.pendingChoice).toBe(true)
-  expect(at10.milestone).toBe(10)
-  expect(at10.options.length).toBe(3)
-
-  const choice = talentOptions('mining', 10)[0]!
-  expect(chooseTalent(db, bus, user.id, choice.id).ok).toBe(true)
-  const chosen = view()
-  expect(chosen.pendingChoice).toBe(false)
-  expect(chosen.owned.map((t) => t.id)).toEqual([choice.id])
-  expect(chosen.owned[0]!.options.length).toBe(3)
-  expect(chosen.nextMilestone).toBe(20)
-  expect(chosen.synergy.taken).toEqual([])
-  setMining(db, bus, user.id, 20)
-  expect(chooseTalent(db, bus, user.id, talentOptions('mining', 20)[2]!.id).ok).toBe(true)
-  expect(view().synergy.taken).toEqual([20])
-  sqlite.close()
-})
-
-test('a mastery capstone needs Lv 50 and a level in the partner profession', () => {
-  const { db, bus, user, sqlite } = setup()
-  const view = () => talentView(db, user.id).find((t) => t.skillId === 'mining')!
-
-  setSkill(db, bus, user.id, 'mining', 50)
-  const grandmaster = masteryOptions('mining', 50)[0]!
-  const blocked = chooseTalent(db, bus, user.id, grandmaster.id)
-  expect(blocked.ok).toBe(false)
-  expect(blocked.error).toContain('blacksmithing 20')
-
-  const pending = view().mastery.pending.find((p) => p.milestone === 50)!
-  expect(pending.options.map((o) => o.requires[0]!.met)).toEqual([false, false])
-
-  setSkill(db, bus, user.id, 'blacksmithing', 20)
-  expect(view().mastery.pending[0]!.options[0]!.requires[0]!.met).toBe(true)
-  expect(chooseTalent(db, bus, user.id, grandmaster.id).ok).toBe(true)
-
-  const mine = listTalents(db, user.id).filter((t) => t.skillId === 'mining')
-  expect(mine.map((t) => t.tier)).toEqual(['mastery'])
-  const after = view()
-  expect(after.mastery.owned[0]!.tier).toBe('mastery')
-  expect(after.mastery.next).toBe(100)
-  expect(after.pendingChoice).toBe(true)
-  expect(after.milestone).toBe(10)
-
-  const patron = masteryOptions('mining', 50)[1]!
-  const stillBlocked = chooseTalent(db, bus, user.id, patron.id)
-  expect(stillBlocked.ok).toBe(false)
-  expect(stillBlocked.error).toContain('blacksmithing 30')
-
-  setSkill(db, bus, user.id, 'mining', 100)
-  setSkill(db, bus, user.id, 'blacksmithing', 50)
-  expect(chooseTalent(db, bus, user.id, masteryOptions('mining', 100)[1]!.id).ok).toBe(true)
-  expect(
-    view()
-      .mastery.owned.map((t) => t.milestone)
-      .sort((a, b) => a - b),
-  ).toEqual([50, 100])
   sqlite.close()
 })
 
@@ -276,7 +166,7 @@ test('a drill lands the strike, then the rig keeps gathering while you are away'
   expect(first.idle?.active).toBe(true)
   expect(first.idle?.intervalSec).toBeGreaterThan(2)
 
-  const settled = settleRigs(db, bus, user.id, t0 + 60_000)
+  const settled = settleRigs(db, bus, user.id, t0 + 180_000)
   const ore = getItemCount(db, user.id, 'copper_ore')
   expect(ore).toBeGreaterThan(1)
   expect(settled.gained.find((g) => g.item === 'copper_ore')?.count).toBe(ore - 1)
@@ -287,8 +177,8 @@ test('settling twice over the same instant never double counts', () => {
   const { db, bus, user, sqlite } = setup()
   const t0 = 1_500_000_000_000
   completeAction(db, bus, user.id, { actionId: 'mine-copper', now: t0 })
-  const once = settleRigs(db, bus, user.id, t0 + 60_000)
-  const twice = settleRigs(db, bus, user.id, t0 + 60_000)
+  const once = settleRigs(db, bus, user.id, t0 + 180_000)
+  const twice = settleRigs(db, bus, user.id, t0 + 180_000)
   expect(once.gained.length).toBeGreaterThan(0)
   expect(twice.gained).toEqual([])
   expect(once.xp.get('mine-copper')).toBeGreaterThan(0)
@@ -320,7 +210,7 @@ test('an artisan rig turns stock into product and runs out when the bank does', 
   expect(first.gained.some((g) => g.item === 'bronze_bar')).toBe(true)
   expect(getItemCount(db, user.id, 'copper_ore')).toBeLessThan(20)
 
-  settleRigs(db, bus, user.id, t0 + 60_000)
+  settleRigs(db, bus, user.id, t0 + 180_000)
   const bars = getItemCount(db, user.id, 'bronze_bar')
   expect(bars).toBeGreaterThan(1)
   const perBar = ACTION_BY_ID.get('smelt-bronze')!.consumes!.find(

@@ -121,7 +121,7 @@ Colour is a role, not decoration. Every hue has exactly one meaning and keeps it
 | `--gold` | every number the player earned |
 | `--jade` | gathering, growth, health, success |
 | `--amber` | artisan, streaks, coins |
-| `--violet` | support, talents |
+| `--violet` | support |
 | `--crimson` | combat, danger, errors |
 | `--azure` | the academy, arcane, chat, decks |
 

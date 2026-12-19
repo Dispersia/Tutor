@@ -12,6 +12,7 @@ import {
   deleteDeck,
   getDeck,
   getModel,
+  getRoleModel,
   getSetting,
   getSrs,
   getOwnedSession,
@@ -19,10 +20,12 @@ import {
   listMessages,
   listSessions,
   otherBacks,
+  recordLlmUsage,
   setSetting,
   setUserSetting,
   updateDeckSettings,
   upsertSrs,
+  usageSummary,
 } from './repo'
 
 test('migrate + server settings', () => {
@@ -232,5 +235,54 @@ test('deleting a deck carries its SRS, and a rebuilt word takes it back', () => 
     payload: { template: 'vocab', step: 1 },
   })
   expect(getSrs(db, user.id, again.id)?.reps).toBe(4)
+  sqlite.close()
+})
+
+test('per-role models fall back through the main model to the default', () => {
+  const { db, sqlite } = openDb(':memory:')
+  const u = createUser(db, { username: 'role', passwordHash: 'x' })
+  expect(getRoleModel(db, u.id, 'generator', 'qwen/base')).toBe('qwen/base')
+
+  setUserSetting(db, u.id, 'model', 'deepseek/base')
+  expect(getRoleModel(db, u.id, 'generator', 'qwen/base')).toBe('deepseek/base')
+
+  setUserSetting(db, u.id, 'model.generator', 'anthropic/claude-fable-5.2')
+  expect(getRoleModel(db, u.id, 'generator', 'qwen/base')).toBe('anthropic/claude-fable-5.2')
+  expect(getRoleModel(db, u.id, 'judge', 'qwen/base')).toBe('deepseek/base')
+
+  setUserSetting(db, u.id, 'model.generator', '   ')
+  expect(getRoleModel(db, u.id, 'generator', 'qwen/base')).toBe('deepseek/base')
+  sqlite.close()
+})
+
+test('llm usage is recorded per call and summed per label and role', () => {
+  const { db, sqlite } = openDb(':memory:')
+  const u = createUser(db, { username: 'spend', passwordHash: 'x' })
+  recordLlmUsage(db, {
+    role: 'generator',
+    model: 'anthropic/claude-fable-5.2',
+    userId: u.id,
+    label: 'deck:d1',
+    promptTokens: 100,
+    completionTokens: 20,
+    totalTokens: 120,
+    costUsd: 0.5,
+  })
+  recordLlmUsage(db, {
+    role: 'judge',
+    model: 'anthropic/claude-fable-5.2',
+    userId: u.id,
+    label: 'deck:d1',
+    promptTokens: 40,
+    completionTokens: 10,
+    totalTokens: 50,
+    costUsd: 0.1,
+  })
+
+  const rows = usageSummary(db)
+  expect(rows.length).toBe(2)
+  expect(rows.reduce((sum, row) => sum + row.costUsd, 0)).toBeCloseTo(0.6)
+  expect(rows.reduce((sum, row) => sum + row.promptTokens, 0)).toBe(140)
+  expect(usageSummary(db, Date.now() + 1000).length).toBe(0)
   sqlite.close()
 })

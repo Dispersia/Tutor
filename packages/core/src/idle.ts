@@ -1,6 +1,6 @@
 export const IDLE = {
-  firstIntervalSec: 20,
-  floorIntervalSec: 10,
+  firstIntervalSec: 80,
+  floorIntervalSec: 40,
   intervalHalfLife: 10,
   firstRunSec: 10 * 60,
   maxRunSec: 3 * 60 * 60,
@@ -16,10 +16,11 @@ export function tierFactor(tier: number): number {
   return 1 + IDLE.tierStep * Math.max(0, tier - 1)
 }
 
-export function rigIntervalSec(completions: number, tier = 1): number {
+export function rigIntervalSec(completions: number, tier = 1, speed = 1): number {
   const c = Math.max(0, completions)
   const span = IDLE.firstIntervalSec - IDLE.floorIntervalSec
-  return tierFactor(tier) * (IDLE.floorIntervalSec + span * 2 ** (-c / IDLE.intervalHalfLife))
+  const base = IDLE.floorIntervalSec + span * 2 ** (-c / IDLE.intervalHalfLife)
+  return tierFactor(tier) * base * speed
 }
 
 export function rigRunSec(completions: number): number {
@@ -96,6 +97,6 @@ export function formatInterval(sec: number): string {
   return `1 / ${sec >= 10 ? sec.toFixed(0) : sec.toFixed(1)}s`
 }
 
-export function rigRateLabel(completions: number, tier = 1): string {
-  return formatInterval(rigIntervalSec(completions, tier))
+export function rigRateLabel(completions: number, tier = 1, speed = 1): string {
+  return formatInterval(rigIntervalSec(completions, tier, speed))
 }

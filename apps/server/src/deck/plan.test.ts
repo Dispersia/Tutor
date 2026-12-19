@@ -9,6 +9,7 @@ import {
 import type { PlannedCard } from './plan'
 
 interface CardVariant {
+  required: string[]
   properties: { template: { const: string }; payload: { required?: string[] } }
 }
 
@@ -17,12 +18,50 @@ function cardVariants(): CardVariant[] {
   return items.anyOf
 }
 
-test('the deck schema demands an explanation on grammar cards, and only those', () => {
+test('each card kind requires exactly the fields it uses', () => {
   const required = Object.fromEntries(
-    cardVariants().map((v) => [v.properties.template.const, v.properties.payload.required ?? []]),
+    cardVariants().map((v) => [v.properties.template.const, v.required]),
   )
-  expect(required).toEqual({ vocab: [], sentence: [], grammar: ['explanation'] })
+  expect(required).toEqual({
+    vocab: ['template', 'front', 'back', 'reading'],
+    sentence: ['template', 'front', 'back', 'reading', 'payload'],
+    grammar: ['template', 'front', 'back', 'reading', 'payload'],
+  })
+  const grammar = cardVariants().find((v) => v.properties.template.const === 'grammar')!
+  expect(grammar.properties.payload.required).toEqual([
+    'prompt',
+    'answer',
+    'options',
+    'rule',
+    'explanation',
+    'intro',
+  ])
 })
+
+test('the deck schema stays under the provider limit for optional parameters', () => {
+  expect(countOptional(DECK_SCHEMA)).toBeLessThanOrEqual(24)
+})
+
+function countOptional(node: unknown): number {
+  if (!node || typeof node !== 'object') return 0
+  const obj = node as {
+    properties?: Record<string, unknown>
+    required?: string[]
+    items?: unknown
+    anyOf?: unknown[]
+  }
+  let total = 0
+  if (obj.properties) {
+    const required = new Set(obj.required ?? [])
+    for (const [key, child] of Object.entries(obj.properties)) {
+      if (!required.has(key)) total++
+      total += countOptional(child)
+    }
+  }
+  if (obj.items) total += countOptional(obj.items)
+  for (const branch of obj.anyOf ?? []) total += countOptional(branch)
+  return total
+}
 
 test('storedTemplate treats a one-token sentence as a word', () => {
   const sentence = (back: string, tokens: string[]): PlannedCard => ({
@@ -346,6 +385,56 @@ test('the word card of a point with no blank keeps its explanation', () => {
     explanation: 'は marks the topic and is read わ.',
     example: { text: '私は人です。', gloss: 'I am a person.' },
   })
+})
+
+test('a bare vocab card for a function word is dropped', () => {
+  const cards = normalizePlan(
+    {
+      cards: [
+        { template: 'vocab', front: "'s — shows who something belongs to", back: '的' },
+        { template: 'vocab', front: 'question particle', back: '嗎' },
+        { template: 'vocab', front: 'measure word', back: '個' },
+        { template: 'grammar', front: 'Possession marker', back: '的', payload: { intro: true } },
+        { template: 'vocab', front: 'book', back: '書' },
+      ],
+    },
+    'zh',
+  )
+  expect(cards.map((c) => c.back)).toEqual(['書'])
+})
+
+test('a function word keeps a word card only when it teaches the point', () => {
+  const cards = normalizePlan(
+    {
+      cards: [
+        {
+          template: 'vocab',
+          front: 'possessive particle',
+          back: 'の',
+          payload: { explanation: 'の links two nouns: 私の友達 is "my friend".' },
+        },
+        {
+          template: 'grammar',
+          front: 'Topic particle: は / が',
+          back: 'は',
+          payload: {
+            intro: true,
+            explanation: 'は marks what the sentence is about and is read わ.',
+          },
+        },
+        { template: 'vocab', front: 'subject particle', back: 'が' },
+      ],
+    },
+    'ja',
+  )
+  expect(cards.map((c) => `${c.template}:${c.back}`)).toEqual(['vocab:の', 'vocab:は'])
+})
+
+test('a function word is left alone when the batch has no target language', () => {
+  const cards = normalizePlan({
+    cards: [{ template: 'vocab', front: 'possessive particle', back: '的' }],
+  })
+  expect(cards.map((c) => c.back)).toEqual(['的'])
 })
 
 test('tokensMatchBack ignores case, spacing and punctuation, and passes a non-list', () => {

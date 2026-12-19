@@ -474,28 +474,52 @@ invent a diagnosis when the transcript is an unrelated word.
 
 ## 10. LLM subsystem — OpenRouter
 
-### 10.1 One model, user-selectable
+### 10.1 Models per task, user-selectable
 
 ```
-model = "…"   // the OpenRouter model id used for every task
+TUTOR_MODEL=…                  // the model every task uses by default
+TUTOR_MODEL_GENERATOR=…        // optional per-task overrides
+TUTOR_MODEL_JUDGE=…
+TUTOR_MODEL_CONVERSATION=…
+TUTOR_MODEL_TRANSLATOR=…
 ```
 
-There is a single model for the whole app: live chat, grading, card and exercise
-generation, and lookups all use it. This mirrors `~/.config/opencode/opencode.json`
-`model`: a single OpenRouter model id, **editable by the user in the app**.
+Every call has a **role**: `generator` (cards, grammar examples, pitch), `judge`
+(card review and answer grading), `conversation` (chat) and `translator`
+(lookups and translations). A role resolves its model in order: the member's
+per-role choice in Settings (`model.<role>`), then their main model (`model`, or
+the legacy `roles` blob), then the server's per-role default
+(`TUTOR_MODEL_<ROLE>`), then `TUTOR_MODEL`.
 
-**User picks the model, the app ships a default.** The Settings screen groups the
-model picker with the OpenRouter key box, and the list comes from OpenRouter's live
-catalogue using whatever key is set: `GET /api/models` (filtered by that key's
-provider preferences, privacy settings and guardrails) when a key is present,
-falling back to the public catalogue otherwise. The default on first run is a
-strong general model (e.g. a Qwen3 flagship).
+This is what lets a deck be written and reviewed by a strong, expensive model
+(`anthropic/claude-fable-5.2`, $8/$40 per Mtok) while chat and grading — which run
+on every answer — stay on a cheap one (`qwen/qwen3.8-27b`, $0.06/$1.96 per Mtok).
+Generation and review are the low-volume paths, so the money lands where the
+quality matters; §17 measures the spend per deck.
+
+**Why per role, and not only per user.** The grammar check is the reviewer's job
+(§9), so a cheaper generator is safe but a cheaper reviewer is not: a weak
+reviewer waves through the cards a strong generator should have been
+double-checked on. Card generation and its review are the two roles worth
+pointing at the same strong model; chat and grading rarely need it.
+
+**User picks the model, the app ships a default.** The Settings screen holds the
+OpenRouter key, the main model, and one optional **Model for card generation**
+field. That field drives the two roles that make and check cards together — the
+generator and its reviewer — so a deck is never written by one model and waved
+through by a weaker second opinion; leaving it empty uses the main model. The
+other roles stay resolvable per user (`model.<role>`) with server defaults, but
+the screen exposes only generation, because that is the only split worth a
+setting. The list comes from OpenRouter's live catalogue using whatever key is
+set: `GET /api/models` (filtered by that key's provider preferences, privacy
+settings and guardrails) when a key is present, falling back to the public
+catalogue otherwise. The default on first run is a strong general model (e.g. a
+Qwen3 flagship).
 
 Because the model is just an id, a user whose key is provisioned for **DeepSeek**,
 **OpenAI**, **Anthropic**, **Gemini**, etc. can point the app there without any code
-change. We persist the choice in `settings` and fall back to the default when it is
-unset. Different tasks still use different reasoning effort internally, but they
-share the one model.
+change. We persist the choices in `user_settings` and fall back to the default when
+they are unset. Tasks keep their own reasoning effort as well as their own model.
 
 ### 10.2 Integration
 
@@ -504,7 +528,7 @@ share the one model.
 - **Structured outputs** (`response_format: json_schema`) for grading and card
   generation; validate against the same schema, retry once on failure.
 - **Tool calling** for "the tutor decides to present a card / start a drill".
-- Record token usage + cost per message; surface in a dev panel.
+- Record token usage + cost for every call in `llm_usage` (§17).
 
 ### 10.3 Prompt architecture
 
@@ -526,6 +550,14 @@ Every prompt is built on the server; the shared pieces live in
   anything of that kind before synthesis (`speakable` in `apps/web/src/lib/speech.ts`).
 - **Feedback is in the learner's language**, restated as the last line of every
   grading request, because a small model otherwise drifts into the target language.
+- **A wrong answer teaches the card.** When a drill is marked wrong, the shared
+  explainer (`routes/practice/explain.ts`) asks the judge model to say what was
+  wrong with the learner's answer, give the right answer, explain the word or
+  sentence (its meaning, reading and use), and state the definition plainly when
+  the learner did not know it. Every grading path — practice grade, spoken
+  drills and combat hits — calls it, and with no judge available the fallback
+  feedback still appends the card's definition or grammar explanation. Combat
+  keeps the explanation in its fight history.
 - **An answer to a question is in the learner's language only.** When the
   learner asks what something means or writes in their native language, the
   conversation prompt has the tutor explain in that language and add no target
@@ -556,8 +588,13 @@ Every prompt is built on the server; the shared pieces live in
   reviewed on save (`saveChatCard`). `deck/review.ts` keeps, fixes or drops each
   card on its meaning, grammar and reading; a fix is applied before the card is
   stored. When the reviewer cannot run, `reviewCards` drops the batch instead of
-  storing unreviewed cards. The prompt names the traps a general model misses, such
-  as a dropped Korean or Japanese particle (저는 학생이에요, never 저 학생이에요).
+  storing unreviewed cards — grammar is never skipped, only the batch. This is the
+  deck's only grammar check; there is no word-list rule to fall back on. The prompt
+  names the traps a general model misses, such
+  as a dropped Korean or Japanese particle (저는 학생이에요, never 저 학생이에요) or a
+  Mandarin stative written as 是…的 (我是好的, never for "I am good"). The same rule
+  text (`grammarRules` in `llm/prompts.ts`) is fed to the generator, the reviewer and
+  the sweep, so all three agree on a language's grammar.
   `scripts/*` that build cards wrap their planner the same way.
 - **A word a card needs is introduced before the card.** The generator sometimes
   writes a card that uses a word it has not introduced yet, and the n+1 check would
@@ -577,8 +614,16 @@ Every prompt is built on the server; the shared pieces live in
   A particle, conjunction, auxiliary or classifier is not a vocabulary item, so
   the planner writes one grammar card for it — `front` names the point
   and its forms, `back` is the word, `payload.explanation` says how it is used —
-  and no vocab card. The build marks that card `payload.intro` (`acceptPlanned`
-  in `deck/build.ts`, kept only when the point names its own word and no vocab
+  and no vocab card. `isFunctionWord` (`deck/functionWords.ts`) reads the
+  curated list — the `pos` of the Mandarin and Japanese frequency words, and the
+  Korean particle set — so a particle, conjunction or classifier is known
+  without asking the model; `sanitizePlannedCard` in `deck/plan.ts` drops a
+  vocab card for one of those words unless it carries a real
+  `payload.explanation`. So the point arrives as its grammar card, or as the
+  word card that teaches it, and a front that describes the grammar instead of
+  naming a meaning (the possessive "'s — shows who something belongs to") is
+  planned again rather than stored. The build marks that card `payload.intro`
+  (`acceptPlanned` in `deck/build.ts`, kept only when the point names its own word and no vocab
   card competes), and it then counts as the word's introduction: it takes the
   step, joins the known words for the cards after it (`keepDrills`,
   `persistStep`) and is what growth calls a word already met
@@ -604,10 +649,17 @@ Every prompt is built on the server; the shared pieces live in
   grammar card whose prompt reaches forward is dropped — so the copula is taught as
   a word and the particle cards that need it can be shown (see `PLAN_SYSTEM` in
   `deck/planPrompt.ts`).
-- **A language's traps are named, not assumed.** For Chinese the planner is told
-  that 這/那 are not places and 來/去 need one (`motionRule`), and the build drops
-  a sentence that still writes 來這/去那 (`motionWithoutPlace` in
-  `deck/context.ts`) — an odd sentence teaches something wrong.
+- **A language's traps are named to the model, not matched by a rule.** `grammarRules`
+  (`llm/prompts.ts`) tells the generator, the reviewer and the sweep what a language
+  forbids — a dropped Japanese or Korean particle (そこに行く？, never そこ行く？), a
+  Mandarin stative written as 是…的 (我是好的), a sentence ending on a bare measure
+  word or a bare 這/那, a motion verb with no place — so the model applies the rule to
+  any word. Grammar is checked only by the model: the reviewer runs on every path that
+  stores a card (`reviewedPlanner` for the build, growth and grammar examples; the chat
+  save; the sweep), and a card is never stored when the reviewer cannot run. There is
+  deliberately no word-list grammar check, so the check needs a model key; the n+1
+  check (`exampleFails` in `deck/context.ts`) is separate and stays deterministic. The
+  on-demand deck audit checks only what needs no model (n+1 and drill grading).
 - **A generated example is graded before it is kept.** When the planner returns a
   batch, every sentence and grammar card is run through the drills it supports
   (`exercises/verify.ts`): the drill must offer its own right answer — a choice
@@ -623,17 +675,25 @@ Every prompt is built on the server; the shared pieces live in
   `keepDrills` in `deck/build.ts`). Existing decks catch up with
   `scripts/rebuild-sentences.ts`, which deletes a deck's sentence cards and
   regenerates one per word through the same build.
+- **Inflected forms are learned, not assumed.** A sentence can say 書きます once
+  書く and the polite ます point are met, while the vocab card stays 書く. Each
+  language module forward-conjugates known lexemes into an index; a token is
+  credited only when both its lexeme and its point are known, and the same fold
+  runs on build, retry, examples, chat, audit and sweep. Japanese polite ます is
+  implemented; the remaining endings and languages are staged in
+  `docs/CONJUGATION.md`, and Chinese and Cantonese opt out and keep today's
+  behaviour.
 - **n+1 covers grammar, not just sentences.** The build drops any example whose
   target-language words are not yet met: sentence tokens and distractors, and now
   a grammar card's answer and the words of its prompt (`targetWords` in
   `deck/context.ts`). A card that cannot be written from what the learner knows is
   not written at all.
-- **The same check runs on demand.** A deck's settings carry **Check all cards**
-  (`POST /api/decks/:id/audit`, `deck/audit.ts`): it scans the deck with the
-  generation rules and reports each card that fails, then a second press drops the
-  failures and prunes the choice words the learner has not met. It exists so a
-  prompt change can be tested against the cards already in a deck, not only the
-  next batch.
+- **The model-free checks run on demand.** A deck's settings carry **Check all cards**
+  (`POST /api/decks/:id/audit`, `deck/audit.ts`): it scans the deck for the checks that
+  need no model — n+1 words and drill grading — and reports each card that fails, then
+  a second press drops the failures and prunes the choice words the learner has not
+  met. Grammar is not part of this scan; it is the reviewer's job and the sweep's
+  (`deck/sweep.ts`) for existing cards.
 - **Grading is repeatable** (temperature 0.2) and never blocks a review: a judge
   that fails or times out falls back to the deterministic grade.
 - **A submission is capped at 15 seconds on the client.** While it runs the whole
@@ -779,6 +839,14 @@ The server layout (game / db / services / routes, and the content tables) is in
 | `sentence_build`          | text       | ✅    | token order (n+1 vocabulary) |
 | `fill_blank` / `roleplay` | mixed      | later | judge                        |
 
+**A sentence translation is graded by the judge, not by word matching.** For an
+utterance card (`isUtterance`), `translate.front_to_back` sends a non-exact answer
+to the judge model, which decides whether the meaning and grammar match the
+sentence. A natural alternative or an extra word that keeps the meaning is
+accepted; a different person, tense or object is not. Word cards keep the
+deterministic grade, so a single wrong word is never passed. When the judge cannot
+run, the deterministic grade stands.
+
 **Multiple choice reuses what the member has met.** For a vocab card the wrong
 answers are other met cards' backs; for a sentence card they are the card's own
 sentence with one token swapped for each `payload.distractor` — the planner's
@@ -810,7 +878,10 @@ the place it was put — a word sitting where a different one belongs is wrong e
 though it is there. When it is correct the rest of the sentence never fails it:
 other mistakes come back as feedback and the score is floored at 75
 (`defs/converse.ts`). The code also requires the word to be in the answer, so a
-generous judge cannot pass a sentence that leaves it out. `speak_word` was switched off product-wide while it ran on words; it is on again
+generous judge cannot pass a sentence that leaves it out. The check folds the
+Chinese pronoun gender variants first: 你/妳 and 他/她 are one word, so a learner
+who writes 妳 where the card shows 你 has used it (`variantFold` in
+`exercises/grading.ts`, used by every text answer, not just `converse`). `speak_word` was switched off product-wide while it ran on words; it is on again
 now that it is sentence-only, and a forced call is swapped for an allowed kind
 when the card does not support it (`isBlocked` in `routes/practice/next.ts`).
 
@@ -919,7 +990,7 @@ Public endpoints (no session): `GET /api/health`, `GET /api/models`,
 XP examples: correct translation +10, spoken word ≥80 score +15, full
 conversation turn +5, perfect streak bonus +25.
 
-## 13.5 Professions & talents (the game layer)
+## 13.5 Professions (the game layer)
 
 The game is a **RuneScape/WoW-style profession system** layered on top of the
 language drills: you pick a profession action, the app gives you "the next drill",
@@ -970,11 +1041,13 @@ copper, `Mine essence` more essence — not more of everything), artisans +0.5%
 bonus-product chance/level, Agility +0.5% **XP to every profession**/level, combat
 +1% power/level, Thieving +2% coins/level.
 
-**The curve ramps up.** One action level costs `50 + ⌊(level − 1)² / 4⌋` XP: the
-first levels are minutes of a run, level 60 costs ≈920 XP, and maxing one action is
-≈84.6k XP (a 4-action profession ≈338k). **Early levels are quick, the late climb
-is steep**, and a live rig also earns XP on its own (§13.5.1). Level 100 is a long
-goal, not an impossible one.
+**The curve ramps up steeply.** One action level costs
+`180 + ⌊(level − 1)³ / 40⌋` XP: the first steps are 180 XP (reaching level 5
+takes 720 XP, about one 3-hour rig run), level 60 costs ≈5,314, level 90→91
+costs ≈17,804 (99× the first level), and maxing one action is ≈606k XP. Bands
+use the same curve. **Early levels are paced over hours, the late climb is a
+real grind**, and a live rig also earns XP on its own (§13.5.1). Level 100 is a
+long goal, not an impossible one.
 
 **The profession level is derived — the mean of its actions, out of 100.** A
 profession has no XP of its own, and every action is capped at level 100, so a
@@ -989,8 +1062,8 @@ Mining  Lv 2          ← "overall skill", always out of 100
 ```
 
 Everything that used to read a profession level now reads this mean: unlock
-requirements (`Needs Mining 5`), the combat power formula, and the talent
-milestones. A fresh profession is level 1 **however many actions it has**.
+requirements (`Needs Mining 5`) and the combat power formula. A fresh profession
+is level 1 **however many actions it has**.
 
 **Adding content lowers the level, by design.** Because the profession is a mean,
 shipping a new action (mythril ore, a new fish) adds a fresh level-1 component to
@@ -1006,41 +1079,9 @@ new action inside one) lowers it until that content is trained. Nothing levels t
 account directly — the review XP ledger drives the daily goal and the streak, not
 this number. `accountLevel()` in `apps/server/src/services/board.ts` computes it on read.
 
-**Talents** are still per profession, taken at milestones of the derived level:
-- **Every 10 levels** (10, 20, 30, …) → choose **one of three** talents:
-  *Prospector* (+15% yield on every action of the profession; combat professions
-  instead get *Keen strikes*, +15% power), *Studious* (+5% XP to every profession),
-  or the profession's **synergy** talent. A choice can be changed later at the same
-  milestone (a free respec).
-- **Synergy talents are how the professions build off each other.** A synergy
-  talent feeds a bonus into *another* profession, **scaled by the owning
-  profession's own derived level**. Mining's *Ore Sense* gives Blacksmithing +0.5% XP
-  per Mining level; Blacksmithing's *Deep Veins* gives Mining +0.5% yield per Blacksmithing
-  level; Magic's *Arcane Study* feeds Enchanting, and so on for all 19. `Mod`
-  carries the link (`{ kind, value, skill: target, synergy: owner }`) and
-  `computeBonuses` resolves it against `skillLevelsFrom(actionLevels)`, so the gift
-  grows as you invest — training one profession levels another faster.
-- **Mastery capstones at Lv 50 and Lv 100.** Each capstone offers **two** options and
-  *both* are gated on the profession that feeds this one (`SYNERGY[skill].target`):
-  **Grandmaster <Name>** (Lv 50) — +25% XP to this profession's own actions, which
-  still matters because you are only halfway (needs the partner at 20); **Legendary
-  <Name>** (Lv 100) — instead a **permanent output bonus**, the profession's own
-  passive at capstone strength (`+25% yield`, `+10% bonus product`, `+20% power`, …;
-  needs the partner at 40). The Lv-100 self option deliberately grants **no XP**: a
-  profession only reaches 100 once every action is already capped, so its XP would
-  buy nothing. The second option is either **Patron of <Partner>** (+0.5% partner XP
-  **per level of this profession**) or **Grand Patron of <Partner>** (+1% per level)
-  — a gift to a line that is *not* maxed — gated on the partner at 30 / 50. A
-  mastery is therefore earned by *cross-training*, not grinding one profession. It is
-  stored with `tier = 'mastery'`, so it never consumes a 10-level choice: the two
-  tracks run side by side and both respec freely.
-
-Talent ids encode skill + milestone + tier (`<skill>:t:<milestone>:<n>` for choices,
-`<skill>:m:<milestone>:<n>` for masteries), so progression continues indefinitely.
-All effects aggregate through `computeBonuses(actionLevels, talents)`.
-
-**Equipment & combat:** the paper doll has 13 slots — head, neck, chest, waist,
-legs, feet, hands, ring 1, ring 2, trinket 1, trinket 2, main hand and off hand.
+**Equipment & combat:** the paper doll has 14 slots — head, neck, chest, waist,
+legs, feet, hands, ring 1, ring 2, trinket 1, trinket 2, main hand, off hand and
+tool.
 Rings and trinkets share a slot family, so any ring fits either finger. Blacksmithing
 forges plate weapons and armour for melee, Leatherworking makes leather for ranged,
 Tailoring weaves cloth for magic, and Jewelcrafting/Enchanting make jewellery. A fight
@@ -1144,8 +1185,7 @@ exercise both, `routes/practice/issued.ts`): practice and combat cannot be
 farmed by posting the easiest exercise for a known card.
 
 Everything still flows through the **event bus**: `skill.xp`, `skill.level.up`,
-`item.gained`, `item.consumed`, `talent.chosen`, `talent.changed` (both tagging the
-talent `tier`), `item.equipped`.
+`item.gained`, `item.consumed`, `item.equipped`.
 
 ### 13.5.1 Idle rigs — a drill starts a machine (the idle pivot)
 
@@ -1190,32 +1230,39 @@ be rebalanced later without rewriting anyone's bank.
 **The curves.** The *rate* is a saturating exponential; the *run length* is a
 **straight, equally-stepped climb**. Both are tunable in `game/idle.ts` (`IDLE`
 constants): the first drill is slow and short, a long-lived action approaches a
-**10-second ceiling** (the default cap; talents will lower it), and **15 completions
+**10-second ceiling** (the default cap), and **15 completions
 buy the full 3 hours** — every completion before that adds the same slice of time.
 
 ```
-intervalSeconds(c, tier) = tierFactor(tier) · (10 + 10 · 2^(−c/10))  // 20s → 10s per item
+intervalSeconds(c, tier) = tierFactor(tier) · (40 + 40 · 2^(−c/10)) · speed // 80s → 40s per item; gather speed ×2/3
 runSeconds(c)            = 600 + (10800 − 600) · min(c−1, 14)/14     // 10 min → 3 h at c=15
 tierFactor(tier)         = 1 + 0.35·(tier − 1)                       // tier 1 ×1 … tier 5 ×2.4
-xpPerCraft(action, item) = actionXp(action, item) / 10               // action XP per completed craft
+xpPerCraft(action, item) = 3 · tierFactor(tier) · (actionXp / tierBaseXp) · speed
 ```
 
+The rig interval was slowed 4× (from 20s → 10s) so a full 3-hour tier-1
+run makes ~200 items instead of ~1,000. Drill XP is normalized to a tier base
+(`10/12/14/17/20` for tiers 1–5) with a deterministic ±10% per-action/choice
+jitter, so actions vary without running away; rig XP per craft scales with
+`tierFactor` and the same jitter, so every action levels at roughly the same
+rate. Batch actions were trimmed to match (`fletch-arrows` 5 arrows,
+`steal-coins` 3 coins per craft).
+
 **A live run earns XP too.** A drill hands over the action's `xp`; while a run is
-alive the rig also pays **`actionXp / 10` for every craft it completes on its
-own** (a gathering rig every item, an artisan every transformation), credited
-through the same `awardActionXp` path so talent XP bonuses apply. So a machine
+alive the rig also pays **`3 · tierFactor(tier)` XP per craft** (scaled by that
+action's jitter; a gathering rig every item, an artisan every transformation), credited
+through the same `awardActionXp` path so XP bonuses apply. So a machine
 left running levels its profession the same way drilling does, just by the clock —
 that is what makes "leave it running and come back" pay in levels, not only in ore.
 Because the rate tracks the action's own XP, a deep, rewarding action pays more per
 item and the cheap feeder actions (a bar, a log) pay little — the same rule the drill
 follows. `settleAll` accrues it in the same closed-form pass as the items (a
 completion count already *is* the craft count, so nothing new is stored), and the
-action XP curve was raised and steepened for the idle era (see §13.5: ~84.6k XP to
-cap an action). A typical tier-1 action (xp ~9) pays the old flat `0.9`, so a full
-3-hour maxed run pays ~0.95k XP — enough that the machines carry most of the
-leveling, while deeper actions (up to adamant, xp ~57) pay proportionally more. At
-one maxed tier-1 rig that puts level 60 around **60 hours**, and level 100 around
-260, with talent XP bonuses meant to shorten the climb later.
+action XP curve is the steep cubic in §13.5 (~606k XP to cap an action). A full
+3-hour maxed tier-1 run makes ~200 items and pays ~600–670 XP (with jitter),
+about the same at every tier because both the interval and the XP rate scale with
+`tierFactor`. The machines carry steady progress while the steep late curve keeps
+level 90→100 as the long-term climb.
 
 **Tier slows the rig, not the run.** Higher-tier actions run proportionally slower
 per item (`tierFactor`) but keep the same run length, so deep content (adamant,
@@ -1286,54 +1333,23 @@ server to tick: it receives each rig's rate and `runEndsAt` and **extrapolates
 locally** every 250 ms so the numbers visibly climb, then reconciles on the next
 fetch.
 
-**Rebalance.** With rigs running, raw materials pour in — by design — so the
-"1 drill = 1 ore" recipe costs no longer hold up. Two things changed. First, the
-**bottleneck moved** to machine time (how long a run lasts, how many rigs you keep
-alive), tier (deep rigs run up to 2.4× slower) and XP (levels, which now climb from
-the runs themselves, still gate recipes, gear and power). Second, **recipe inputs
-were scaled up against an explicit time budget, because this is an idler**: you are
-*meant* to leave a 3-hour run going and come back. So the pace is set by how long the
-supply rigs must run — a few hours for starter gear, and **roughly a whole day for
-the deep gear**, which is seven or eight "leave it running" sessions spread across days
-of study.
-
-The budget is legible, not vibes: an action needs `⌈84575 / xp⌉` drills to reach 100
-*if you only drill* — but a live rig also pays `xpPerCraft` per item, so the levels
-come from the machines too (a full 3-hour run of a maxed rig is ~0.95k XP, about a
-ninetieth of a cap). Material costs are chosen so the **scarcest raw material** it
-consumes works out to the tier's target. Refinement is deliberately the *cheap,
-fast* feeder layer (a bar costs 2 ore); the **goal** actions carry the time.
-
-| action → Lv 100 | tier | drills | before | now | ~rig time |
-| --- | --- | --- | --- | --- | --- |
-| fletch an oak shortbow | 1 | 705 | 1 log | **12 logs** | 4h |
-| forge a bronze sword | 2 | 705 | 1 bar | **12 bars** | 8h |
-| fletch a willow longbow | 2 | 471 | 1 log | **24 logs** | 7h |
-| make a leather body | 2 | 605 | 3 leather | **14 leather** | 8h |
-| forge an iron sword | 3 | 471 | 2 bars | **20 bars** | 12h |
-| forge steel leggings | 3 | 385 | 3 bars | **20 bars** | 13h |
-| string a sapphire amulet | 3 | 385 | 1 gem | **24 gems** | 12h |
-| forge a steel platebody | 4 | 282 | 3 bars | **40 bars** | 18h |
-| forge a mythril sword | 4 | 265 | 2 bars | **30 bars** | 19h |
-| fletch a yew longbow | 4 | 282 | 2 logs | **48 logs** | 13h |
-| forge an adamant platebody | 5 | 193 | 3 bars | **38 bars** | 24h |
-
-(The `drills` column is the **drill-only** count at the steeper curve — a live rig pays
-`xpPerCraft` per item it makes, so in practice the machines still do most of the
-leveling and you only drill to keep them alive.)
-
-Because metal bars each want coal, **coal becomes the deep-game bottleneck** for
-armour — thematically right for a forge, and it gives `Mine coal` a reason to exist.
-**Deep-chain actions inherit their input's cost**: `Bind a blessed sword` consumes a
-tuned mythril sword, so it lands near the tier-4 budget even though the action itself
-is tier 3. Consumables barely moved (food is still 1 raw → 1 cooked; potions 2–3×) so
-combat keeps its food economy, and `hide` for leather armour still comes from combat
-drills (a deliberate combat side-chain). The `strike` and the rig consume the same
-scaled costs, so an artisan drill still *gates on materials* — you just get those
-materials from machines now. Combat numbers are untouched, and the idler still can't
-substitute for studying: you have to drill to **start** the machines, and the steep
-action XP curve keeps passive income sharpening the loop instead of replacing it.
-The runs reward *coming back*; the drills remain the reason to open the app.
+**Time-budget rebalance.** Recipe costs are set by **rig time**, not by counts:
+a 3-hour processing run (~214 crafts including drill strikes) should be fed by
+about **2 hours of each input rig** (~214 items with strikes). Gathering rigs run
+1.5× faster than artisan rigs (`GATHER_SPEED = 2/3` on the interval) and pay XP
+per craft scaled by the same factor, so they make the input in 2 hours while
+keeping the same XP/hour as every other action. Primary inputs cost **1 unit per
+craft** (previously 3–48 for gear and 2–4 for bars/rune/hide/potion recipes),
+while faster secondary items vary: `mine-coal` yields 2 per craft so steel /
+mythril use 2 coal and adamant 3; `rc-nature` uses 2 essence, `brew-super-attack`
+uses 2 vials, `fletch-arrows` makes 5 arrows per log (3 consumed per ranged
+drill) and `steal-coins` makes 3 coins. Two-input smelts (bronze, steel, mythril,
+adamant) therefore need 2 hours of each ore rig in parallel — 4 rig-hours total
+— for a 3-hour smelt, and every chain layer (bars → gear, hide → leather →
+armour, essence → runes → enchanting) is 1:1 instead of multiplying cost per
+tier. The `strike` and the rig consume the same inputs, so an artisan drill still
+*gates on materials*; gear depth is carried by tier, band unlock level and the
+steep XP curve, not by material count.
 
 ### 13.5.2 Rig alerts — a nudge before the machine stops
 
@@ -1422,11 +1438,10 @@ gear needs re-enchanting, so reagents stay in demand) → iron gear farms iron
 reagent faster → enchant steel. A deep tier's *gear* is superseded, but its
 **passive** and its **reagent** keep paying into every tier above it.
 
-**More material, more reward.** A deeper item in a band costs more material but
-awards proportionally more XP and coins — **~10% more per material** over the item
-below it — so the deepest thing you can afford is always the most rewarding thing
-to make, and the climb *accelerates* into the next band's unlock instead of
-slogging through it.
+**Tier, not count, carries the reward.** Every item in a band consumes 1 bar (or
+1 leather/cloth) per craft and pays the band's tier-scaled XP, so the deeper item
+is not gated behind a material multiplier; depth comes from band tier, unlock
+level and the steep XP curve.
 
 This supersedes the per-item action level for gear tiers: the mean-of-actions
 readout (§13.5) still scores professions whose content is not a material band, but
@@ -1456,13 +1471,17 @@ every artisan shares (§13.5.3).
 
 ### 13.5.3.2 Distillation & enchants (Enchanting)
 
-Enchanting has **one** track: `Distill`. You pick an item from your inventory, burn it,
-and learn from it — XP tracks the item's **coin value** only loosely
-(`DISTILL_XP_PER_VALUE`, 0.2 XP per coin): a raw ore pays **1 XP** and a bronze sword
-**4**, so better gear is worth more without an endgame piece leveling Enchanting in a
-few clicks. Distilling also yields the item's **family essence** (metal, cloth, leather,
-wood or gem), the reagent every enchant is built from. Burning is the point: Distill is
-the sink that eats surplus materials and gear.
+Enchanting has **one action track** (`Distill`), but earns its XP from several
+sources with **different formulas**: Distilling pays by item **coin value**
+(`DISTILL_XP_PER_VALUE`, 0.2 XP per coin: raw ore **1 XP**, bronze sword **4**);
+applying an enchant pays by the enchant's level and tier
+(`round(level × 0.75 + tier × 4)`); salvaging gear pays by item tier and quality
+(`round(tier × qualityYield / 2)`); and the enchanting-themed Jewelcrafting
+crafts (`enchant-amulet`, `enchant-robe`, `enchant-blade`, `enchant-trinket`)
+pay 25% of their action XP as Enchanting XP. Distilling also yields the item's
+**family essence** (metal, cloth, leather, wood or gem), the reagent every
+enchant is built from. Burning is the point: Distill is the sink that eats
+surplus materials and gear.
 
 Distill runs as a **rig like every other action**, but its recipe is not fixed in the
 data: you stock it with a **per-member policy**. In the Bank you tap items to mark them
@@ -1473,9 +1492,20 @@ items run out. Because it only burns what you marked, it can never run away, and
 still pays the action's flat XP on top.
 
 The Distill panel carries its own **Start** button that takes you straight to the action's
-drill: completing it powers the rig like any other, one item per interval (20s falling to
-10s as the action levels) toward the same 3-hour cap, stopping when the queue empties.
+drill: completing it powers the rig like any other, one item per interval (80s falling to
+40s as the action levels) toward the same 3-hour cap, stopping when the queue empties.
 **Stop** ends the run and frees its slot.
+
+**Tools.** The Smithing forge bands also craft **tools** in the `tool` slot for
+each plate band: pickaxe (Mining), hatchet (Woodcutting), sickle (Farming) and
+smithing hammer (Blacksmithing), unlocked at band levels 3 / 5 / 6 / 8. A tool
+speeds up its profession's rigs by band tier (`0.05 + 0.1 × tier`: bronze 15%,
+iron 25%, steel 35%, mythril 45%, adamant 55% faster interval) without changing
+XP per craft, so faster rigs also earn faster. At **Enchanting 5** the tool slot
+adds two mutually exclusive enchants — **Honed edge** (+25% speed) or
+**Bountiful edge** (+25% yield) — each costing 1 metal essence, 5 copper ore and
+1 slime goo; applying one replaces the other, so the member chooses speed or
+quantity per tool.
 
 **Enchants** are catalogued **by slot** (`ENCHANTS`) and unlocked at Enchanting levels
 — all chest enchants sit together, so you unlock +stamina at Lv 3 and +strength at Lv
@@ -1495,9 +1525,9 @@ a purpose beyond XP.
 Enchanting is **enchant-first**: on the Enchanting page you tap a recipe, and the game
 offers the pieces you already keep in that slot — the ones saved in your loadouts, or
 what you are wearing when you have no loadout. Applying one fits the piece's slot,
-needs its level and its reagents, and grants **no XP**: the training is Distill, the
-enchant is the payoff. An enchant adds its stat points straight onto the piece (one per
-piece, replaceable), so it flows through the normal gear maths.
+needs its level and its reagents, and grants Enchanting XP scaled by its level and
+tier. An enchant adds its stat points straight onto the piece (one per piece,
+replaceable), so it flows through the normal gear maths.
 
 ## 13.6 Spaced repetition (FSRS-6, Anki-style) & guided curriculum
 
@@ -1525,16 +1555,12 @@ graduation — is ours (`apps/server/src/game/srs.ts`).
    dueAt + intervalDays ──► selectCardId() (overdue → new → done)
 ```
 
-- **A sitting opens on a few new words.** `selectCardId()` puts the due backlog
-  first, which is right in the middle of a sitting but feels like grinding at the
-  start. So practice warms up: while fewer than **3 cards have been graded in the
-  last 30 minutes** (i.e. the sitting is young), the next card is a new one —
-  round-robin across decks when none is focused; then the due/hardest-overdue card
-  takes over. A pause longer
-  than 30 minutes starts a new sitting, so it warms up again. The warm-up never
-  overrides the daily budget and never invents a card: with no new words left it
-  falls straight through to the review queue. Combat is unaffected — it is
-  review-only by design (`pickReviewCard`).
+- **Reviews come first.** `selectCardId()` puts the due backlog first, then new
+  words, then done. A sitting opens on the due/hardest-overdue card and never
+  front-loads a new word ahead of it, so a member with a backlog works it down
+  before the path introduces anything new. New words are served once nothing is
+  due (round-robin across decks when none is focused). Combat is unaffected — it
+  is review-only by design (`pickReviewCard`).
 - **A lesson picks the path, not a card pool.** Starting the next step of the
   frequency path drills the **whole deck** (due → new → done), not just that
   step's cards. A one-word step has nothing else in it, so a lesson-scoped queue
@@ -1557,7 +1583,9 @@ graduation — is ours (`apps/server/src/game/srs.ts`).
   review**, so a fight rotates through the deck instead of drilling one card. A
   review card that **is** due is always rescheduled, even inside 24h of an early
   (combat) review — otherwise it stayed due however often it was answered — and a
-  miss on it goes to relearning.
+  miss on it goes to relearning. A missed card that was due stays due at the
+  moment of the miss, so the due count keeps it and the sitting can serve it
+  again instead of dropping it for the relearning delay.
 - **The daily budget is a goal, not a wall.** Hitting the day's new/review cap does
   not stop practice while the deck still has something to give: the next `next`
   call raises today's allowance for the kind that is blocked and serves the card,
@@ -1732,6 +1760,19 @@ state and no XP** — there was nothing to recall yet. The next time the card co
 it is a normal graded drill. `pickNextExercise` filters `introduce` out of the
 rotation, so it only ever appears as this first-exposure prelude.
 
+**A path keeps its own card history.** `GET /api/decks/:id/history`
+(`srv/services/learnHistory.ts`, route `srv/routes/decks/history.ts`) returns every
+card in the path that has been drilled at least once — a card that only saw its
+`introduce` prelude is not "completed" yet. Each entry carries every attempt
+("version") of that card, newest first: the review rows `srv/db/repo/reviews.ts`
+reads for the deck, each with the exercise that produced it and the score, plus the
+card's target text, reading, template and current learned flag. The list is sorted
+by the newest attempt, so the most recently completed card is first. The web page
+(`web/routes/(app)/learn/history`, linked from each path) renders it as a dense
+list whose collapsed row shows the latest version and expands to the earlier ones
+on tap. It is read-only and needs no migration: the history is the `reviews` rows
+the practice path already writes.
+
 ## 13.8 Study preferences (per user)
 
 A path belongs to one member; how you *drill* it is personal. `services/study.ts` keeps
@@ -1780,6 +1821,60 @@ decks with different scripts and exercise sets.
 
 ---
 
+## 13.9 Engagement loop — hauls, commissions, collections, workshop, grace
+
+The idle game's return moment is made explicit and the daily check-in has a
+changing goal.
+
+- **Away haul.** When `settleRigs` credits a rig window of at least 5 minutes
+  (or a rare proc fires), the gain is merged into `away_haul` (away time,
+  items, action XP, level-ups, events). Home reads `GET /api/haul` and shows a
+  "While you were away" panel with a Claim button (`POST /api/haul/claim`
+  clears it). Repeated settles before claiming merge into one haul.
+- **Rare procs.** A long settle can roll a deterministic "lucky strike" from
+  `(user, action, window, crafted)` (`game/engagement.ts`): the rig adds 5% of
+  the crafted batch (minimum 1) of its lead output and records the event in the
+  haul. Pure function, replayable, never affects XP.
+- **One-tap return.** Rig alerts (server push and the in-app local timer) open
+  `/practice?action=<actionId>&choice=<choice>` directly on that rig's next
+  drill. A multi-rig push targets the rig finishing soonest; `/api/rigs` and
+  the alert row now carry `lastChoice`.
+- **Daily commission.** One template per `(user, day)` from
+  `COMMISSION_TEMPLATES` (drills, correct answers, XP or a fight win) with a
+  coin reward. Progress comes from `daily_counters` (bumped by practice grade,
+  combat hits/wins and `awardXp`); claiming pays via `grantFixedItems` and
+  stamps `commissions.claimed_at`. A member sees the same commission all day.
+- **Collection log.** `collection_entries` records every item gained and every
+  monster defeated (wired from `item.gained` / `combat.ended` in `createApp`,
+  with existing inventory/equipment backfilled on read). `/collection` shows
+  achievements (pure checks in `game/collection.ts`), the bestiary and
+  discovered items.
+- **Workshop.** Coins buy nine visible buildings (`game/workshop.ts`), each
+  gated by a profession level; the campfire is always built. Home renders the
+  plots and a buy panel. Purchases spend coins through `consumeItems`.
+- **Combat enrage & flagged misses.** A wrong answer or timeout adds an enrage
+  stack (max 3) to the encounter; each stack raises the monster's blow by 25%
+  and a correct answer removes one stack. A missed card is written to
+  `combat_misses` and `pickReviewCard` prefers recently missed cards for the
+  next combat drill (24 h window); answering it correctly clears the flag.
+- **Absence grace.** `completeAction` tracks `lastDrillDay` per member day; if
+  more than one day was missed, the next `GRACE_CHARGES` (3) rig extensions
+  grant double the normal run slice (`extendRig` step multiplier 2) and the
+  practice result shows the remaining charges.
+
+### 13.9.1 Combat rework — weaknesses, frenzy and contracts
+
+The skipped combat ideas were reworked into mechanical, readable pieces rather
+than language gimmicks. Every monster has a **weakness** combat style (Slime
+magic, Goblin ranged, Wolf melee, Skeleton magic, Imp ranged, Dragon magic):
+matching it deals +25% damage, so loadouts matter. Higher monsters have a
+**frenzy threshold** (50% HP): once crossed, their blows deal +25% damage.
+Before a fight the member picks a **contract** (`game/combat.ts`):
+standard, Greedy (monster +25% damage; +50% XP, +25% drops) or Bare-knuckle
+(no food or potions; monster −20% damage, +25% XP). The contract is stored on
+the encounter and its multipliers are applied to damage, XP and drops; the
+fight UI shows weaknesses, frenzy and the active contract.
+
 ## 14. Web UI / UX — SvelteKit PWA, mobile-first
 
 Primary target is **Android**, used one-handed on a phone. The UI is designed
@@ -1790,7 +1885,11 @@ phone-first and scales up to tablet/desktop.
 - **PWA**: web manifest, installable to the Android home screen, offline app shell
   (the history/settings screens render offline; speech needs the Mac anyway).
 - **Mobile-first** layout: bottom tab bar, thumb-reachable primary actions, big
-  record button, dark theme, safe-area insets, no hover-only affordances.
+  record button, dark theme, safe-area insets, no hover-only affordances. The
+  bottom bar holds the four daily destinations — **Home, Skills, Inventory,
+  Bank** — and everything else (Chat, Learn, History, Settings) lives behind the
+  profile avatar in the top-right on a phone and in the sidebar's account list on
+  a desktop. Learn history is reached from a path, not from the bar.
 - **Streaming**: token-by-token text via SSE; TTS starts per sentence so the tutor
   "starts talking" while still typing.
 
@@ -2073,7 +2172,13 @@ $TUTOR_DATA_DIR/tls/       mkcert cert+key for HTTPS on the LAN (§14.1)
 ## 17. Observability
 
 - Structured logs (JSON) with request IDs.
-- Per-message token + `cost_usd` from OpenRouter usage; a dev "spend" panel.
+- **LLM usage in the database.** Every OpenRouter call writes one row to
+  `llm_usage`: its `role`, `model`, an optional `label` (deck growth uses
+  `deck:<id>`), the prompt/completion tokens and the `cost_usd` from OpenRouter's
+  own usage block. `bun scripts/llm-usage.ts [--since <date>] [--label deck:<id>]`
+  prints the totals per label, role and model, so a whole deck build can be
+  measured rather than estimated.
+- Per-message token + `cost_usd` on chat messages, shown in the chat UI.
 - Speech metrics: cold-start ms, ASR latency, TTS first-packet ms, resident RSS,
   unload events (so we can tune the idle timeout).
 - `just bench` script to print ASR latency, TTS RTF and peak RAM on this Mac.
