@@ -113,7 +113,6 @@ test('GET /api/guild returns hall, tavern, quests and boss ladder', async () => 
     boss: { bosses: { id: string; unlocked: boolean }[]; instance: unknown }
     catalog: { furniture: unknown[] }
   }
-  expect(body.map.width).toBe(12)
   expect(body.map.rooms.length).toBe(1)
   expect(body.map.rooms[0]?.typeId).toBe('great_hall')
   expect(body.map.rooms[0]?.active).toBe(true)

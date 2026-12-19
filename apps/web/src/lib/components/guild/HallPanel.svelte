@@ -5,7 +5,9 @@
     buildGuildMapEdge,
     buildGuildMapFloor,
     placeGuildFurniture,
+    relabelGuildRoom,
     removeGuildFurniture,
+    removeGuildRoom,
     updateGuildFurniture,
     type GuildView,
   } from '#lib/guild'
@@ -16,11 +18,20 @@
     onRefresh: () => Promise<void>
   }
 
-  type Tool = 'floor' | 'wall' | 'door' | 'erase'
+  type Tool = 'select' | 'floor' | 'wall' | 'door' | 'erase'
+
+  const TOOLS: { id: Tool; icon: string; label: string }[] = [
+    { id: 'select', icon: '👆', label: 'Select' },
+    { id: 'floor', icon: '▦', label: 'Floor' },
+    { id: 'wall', icon: '▥', label: 'Wall' },
+    { id: 'door', icon: '🚪', label: 'Door' },
+    { id: 'erase', icon: '✕', label: 'Erase' },
+  ]
 
   let { data, onRefresh }: Props = $props()
 
-  let tool = $state<Tool>('floor')
+  let tool = $state<Tool>('select')
+  let selectedRoomId = $state<string | null>(null)
   let paletteItem = $state<string | null>(null)
   let selectedPieceId = $state<string | null>(null)
   let placingType = $state<string | null>(null)
@@ -35,27 +46,30 @@
 
   const map = $derived(data.map)
   const furnitureMap = $derived(new Map(data.catalog.furniture.map((f) => [f.itemId, f])))
+  const selectedRoom = $derived(map.rooms.find((r) => r.id === selectedRoomId) ?? null)
   const selectedPiece = $derived(map.furniture.find((p) => p.id === selectedPieceId) ?? null)
   const availableTypes = $derived(
     data.catalog.roomTypes.filter((t) => !map.rooms.some((r) => r.typeId === t.id)),
   )
   const placingRoom = $derived(placingType !== null)
-  const activeTypes = $derived(new Set(map.rooms.filter((r) => r.active).map((r) => r.typeId)))
+  const activeCount = $derived(map.rooms.filter((r) => r.active).length)
 
   $effect(() => {
     if (!availableTypes.length) return
     if (!availableTypes.some((t) => t.id === newType)) newType = availableTypes[0]!.id
   })
 
-  async function act(fn: () => Promise<unknown>) {
-    if (busy) return
+  async function act<T>(fn: () => Promise<T>): Promise<T | undefined> {
+    if (busy) return undefined
     busy = true
     error = ''
     try {
-      await fn()
+      const res = await fn()
       await onRefresh()
+      return res
     } catch (e) {
       error = (e as Error).message
+      return undefined
     } finally {
       busy = false
     }
@@ -64,15 +78,14 @@
   function selectTool(next: Tool) {
     tool = next
     paletteItem = null
-    placingType = null
+    selectedPieceId = null
+    if (next !== 'select') placingType = null
   }
 
-  function startPlace() {
-    if (!newType) return
-    placingType = newType
-    paletteItem = null
-    selectedPieceId = null
-    error = ''
+  function selectRoomAt(x: number, y: number) {
+    const room = map.rooms.find((r) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h)
+    selectedRoomId = room?.id ?? null
+    if (room) tool = 'select'
   }
 
   function onCellClick(x: number, y: number) {
@@ -84,23 +97,28 @@
       void placeFurnitureAt(x, y)
       return
     }
-    if (tool === 'floor') void act(() => buildGuildMapFloor(x, y))
+    if (tool === 'floor') {
+      void act(() => buildGuildMapFloor(x, y))
+      return
+    }
+    if (tool === 'select') selectRoomAt(x, y)
   }
 
   function onEdgeClick(edge: { orientation: 'h' | 'v'; x: number; y: number }) {
-    if (placingType || paletteItem || tool === 'floor') return
+    if (placingType || paletteItem || tool === 'select' || tool === 'floor') return
     void act(() =>
       buildGuildMapEdge(edge.orientation, edge.x, edge.y, tool as 'wall' | 'door' | 'erase'),
     )
   }
 
   async function placeRoomAt(x: number, y: number) {
-    if (!placingType) return
     const typeId = placingType
-    await act(async () => {
-      await addGuildMapRoom({ typeId, x, y, w: newW, h: newH })
-      placingType = null
-    })
+    if (!typeId) return
+    const res = await act(() => addGuildMapRoom({ typeId, x, y, w: newW, h: newH }))
+    if (!res) return
+    placingType = null
+    const room = res.hall.map.rooms.find((r) => r.typeId === typeId)
+    if (room) selectedRoomId = room.id
   }
 
   async function placeFurnitureAt(x: number, y: number) {
@@ -121,12 +139,14 @@
     paletteItem = paletteItem === itemId ? null : itemId
     placingType = null
     selectedPieceId = null
+    tool = 'select'
   }
 
   function selectFurniture(id: string) {
     selectedPieceId = id
     paletteItem = null
     placingType = null
+    tool = 'select'
   }
 
   function rotate() {
@@ -162,31 +182,38 @@
 
   function removeSelected() {
     if (!selectedPiece) return
+    const id = selectedPiece.id
     void act(async () => {
-      await removeGuildFurniture(selectedPiece.id)
+      await removeGuildFurniture(id)
       selectedPieceId = null
     })
   }
 
-  function missingText(room: GuildView['map']['rooms'][number]): string {
+  function relabel(typeId: string) {
+    if (!selectedRoom) return
+    void act(() => relabelGuildRoom(selectedRoom.id, typeId))
+  }
+
+  function deleteRoom() {
+    if (!selectedRoom) return
+    const id = selectedRoom.id
+    void act(async () => {
+      await removeGuildRoom(id)
+      selectedRoomId = null
+    })
+  }
+
+  function roomStatus(room: GuildView['map']['rooms'][number]): string {
     if (room.active) return room.job
-    const parts: string[] = []
+    const needs: string[] = []
     if (room.floors.placed < room.floors.total) {
-      parts.push(`${room.floors.total - room.floors.placed} floor`)
+      needs.push(`${room.floors.total - room.floors.placed} floor`)
     }
     if (room.edges.placed < room.edges.total) {
-      parts.push(`${room.edges.total - room.edges.placed} wall/door`)
+      needs.push(`${room.edges.total - room.edges.placed} wall/door`)
     }
-    if (!room.doorLinked) parts.push('door to an active room')
-    return parts.length ? `Needs ${parts.join(' · ')}` : 'Ready to activate'
-  }
-
-  function currentEditRotation(): number {
-    return selectedPiece ? selectedPiece.rotation : newRotation
-  }
-
-  function currentEditSwatch(): string {
-    return selectedPiece ? selectedPiece.swatch : newSwatch
+    if (!room.doorLinked) needs.push('door link')
+    return `Needs ${needs.join(' · ')}`
   }
 </script>
 
@@ -196,14 +223,14 @@
     <div class="guild-hud__title">
       <strong>Guild Hall</strong>
       <span
-        >{map.rooms.length} room{map.rooms.length === 1 ? '' : 's'} on the map · {activeTypes.size} active</span
+        >{map.rooms.length} room{map.rooms.length === 1 ? '' : 's'} · {activeCount} active · infinite
+        map</span
       >
     </div>
     <div class="guild-resources">
-      <span class="guild-resource">🏅 Fame <b>{data.fame.total}</b></span>
-      <span class="guild-resource">🛋️ Comfort <b>{data.comfort.total}</b></span>
-      <span class="guild-resource">✨ Score <b>{data.hallScore}</b></span>
-      <span class="guild-resource">🪵 Planks <b>{data.planks}</b></span>
+      <span class="guild-resource">🏅 <b>{data.fame.total}</b> fame</span>
+      <span class="guild-resource">🛋️ <b>{data.comfort.total}</b> comfort</span>
+      <span class="guild-resource">🪵 <b>{data.planks}</b> planks</span>
     </div>
   </div>
 
@@ -211,33 +238,36 @@
     <p class="banner mb-3" style={accentStyle(ACCENT.ember)} role="alert">{error}</p>
   {/if}
 
-  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(270px,1fr)]">
+  <div class="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_260px]">
     <div class="min-w-0">
-      <div class="mb-2 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 class="display text-lg text-ink-100">Expand the guild</h2>
-          <p class="text-[11px] text-ink-400">
-            Add a room outline, label it, then build its floors, walls and a door to an active room.
-          </p>
-        </div>
+      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div class="guild-tools">
-          {#each [{ id: 'floor', icon: '🧱', label: 'Floor' }, { id: 'wall', icon: '🧱', label: 'Wall' }, { id: 'door', icon: '🚪', label: 'Door' }, { id: 'erase', icon: '⛏️', label: 'Erase' }] as t (t.id)}
+          {#each TOOLS as t (t.id)}
             <button
               type="button"
               class="guild-tool"
               aria-pressed={tool === t.id}
-              onclick={() => selectTool(t.id as Tool)}
+              onclick={() => selectTool(t.id)}
             >
               <span aria-hidden="true">{t.icon}</span>
               {t.label}
             </button>
           {/each}
         </div>
+        {#if placingType}
+          <button
+            type="button"
+            class="btn btn-ghost px-2 py-1 text-[11px]"
+            onclick={() => (placingType = null)}
+          >
+            Cancel placement
+          </button>
+        {/if}
       </div>
 
       <HallMap
         {data}
-        {tool}
+        {selectedRoomId}
         {paletteItem}
         {placingRoom}
         {selectedPieceId}
@@ -245,150 +275,86 @@
         {onEdgeClick}
         onSelectFurniture={selectFurniture}
       />
+    </div>
 
-      {#if placingType}
-        {@const type = data.catalog.roomTypes.find((t) => t.id === placingType)}
-        <div
-          class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-seal-400/50 bg-seal-400/10 p-2 text-xs"
-        >
-          <span>
-            Placing <b>{type?.icon} {type?.name}</b> ({newW}×{newH}) — tap a map cell for the
-            top-left corner.
-          </span>
+    <aside class="space-y-3">
+      {#if selectedRoom}
+        <div class="guild-box">
+          <div class="flex items-start justify-between gap-2">
+            <h3>{selectedRoom.icon} {selectedRoom.name}</h3>
+            <span class="guild-badge {selectedRoom.active ? 'is-active' : 'is-inactive'}">
+              {selectedRoom.active ? 'Active' : 'Inactive'}
+            </span>
+          </div>
+          <p class="text-[11px] text-ink-400">{roomStatus(selectedRoom)}</p>
+          <p class="mt-1 text-[10px] text-ink-500">
+            floors {selectedRoom.floors.placed}/{selectedRoom.floors.total} · walls/doors {selectedRoom
+              .edges.placed}/{selectedRoom.edges.total} · {selectedRoom.w}×{selectedRoom.h}
+          </p>
+          <label class="mt-2 block text-[11px] text-ink-400">
+            Label
+            <select
+              class="field mt-1 w-full text-xs"
+              value={selectedRoom.typeId}
+              disabled={busy}
+              onchange={(e) => relabel(e.currentTarget.value)}
+            >
+              {#each data.catalog.roomTypes.filter((t) => t.id === selectedRoom.typeId || !map.rooms.some((r) => r.typeId === t.id)) as type (type.id)}
+                <option value={type.id}>{type.icon} {type.name}</option>
+              {/each}
+            </select>
+          </label>
+          {#if selectedRoom.typeId !== 'great_hall'}
+            <button
+              type="button"
+              class="btn btn-ghost mt-2 w-full py-1.5 text-[11px] text-ember-300"
+              disabled={busy}
+              onclick={deleteRoom}
+            >
+              Remove room
+            </button>
+          {/if}
+        </div>
+      {:else}
+        <div class="guild-box text-[11px] text-ink-400">
+          Tap a room on the map to select and label it.
+        </div>
+      {/if}
+
+      {#if availableTypes.length}
+        <div class="guild-box">
+          <h3>＋ Add room</h3>
+          <select class="field w-full text-xs" bind:value={newType}>
+            {#each availableTypes as type (type.id)}
+              <option value={type.id}>{type.icon} {type.name}</option>
+            {/each}
+          </select>
+          <div class="mt-2 flex items-center gap-2">
+            <select class="field flex-1 text-xs" bind:value={newW} aria-label="Room width">
+              {#each [2, 3, 4, 5, 6] as n (n)}
+                <option value={n}>{n} wide</option>
+              {/each}
+            </select>
+            <select class="field flex-1 text-xs" bind:value={newH} aria-label="Room height">
+              {#each [2, 3, 4, 5, 6] as n (n)}
+                <option value={n}>{n} high</option>
+              {/each}
+            </select>
+          </div>
           <button
             type="button"
-            class="btn btn-ghost px-2 py-1 text-[11px]"
-            onclick={() => (placingType = null)}
+            class="btn btn-primary mt-2 w-full py-1.5 text-xs"
+            disabled={busy}
+            onclick={() => (placingType = newType)}
           >
-            Cancel
+            {placingType === newType ? 'Placing…' : 'Place outline'}
           </button>
         </div>
       {/if}
 
-      {#if paletteItem}
-        <div class="mt-2 rounded-xl border border-seal-400/50 bg-seal-400/10 p-2 text-xs">
-          <span class="text-ink-200">
-            Placing {furnitureMap.get(paletteItem)?.icon}
-            {furnitureMap.get(paletteItem)?.name}: tap a floor cell inside a room.
-          </span>
-        </div>
-      {/if}
-
-      {#if selectedPiece || paletteItem}
-        <div
-          class="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl border border-ink-700 bg-ink-900/50 p-2"
-        >
-          <span class="text-[11px] text-ink-300">
-            {selectedPiece
-              ? `Selected: ${furnitureMap.get(selectedPiece.itemId)?.name}`
-              : 'Placement style'}
-          </span>
-          <button type="button" class="btn btn-ghost px-2 py-1 text-[11px]" onclick={rotate}
-            >Rotate 90°</button
-          >
-          <button type="button" class="btn btn-ghost px-2 py-1 text-[11px]" onclick={flip}
-            >Flip</button
-          >
-          {#each data.catalog.swatches as color (color)}
-            <button
-              type="button"
-              class="h-6 w-6 rounded-full border {currentEditSwatch() === color
-                ? 'border-ink-100'
-                : 'border-ink-600'}"
-              style="background: {color};"
-              aria-label="Swatch {color}"
-              onclick={() => swatch(color)}
-            ></button>
-          {/each}
-          {#if selectedPiece}
-            <button
-              type="button"
-              class="btn btn-ghost px-2 py-1 text-[11px] text-ember-300"
-              onclick={removeSelected}
-            >
-              Remove
-            </button>
-          {/if}
-          <span class="text-[10px] text-ink-500">rotation {currentEditRotation()}°</span>
-        </div>
-      {/if}
-    </div>
-
-    <aside class="space-y-3">
-      <div class="guild-box">
-        <h3>🏗️ Add a room</h3>
-        {#if availableTypes.length}
-          <label class="block text-[11px] text-ink-400">
-            Label
-            <select class="field mt-1 w-full text-xs" bind:value={newType}>
-              {#each availableTypes as type (type.id)}
-                <option value={type.id}>{type.icon} {type.name} — {type.job}</option>
-              {/each}
-            </select>
-          </label>
-          <div class="mt-2 flex items-end gap-2">
-            <label class="text-[11px] text-ink-400">
-              Width
-              <select class="field mt-1 w-16 text-xs" bind:value={newW}>
-                {#each [2, 3, 4, 5, 6] as n (n)}
-                  <option value={n}>{n}</option>
-                {/each}
-              </select>
-            </label>
-            <label class="text-[11px] text-ink-400">
-              Height
-              <select class="field mt-1 w-16 text-xs" bind:value={newH}>
-                {#each [2, 3, 4, 5, 6] as n (n)}
-                  <option value={n}>{n}</option>
-                {/each}
-              </select>
-            </label>
-            <button
-              type="button"
-              class="btn btn-primary flex-1 py-2 text-xs"
-              disabled={busy}
-              onclick={startPlace}
-            >
-              Place on map
-            </button>
-          </div>
-          <p class="mt-1 text-[10px] text-ink-500">
-            Outline first; floors and walls are built with the tools on the map.
-          </p>
-        {:else}
-          <p class="text-[11px] text-ink-400">All room labels are already on the map.</p>
-        {/if}
-      </div>
-
-      <div class="guild-box">
-        <h3>🏠 Rooms</h3>
-        <div class="space-y-1.5">
-          {#each map.rooms as room (room.id)}
-            <div class="guild-room {room.active ? 'is-active' : ''}">
-              <div class="min-w-0">
-                <div class="font-semibold text-ink-100">{room.icon} {room.name}</div>
-                <div class="mt-0.5 text-[10px] text-ink-400">
-                  {missingText(room)}
-                </div>
-                <div class="mt-1 text-[10px] text-ink-500">
-                  floors {room.floors.placed}/{room.floors.total} · walls/doors {room.edges
-                    .placed}/{room.edges.total}
-                </div>
-              </div>
-              <span class="guild-badge {room.active ? 'is-active' : 'is-inactive'}">
-                {room.active ? 'Active' : 'Inactive'}
-              </span>
-            </div>
-          {/each}
-        </div>
-      </div>
-
-      <div class="guild-box">
-        <h3>🪑 Furniture</h3>
-        <p class="mb-1.5 text-[10px] text-ink-500">
-          Pick a piece, then tap a floor cell. Crafted in Carpentry.
-        </p>
-        <div class="guild-palette">
+      <details class="guild-box">
+        <summary class="cursor-pointer font-display text-sm text-ink-100">🪑 Furniture</summary>
+        <div class="guild-palette mt-2">
           {#each data.catalog.furniture as f (f.id)}
             {@const owned = data.inventory[f.itemId] ?? 0}
             {@const placed = map.furnitureCounts[f.itemId] ?? 0}
@@ -406,18 +372,54 @@
             </button>
           {/each}
         </div>
-      </div>
+        {#if selectedPiece || paletteItem}
+          <div class="mt-2 flex flex-wrap items-center gap-1.5">
+            <button type="button" class="btn btn-ghost px-2 py-1 text-[11px]" onclick={rotate}>
+              Rotate
+            </button>
+            <button type="button" class="btn btn-ghost px-2 py-1 text-[11px]" onclick={flip}>
+              Flip
+            </button>
+            {#each data.catalog.swatches as color (color)}
+              <button
+                type="button"
+                class="h-5 w-5 rounded-full border {selectedPiece
+                  ? selectedPiece.swatch
+                  : newSwatch === color
+                    ? 'border-ink-100'
+                    : 'border-ink-600'}"
+                style="background: {color};"
+                aria-label="Swatch {color}"
+                onclick={() => swatch(color)}
+              ></button>
+            {/each}
+            {#if selectedPiece}
+              <button
+                type="button"
+                class="btn btn-ghost px-2 py-1 text-[11px] text-ember-300"
+                onclick={removeSelected}>Remove</button
+              >
+            {/if}
+            <span class="text-[10px] text-ink-500"
+              >{selectedPiece ? selectedPiece.rotation : newRotation}°</span
+            >
+          </div>
+        {/if}
+        {#if paletteItem}
+          <p class="mt-1 text-[10px] text-ink-500">
+            Tap a floor cell inside a room to place {furnitureMap.get(paletteItem)?.name}.
+          </p>
+        {/if}
+      </details>
     </aside>
   </div>
 
   {#if data.trophies.length}
-    <div class="mt-4 border-t border-ink-700 pt-3">
-      <p class="eyebrow text-ink-400">Trophy case</p>
-      <div class="mt-1.5 flex flex-wrap gap-1.5">
-        {#each data.trophies as t (t.item)}
-          <span class="chip" style={accentStyle(ACCENT.gold)}>{t.icon} {t.name}</span>
-        {/each}
-      </div>
+    <div class="mt-3 flex flex-wrap gap-1.5 border-t border-ink-700 pt-2">
+      <span class="text-[11px] text-ink-500">Trophies</span>
+      {#each data.trophies as t (t.item)}
+        <span class="chip" style={accentStyle(ACCENT.gold)}>{t.icon} {t.name}</span>
+      {/each}
     </div>
   {/if}
 </section>

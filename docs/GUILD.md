@@ -12,9 +12,10 @@
 > Room, Trophy Hall, Boss Gate); six bosses/regions carry the ladder from Slime
 > through Skeleton, Imp and Dragon, with trophies and first-kill uniques.
 > **Map update:** rooms are no longer separate scoped pages or Carpentry shell
-> items. One 12×10 guild map starts with a 3×3 Reception room (front door +
-> receptionist desk); the player adds a labeled room outline and builds its
-> interior floors and perimeter walls/doors (1 plank each). A room activates
+> items. One infinite pan/zoom guild map starts with a 3×3 Reception room (front door +
+> receptionist desk); the player adds a labeled room outline anywhere, builds its
+> interior floors and perimeter walls/doors (1 plank each), and selects a whole
+> room to label, inspect or remove it. A room activates
 > only when complete and door-linked to an active room; the main hall stays
 > active beside unfinished rooms. The `/guild` screen is a map-first game HUD
 > in the app's flat ink/seal theme, with room badges and build tools, and Guild

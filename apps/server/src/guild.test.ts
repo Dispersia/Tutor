@@ -27,6 +27,7 @@ import { statsOf } from './game/gear'
 import {
   addMapRoom,
   bossBoardView,
+  deleteMapRoom,
   buildMapEdge,
   buildMapFloor,
   equipHeroGear,
@@ -37,6 +38,7 @@ import {
   questBoardView,
   recordWeeklyClear,
   recruitHero,
+  relabelMapRoom,
   removeMapFurniture,
   resolveBossHit,
   restHeroes,
@@ -126,8 +128,6 @@ test('carpentry has planks, 13 furniture recipes and no room shells', () => {
 test('the guild map starts as a 3x3 reception room with a door and desk', () => {
   const { db, user, sqlite } = setup()
   const initial = hallView(db, user.id)
-  expect(initial.map.width).toBe(12)
-  expect(initial.map.height).toBe(10)
   expect(initial.map.rooms.length).toBe(1)
   const main = initial.map.rooms[0]!
   expect(main.typeId).toBe('great_hall')
@@ -615,5 +615,44 @@ test('all six class kits resolve in the boss combat engine', () => {
   expect(state.log.length).toBeGreaterThan(0)
   expect(state.heroes.every((h) => h.hp >= 0 && h.hp <= h.maxHp)).toBe(true)
   expect(['won', 'lost', 'ongoing']).toContain(state.outcome)
+  sqlite.close()
+})
+
+test('the map is unbounded so rooms can be built at any coordinates', () => {
+  const { db, bus, user, sqlite } = setup()
+  addItems(db, user.id, 'plank', 100)
+  const room = addMapRoom(db, bus, user.id, { typeId: 'shop', x: -12, y: -8, w: 2, h: 2 })
+  expect(room.ok).toBe(true)
+  for (let y = -8; y < -6; y++) {
+    for (let x = -12; x < -10; x++) expect(buildMapFloor(db, bus, user.id, x, y).ok).toBe(true)
+  }
+  const edges = [
+    ['h', -12, -8],
+    ['h', -11, -8],
+    ['h', -12, -6],
+    ['h', -11, -6],
+    ['v', -12, -8],
+    ['v', -12, -7],
+    ['v', -10, -8],
+    ['v', -10, -7],
+  ] as const
+  for (const [orientation, x, y] of edges) {
+    expect(buildMapEdge(db, bus, user.id, { orientation, x, y, kind: 'wall' }).ok).toBe(true)
+  }
+  expect(hallView(db, user.id).map.rooms.some((r) => r.typeId === 'shop' && r.x === -12)).toBe(true)
+  sqlite.close()
+})
+
+test('rooms can be selected by label changes and removed except the main hall', () => {
+  const { db, bus, user, sqlite } = setup()
+  const room = addMapRoom(db, bus, user.id, { typeId: 'shop', x: 10, y: 0, w: 3, h: 3 })
+  if (!room.ok) throw new Error(room.error)
+  expect(relabelMapRoom(db, user.id, { roomId: room.roomId, typeId: 'vault' }).ok).toBe(true)
+  expect(hallView(db, user.id).map.rooms.find((r) => r.id === room.roomId)?.typeId).toBe('vault')
+  expect(relabelMapRoom(db, user.id, { roomId: room.roomId, typeId: 'great_hall' }).ok).toBe(false)
+  const main = hallView(db, user.id).map.rooms.find((r) => r.typeId === 'great_hall')!
+  expect(deleteMapRoom(db, user.id, main.id).ok).toBe(false)
+  expect(deleteMapRoom(db, user.id, room.roomId).ok).toBe(true)
+  expect(hallView(db, user.id).map.rooms.length).toBe(1)
   sqlite.close()
 })

@@ -62,8 +62,6 @@ interface GuildMapFurnitureDTO {
 }
 
 interface GuildMapDTO {
-  width: number
-  height: number
   floors: Record<string, string>
   edges: Record<string, 'wall' | 'door'>
   furniture: GuildMapFurnitureDTO[]

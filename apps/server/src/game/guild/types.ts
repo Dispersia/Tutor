@@ -64,8 +64,6 @@ export interface MapFurniturePlacement extends Placement {
 }
 
 export interface GuildMapState {
-  width: number
-  height: number
   floors: Record<string, string>
   edges: Record<string, MapEdgeKind>
   rooms: MapRoom[]

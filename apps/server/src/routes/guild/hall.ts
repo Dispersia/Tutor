@@ -3,9 +3,11 @@ import {
   addMapRoom,
   buildMapEdge,
   buildMapFloor,
+  deleteMapRoom,
   hallView,
   markDigestSeen,
   placeMapFurniture,
+  relabelMapRoom,
   removeMapFurniture,
   updateMapFurniture,
 } from '../../services'
@@ -16,6 +18,8 @@ import { fail } from '../errors'
 
 export function registerGuildHall(app: App) {
   app.post('/api/guild/map/room', (c) => addRoomRoute(c))
+  app.post('/api/guild/map/room/label', (c) => labelRoomRoute(c))
+  app.post('/api/guild/map/room/remove', (c) => removeRoomRoute(c))
   app.post('/api/guild/map/floor', (c) => floorRoute(c))
   app.post('/api/guild/map/edge', (c) => edgeRoute(c))
   app.post('/api/guild/map/furniture/place', (c) => placeRoute(c))
@@ -50,6 +54,22 @@ async function addRoomRoute(c: Context<AppEnv>) {
   }
   const res = addMapRoom(deps.db, deps.events, user.id, { typeId, x, y, w, h })
   return hall(c, res)
+}
+
+async function labelRoomRoute(c: Context<AppEnv>) {
+  const body = await jsonBody(c)
+  const roomId = str(body, 'roomId')
+  const typeId = str(body, 'typeId')
+  if (!roomId || !typeId) return fail(c, 400, 'roomId and typeId required')
+  const deps = c.get('deps')
+  return hall(c, relabelMapRoom(deps.db, c.get('user')!.id, { roomId, typeId }))
+}
+
+async function removeRoomRoute(c: Context<AppEnv>) {
+  const roomId = str(await jsonBody(c), 'roomId')
+  if (!roomId) return fail(c, 400, 'roomId required')
+  const deps = c.get('deps')
+  return hall(c, deleteMapRoom(deps.db, c.get('user')!.id, roomId))
 }
 
 async function floorRoute(c: Context<AppEnv>) {

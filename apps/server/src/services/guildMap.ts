@@ -13,10 +13,12 @@ import {
   furniturePlacementProblem,
   outlineProblem,
   roomAtCell,
+  roomPerimeter,
   type GuildMapState,
   type MapEdgeKind,
   type MapEdgeRef,
   type MapFurniturePlacement,
+  type MapRoom,
   type RoomTypeDef,
 } from '../game/guild'
 import { consumeItems } from './items'
@@ -226,3 +228,61 @@ function removeFurnitureTx(db: Db, userId: UserId, id: string) {
 }
 
 export const removeMapFurniture = atomic(removeFurnitureTx)
+
+function relabelRoomTx(db: Db, userId: UserId, input: { roomId: string; typeId: string }) {
+  ensureGuild(db, userId)
+  const map = guildMapState(db, userId)
+  const room = map.rooms.find((r) => r.id === input.roomId)
+  if (!room) return { ok: false as const, error: 'room not found' }
+  const type = ROOM_TYPE_BY_ID.get(input.typeId)
+  if (!type) return { ok: false as const, error: 'unknown room type' }
+  if (map.rooms.some((r) => r.id !== room.id && r.typeId === input.typeId)) {
+    return { ok: false as const, error: 'that room type already exists' }
+  }
+  room.typeId = input.typeId
+  writeMap(db, userId, map)
+  addGuildLog(db, userId, {
+    kind: 'map',
+    text: `Room labeled ${type.name}.`,
+    data: { roomId: room.id, typeId: input.typeId },
+  })
+  return { ok: true as const }
+}
+
+export const relabelMapRoom = atomic(relabelRoomTx)
+
+function removeRoomEdges(map: GuildMapState, room: MapRoom): void {
+  const remaining = new Set<string>()
+  for (const other of map.rooms) {
+    for (const edge of roomPerimeter(other))
+      remaining.add(edgeKey(edge.orientation, edge.x, edge.y))
+  }
+  for (const edge of roomPerimeter(room)) {
+    const key = edgeKey(edge.orientation, edge.x, edge.y)
+    if (!remaining.has(key)) delete map.edges[key]
+  }
+}
+
+function stripRoomCells(map: GuildMapState, room: MapRoom): void {
+  for (let y = room.y; y < room.y + room.h; y++) {
+    for (let x = room.x; x < room.x + room.w; x++) delete map.floors[floorKey(x, y)]
+  }
+  map.furniture = map.furniture.filter((p) => p.roomId !== room.id)
+}
+
+function deleteRoomTx(db: Db, userId: UserId, roomId: string) {
+  ensureGuild(db, userId)
+  const map = guildMapState(db, userId)
+  const room = map.rooms.find((r) => r.id === roomId)
+  if (!room) return { ok: false as const, error: 'room not found' }
+  if (room.typeId === 'great_hall')
+    return { ok: false as const, error: 'the main hall cannot be removed' }
+  removeRoomEdges(map, room)
+  stripRoomCells(map, room)
+  map.rooms = map.rooms.filter((r) => r.id !== roomId)
+  writeMap(db, userId, map)
+  addGuildLog(db, userId, { kind: 'map', text: 'A room was removed from the map.' })
+  return { ok: true as const }
+}
+
+export const deleteMapRoom = atomic(deleteRoomTx)

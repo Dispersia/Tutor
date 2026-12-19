@@ -68,8 +68,6 @@ function parseMap(json: string | undefined): GuildMapState {
       return defaultGuildMap()
     }
     return {
-      width: parsed.width ?? defaultGuildMap().width,
-      height: parsed.height ?? defaultGuildMap().height,
       floors: parsed.floors,
       edges: parsed.edges as Record<string, MapEdgeKind>,
       rooms: parsed.rooms,
@@ -128,8 +126,6 @@ function roomView(room: ReturnType<typeof mapRoomStatuses>[number], type: RoomTy
 function mapView(map: GuildMapState) {
   const statuses = mapRoomStatuses(map)
   return {
-    width: map.width,
-    height: map.height,
     floors: map.floors,
     edges: map.edges,
     furniture: map.furniture,

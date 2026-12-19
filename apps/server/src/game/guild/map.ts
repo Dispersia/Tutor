@@ -10,8 +10,6 @@ import type {
   MapRoomStatus,
 } from './types'
 
-const MAP_WIDTH = 12
-const MAP_HEIGHT = 10
 const START_ROOM_X = 4
 const START_ROOM_Y = 3
 const START_ROOM_SIZE = 3
@@ -33,7 +31,7 @@ export function roomAtCell(map: GuildMapState, x: number, y: number): MapRoom | 
   return map.rooms.find((room) => cellInRoom(room, x, y))
 }
 
-function roomPerimeter(room: MapRoom): MapEdgeRef[] {
+export function roomPerimeter(room: MapRoom): MapEdgeRef[] {
   const edges: MapEdgeRef[] = []
   for (let x = room.x; x < room.x + room.w; x++) {
     edges.push({ orientation: 'h', x, y: room.y })
@@ -103,8 +101,6 @@ export function defaultGuildMap(): GuildMapState {
     h: START_ROOM_SIZE,
   }
   return {
-    width: MAP_WIDTH,
-    height: MAP_HEIGHT,
     floors: defaultFloors(room),
     edges: defaultEdges(room),
     rooms: [room],
@@ -201,14 +197,6 @@ function outlineSizeProblem(input: OutlineInput): string | undefined {
   return undefined
 }
 
-function outlineBoundsProblem(map: GuildMapState, input: OutlineInput): string | undefined {
-  if (input.x < 0 || input.y < 0) return 'room does not fit on the map'
-  if (input.x + input.w > map.width || input.y + input.h > map.height) {
-    return 'room does not fit on the map'
-  }
-  return undefined
-}
-
 function outlineOverlapProblem(map: GuildMapState, input: OutlineInput): string | undefined {
   for (const room of map.rooms) {
     for (let y = input.y; y < input.y + input.h; y++) {
@@ -223,11 +211,7 @@ function outlineOverlapProblem(map: GuildMapState, input: OutlineInput): string 
 export function outlineProblem(map: GuildMapState, input: OutlineInput): string | undefined {
   if (!ROOM_TYPE_BY_ID.has(input.typeId)) return 'unknown room type'
   if (map.rooms.some((r) => r.typeId === input.typeId)) return 'that room type already exists'
-  return (
-    outlineSizeProblem(input) ??
-    outlineBoundsProblem(map, input) ??
-    outlineOverlapProblem(map, input)
-  )
+  return outlineSizeProblem(input) ?? outlineOverlapProblem(map, input)
 }
 
 function footprint(furniture: FurnitureDef, rotation: number): { w: number; h: number } {
@@ -264,9 +248,6 @@ function placementCellsProblem(map: GuildMapState, candidate: MapFurniturePlacem
   if (!cells.length) return { error: 'unknown furniture' }
   const rooms = new Set<string>()
   for (const cell of cells) {
-    if (cell.x < 0 || cell.y < 0 || cell.x >= map.width || cell.y >= map.height) {
-      return { error: 'furniture does not fit on the map' }
-    }
     if (!map.floors[floorKey(cell.x, cell.y)]) return { error: 'build flooring there first' }
     const room = roomAtCell(map, cell.x, cell.y)
     if (!room) return { error: 'furniture must be in a room' }

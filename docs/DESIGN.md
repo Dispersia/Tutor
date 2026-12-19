@@ -1887,20 +1887,22 @@ room shells) and the hall, quest board and boss ladder live in `game/guild/`,
 `services/guild*.ts` and `/api/guild*`. The UI is `/guild` (Hall designer,
 Quests, Heroes/Tavern, Boss ladder + CTB card fight).
 
-- **Hall & map**: the hall is one unified 12×10 map, not separate room pages.
-  The account starts with a 3×3 reception room (front door + receptionist desk).
-  The player adds labeled room outlines (Reception, Quest Board, Bar, Dining
-  Hall, Shop, Vault, Training Yard, Map Room, Trophy Hall, Boss Gate), paints
-  floor tiles inside them and builds wall/door segments on their perimeters
-  (1 plank per tile/segment). A non-main room is **active** only when every
-  interior floor is laid, every perimeter segment is a wall or door, and one of
-  its doors touches an active room; an unfinished neighboring room never
-  deactivates the main hall. The `guild_map` table stores floors, edges, rooms
-  and furniture; active rooms feed the same job bonuses as before (quest slots,
-  feasts, +1 yield, gold, hero cap/XP, scouting/travel, trophies, weekly boss
-  contract). Carpentry crafts planks and 13 furniture pieces; furniture is
-  placed on floored cells with rotate, flip and swatches. Comfort feeds fame,
-  quest yields and the digest.
+- **Hall & map**: the hall is one infinitely pannable/zoomable map, not
+  separate room pages or a fixed canvas. The account starts with a 3×3 reception
+  room (front door + receptionist desk). The player adds labeled room outlines
+  (Reception, Quest Board, Bar, Dining Hall, Shop, Vault, Training Yard, Map
+  Room, Trophy Hall, Boss Gate) at any coordinates, paints floor tiles inside
+  them and builds wall/door segments on their perimeters (1 plank per
+  tile/segment). Tapping a room with the Select tool selects the whole room to
+  relabel it, inspect its progress or remove non-main rooms. A non-main room is
+  **active** only when every interior floor is laid, every perimeter segment is
+  a wall or door, and one of its doors touches an active room; an unfinished
+  neighboring room never deactivates the main hall. The `guild_map` table stores
+  floors, edges, rooms and furniture; active rooms feed the same job bonuses as
+  before (quest slots, feasts, +1 yield, gold, hero cap/XP, scouting/travel,
+  trophies, weekly boss contract). Carpentry crafts planks and 13 furniture
+  pieces; furniture is placed on floored cells with rotate, flip and swatches.
+  Comfort feeds fame, quest yields and the digest.
 - **Guild UI**: `/guild` uses a map-first game HUD in the app's own flat dark
   ink/seal theme (resource chips, map canvas, build dock and room status
   badges) rather than repeating the card grid screens; the Guild tab is the

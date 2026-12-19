@@ -28,6 +28,18 @@ export const addGuildMapRoom = (body: {
     body: JSON.stringify(body),
   })
 
+export const relabelGuildRoom = (roomId: string, typeId: string) =>
+  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/room/label', {
+    method: 'POST',
+    body: JSON.stringify({ roomId, typeId }),
+  })
+
+export const removeGuildRoom = (roomId: string) =>
+  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/room/remove', {
+    method: 'POST',
+    body: JSON.stringify({ roomId }),
+  })
+
 export const buildGuildMapFloor = (x: number, y: number) =>
   api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/floor', {
     method: 'POST',
