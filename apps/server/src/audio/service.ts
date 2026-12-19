@@ -108,6 +108,7 @@ interface QueueState {
   recorded: number
   failed: number
   rejected: Set<string>
+  inflight: Map<string, Promise<void>>
 }
 
 interface AudioStore {
@@ -139,6 +140,7 @@ function emptyQueue(): QueueState {
     recorded: 0,
     failed: 0,
     rejected: new Set(),
+    inflight: new Map(),
   }
 }
 
@@ -201,6 +203,19 @@ async function ensureVoice(s: AudioStore, job: VoiceJob): Promise<void> {
   if (!voice) throw new Error(`unknown voice ${job.voiceId}`)
   const hash = clipKey(s, job)
   if (hasClip(s.db, s.dataDir, hash) || s.q.rejected.has(hash)) return
+  const pending = s.q.inflight.get(hash)
+  if (pending) return pending
+  const run = recordVoice(s, job, voice, hash).finally(() => s.q.inflight.delete(hash))
+  s.q.inflight.set(hash, run)
+  return run
+}
+
+async function recordVoice(
+  s: AudioStore,
+  job: VoiceJob,
+  voice: CardVoice,
+  hash: string,
+): Promise<void> {
   const bytes = await recordGraded(s, job, voice)
   if (bytes) writeClip(s.db, s.dataDir, job.userId, hash, bytes)
   else s.q.rejected.add(hash)

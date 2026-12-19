@@ -303,3 +303,12 @@ test('when no take says the word, no clip is stored and it is not retried', asyn
   expect(calls.length).toBe(3)
   sqlite.close()
 })
+
+test('parallel requests for the same clip share one recording', async () => {
+  const { sqlite, audio, calls } = gradedService(['茶'])
+  const job = { text: '茶', language: 'zh', userId: toUserId('u1'), voiceId: 'f1' }
+  await Promise.all([audio.ensureVoice(job), audio.ensureVoice(job)])
+  expect(calls.length).toBe(1)
+  expect(audio.clip('茶', 'zh', 'f1')).toBeTruthy()
+  sqlite.close()
+})

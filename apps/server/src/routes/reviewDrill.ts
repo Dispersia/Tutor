@@ -89,6 +89,9 @@ async function drillForCard(
   if (!def) return null
   const instance = await def.generate(ctx)
   noteIssued(user.id, instance)
+  if (isUtterance(card)) {
+    deps.audio?.enqueue([{ userId: user.id, text: card.back, language: card.targetLang }])
+  }
   return { instance: { ...instance, sentence: isUtterance(card) }, card }
 }
 

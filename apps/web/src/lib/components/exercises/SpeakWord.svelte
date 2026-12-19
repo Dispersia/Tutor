@@ -2,9 +2,10 @@
   import { onDestroy } from 'svelte'
   import type { Instance } from '#lib/exercises'
   import type { PitchContour } from '#lib/types'
+  import { useCardAudioPrefetch } from '#lib/cardAudio.svelte'
   import { typingAttrs } from '#lib/lang'
   import { Recorder, micSupported, MIN_CLIP_MS } from '#lib/recorder'
-  import { speak, stopAudio, transcribe } from '#lib/speech'
+  import { speak, speakCard, stopAudio, transcribe } from '#lib/speech'
   import { speechOpts } from '#lib/voices'
   import { MIC_NO_SPEECH, MIC_TOO_QUICK, micUnavailable } from '#lib/components/micCopy'
   import { ACCENT } from '#lib/theme'
@@ -26,6 +27,8 @@
 
   const recorder = new Recorder()
   onDestroy(() => recorder.dispose())
+  const cardId = $derived(instance.cardId)
+  useCardAudioPrefetch(() => cardId)
   const target = $derived((instance.data.target as string) ?? '')
   const reading = $derived((instance.data.reading as string) ?? '')
   const lang = $derived((instance.data.readingLang as string) ?? '')
@@ -38,9 +41,19 @@
   let working = $state(false)
   let err = $state('')
 
-  function hear() {
+  async function hear() {
     err = ''
-    speak(target, speechOpts(language)).catch((e) => (err = (e as Error).message))
+    try {
+      if (cardId) {
+        try {
+          await speakCard(cardId)
+          return
+        } catch {}
+      }
+      await speak(target, speechOpts(language))
+    } catch (e) {
+      err = (e as Error).message
+    }
   }
 
   async function record() {

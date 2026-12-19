@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Instance } from '#lib/exercises'
+  import { useCardAudioPrefetch } from '#lib/cardAudio.svelte'
   import { speak, speakCard } from '#lib/speech'
   import { speechOpts } from '#lib/voices'
   import Icon from '../Icon.svelte'
@@ -17,6 +18,7 @@
   let err = $state('')
 
   const cardId = $derived(instance.cardId)
+  useCardAudioPrefetch(() => cardId)
   const audioText = $derived((instance.data.audioText as string) ?? '')
   const language = $derived((instance.data.language as string) ?? undefined)
   const answerLang = $derived((instance.data.answerLang as string) ?? language)

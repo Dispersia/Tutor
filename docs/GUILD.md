@@ -17,8 +17,8 @@
 > interior floors and perimeter walls/doors (1 plank each). A room activates
 > only when complete and door-linked to an active room; the main hall stays
 > active beside unfinished rooms. The `/guild` screen is a map-first game HUD
-> with wooden/gold panels, room badges and build tools, and Guild is the center
-> taskbar button. Still open from §15: automation staff buildings (Steward,
+> in the app's flat ink/seal theme, with room badges and build tools, and Guild
+> is the center taskbar button. Still open from §15: automation staff buildings (Steward,
 > Quartermaster, Scribe, Cartographer, Recruiter, Herald), guest
 > visits/postcards, photo mode, design challenges, pets/garden and
 > guild-vs-guild. Hero quests also pay a small gold bonus; resting at the Bar

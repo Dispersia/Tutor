@@ -795,11 +795,15 @@ Japanese and Cantonese share written words (先生, 水), and each is read in it
 own language. Single-word vocab is never recorded: `enqueueCards` keeps only
 `isUtterance` cards, and the new-word screen no longer plays a lone word.
 `GET /api/cards/:id/audio` streams one voice (a random one per play, or
-`?variant=N`), so playback never wakes the speech model. Recording runs through
-a serial background queue (`apps/server/src/audio/`), and
-`POST /api/audio/backfill` (or `scripts/backfill-audio.ts`) records a whole
-existing library, resuming wherever it stopped. The queue is shared by every
-member, so starting a backfill and `POST /api/audio/cancel` are **admin only**.
+`?variant=N`), so playback never wakes the speech model. Opening a listening or
+speaking card prefetches all four voices one after the other and caches them, so
+the play button is ready by the time it is pressed (`prefetchCardAudio` in
+`apps/web/src/lib/speech.ts`). Recording runs through a serial background queue
+(`apps/server/src/audio/`) started when an utterance card is served, deduped per
+clip, and `POST /api/audio/backfill` (or `scripts/backfill-audio.ts`) records a
+whole existing library, resuming wherever it stopped. The queue is shared by
+every member, so starting a backfill and `POST /api/audio/cancel` are **admin
+only**.
 
 ### 11.2 Exercise definitions (the plugin contract)
 
@@ -1897,11 +1901,11 @@ Quests, Heroes/Tavern, Boss ladder + CTB card fight).
   contract). Carpentry crafts planks and 13 furniture pieces; furniture is
   placed on floored cells with rotate, flip and swatches. Comfort feeds fame,
   quest yields and the digest.
-- **Guild UI**: `/guild` uses a map-first game HUD (wood/gold frames, resource
-  chips, map canvas, build dock and room status badges) rather than the rest of
-  the app's card screens; the Guild tab is the center button of the five-item
-  taskbar. The layout stacks on phones, scrolls the map when needed and uses a
-  two-column board on desktop.
+- **Guild UI**: `/guild` uses a map-first game HUD in the app's own flat dark
+  ink/seal theme (resource chips, map canvas, build dock and room status
+  badges) rather than repeating the card grid screens; the Guild tab is the
+  center button of the five-item taskbar. The layout stacks on phones, scrolls
+  the map when needed and uses a two-column board on desktop.
 - **Heroes**: daily tavern offers (three deterministic classes/names per user
   day, first recruit free), three active slots, 3 of 4 actives + 1 of 2 passives
   per class, eight hero gear slots using the shared gear-instance model, and

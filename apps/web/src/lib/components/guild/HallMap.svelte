@@ -95,8 +95,8 @@
         ? 'left:0;right:0;top:50%;height:5px;transform:translateY(-50%);'
         : 'top:0;bottom:0;left:50%;width:5px;transform:translateX(-50%);'
     const kind = edgeKind(edge.orientation, edge.x, edge.y)
-    if (kind === 'wall') return base + 'background:#8a6f53;'
-    if (kind === 'door') return base + 'background:#d9b95c;'
+    if (kind === 'wall') return base + 'background:var(--color-ink-500);'
+    if (kind === 'door') return base + 'background:var(--color-brass-400);'
     return base + 'border:2px dashed color-mix(in oklab, var(--color-ink-500) 55%, transparent);'
   }
 
