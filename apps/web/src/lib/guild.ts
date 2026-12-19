@@ -46,10 +46,15 @@ export const buildGuildMapFloor = (x: number, y: number) =>
     body: JSON.stringify({ x, y }),
   })
 
-export const cycleGuildMapEdge = (orientation: 'h' | 'v', x: number, y: number) =>
-  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/edge/cycle', {
+export const buildGuildMapEdge = (
+  orientation: 'h' | 'v',
+  x: number,
+  y: number,
+  kind: 'wall' | 'door' | 'erase',
+) =>
+  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/edge', {
     method: 'POST',
-    body: JSON.stringify({ orientation, x, y }),
+    body: JSON.stringify({ orientation, x, y, kind }),
   })
 
 export const placeGuildFurniture = (body: {

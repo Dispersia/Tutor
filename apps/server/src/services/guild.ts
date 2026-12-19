@@ -107,8 +107,8 @@ function roomView(room: ReturnType<typeof mapRoomStatuses>[number], type: RoomTy
   return {
     id: room.id,
     typeId: room.typeId,
-    name: type?.name ?? room.typeId,
-    icon: type?.icon ?? '🏠',
+    name: type?.name ?? 'Unlabeled room',
+    icon: type?.icon ?? '🏚️',
     job: type?.job ?? '',
     color: type?.color ?? '#d9b95c',
     x: room.x,

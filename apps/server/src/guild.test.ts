@@ -675,3 +675,61 @@ test('destroying map parts refunds the planks', () => {
   expect(deleteMapRoom(db, bus, user.id, room.roomId).ok).toBe(true)
   sqlite.close()
 })
+
+test('unlabeled rooms stay inactive and report the missing name', () => {
+  const { db, bus, user, sqlite } = setup()
+  addItems(db, user.id, 'plank', 100)
+  const room = addMapRoom(db, bus, user.id, { typeId: '', x: 7, y: 3, w: 2, h: 2 })
+  if (!room.ok) throw new Error(room.error)
+  for (let y = 3; y < 5; y++) {
+    for (let x = 7; x < 9; x++) expect(buildMapFloor(db, bus, user.id, x, y).ok).toBe(true)
+  }
+  const edges = [
+    ['h', 7, 3],
+    ['h', 8, 3],
+    ['h', 7, 5],
+    ['h', 8, 5],
+    ['v', 9, 3],
+    ['v', 9, 4],
+  ] as const
+  for (const [orientation, x, y] of edges) {
+    expect(buildMapEdge(db, bus, user.id, { orientation, x, y, kind: 'wall' }).ok).toBe(true)
+  }
+  expect(buildMapEdge(db, bus, user.id, { orientation: 'v', x: 7, y: 3, kind: 'door' }).ok).toBe(
+    true,
+  )
+  const view = hallView(db, user.id).map.rooms.find((r) => r.id === room.roomId)!
+  expect(view.name).toBe('Unlabeled room')
+  expect(view.active).toBe(false)
+  expect(relabelMapRoom(db, user.id, { roomId: room.roomId, typeId: 'shop' }).ok).toBe(true)
+  expect(hallView(db, user.id).map.rooms.find((r) => r.id === room.roomId)?.active).toBe(true)
+  sqlite.close()
+})
+
+test('removing a room refunds floors and unique edges but keeps shared walls', () => {
+  const { db, bus, user, sqlite } = setup()
+  addItems(db, user.id, 'plank', 30)
+  const room = addMapRoom(db, bus, user.id, { typeId: 'shop', x: 7, y: 3, w: 2, h: 2 })
+  if (!room.ok) throw new Error(room.error)
+  for (let y = 3; y < 5; y++) {
+    for (let x = 7; x < 9; x++) expect(buildMapFloor(db, bus, user.id, x, y).ok).toBe(true)
+  }
+  const edges = [
+    ['h', 7, 3],
+    ['h', 8, 3],
+    ['h', 7, 5],
+    ['h', 8, 5],
+    ['v', 9, 3],
+    ['v', 9, 4],
+  ] as const
+  for (const [orientation, x, y] of edges) {
+    expect(buildMapEdge(db, bus, user.id, { orientation, x, y, kind: 'wall' }).ok).toBe(true)
+  }
+  expect(getItemCount(db, user.id, 'plank')).toBe(20)
+  expect(deleteMapRoom(db, bus, user.id, room.roomId).ok).toBe(true)
+  expect(getItemCount(db, user.id, 'plank')).toBe(30)
+  const main = hallView(db, user.id).map
+  expect(main.edges['v:7:4']).toBe('wall')
+  expect(main.edges['v:7:3']).toBeDefined()
+  sqlite.close()
+})

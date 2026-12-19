@@ -42,20 +42,30 @@ function hall(c: Context<AppEnv>, res: { ok: boolean; error?: string }) {
   return c.json({ ok: true, hall: hallView(deps.db, user.id) })
 }
 
-async function addRoomRoute(c: Context<AppEnv>) {
-  const deps = c.get('deps')
-  const user = c.get('user')!
-  const body = await jsonBody(c)
+function roomOutlineFromBody(body: Record<string, unknown>) {
   const typeId = str(body, 'typeId')
   const x = intField(body, 'x')
   const y = intField(body, 'y')
   const w = intField(body, 'w')
   const h = intField(body, 'h')
-  if (!typeId || x === undefined || y === undefined || w === undefined || h === undefined) {
-    return fail(c, 400, 'typeId, x, y, w and h are required')
+  if (
+    typeId === undefined ||
+    x === undefined ||
+    y === undefined ||
+    w === undefined ||
+    h === undefined
+  ) {
+    return undefined
   }
-  const res = addMapRoom(deps.db, deps.events, user.id, { typeId, x, y, w, h })
-  return hall(c, res)
+  return { typeId, x, y, w, h }
+}
+
+async function addRoomRoute(c: Context<AppEnv>) {
+  const deps = c.get('deps')
+  const user = c.get('user')!
+  const outline = roomOutlineFromBody(await jsonBody(c))
+  if (!outline) return fail(c, 400, 'typeId, x, y, w and h are required')
+  return hall(c, addMapRoom(deps.db, deps.events, user.id, outline))
 }
 
 async function labelRoomRoute(c: Context<AppEnv>) {

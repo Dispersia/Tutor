@@ -55,12 +55,12 @@ function announceRoomAdded(
   db: Db,
   bus: EventBus,
   userId: UserId,
-  info: { id: string; type: RoomTypeDef; typeId: string },
+  info: { id: string; type: RoomTypeDef | undefined; typeId: string },
 ): void {
   const { id, type, typeId } = info
   addGuildLog(db, userId, {
     kind: 'map',
-    text: `${type.name} outline added — build its floors, walls and a door to make it active.`,
+    text: `${type?.name ?? 'Unlabeled room'} outline added — build its floors, walls${type ? '' : ', label'} and a door.`,
     data: { roomId: id, typeId },
   })
   bus.emit('guild.room.built', { userId, roomId: id, tier: 0 })
@@ -81,7 +81,7 @@ function addMapRoomTx(
   writeMap(db, userId, map)
   announceRoomAdded(db, bus, userId, {
     id,
-    type: ROOM_TYPE_BY_ID.get(input.typeId)!,
+    type: ROOM_TYPE_BY_ID.get(input.typeId),
     typeId: input.typeId,
   })
   return { ok: true as const, roomId: id }
@@ -328,6 +328,7 @@ export const relabelMapRoom = atomic(relabelRoomTx)
 function removeRoomEdges(map: GuildMapState, room: MapRoom): number {
   const remaining = new Set<string>()
   for (const other of map.rooms) {
+    if (other.id === room.id) continue
     for (const edge of roomPerimeter(other))
       remaining.add(edgeKey(edge.orientation, edge.x, edge.y))
   }

@@ -1,37 +1,38 @@
 <script lang="ts">
   import type { GuildView } from '#lib/guild'
-
-  interface EdgeRef {
-    orientation: 'h' | 'v'
-    x: number
-    y: number
-  }
+  import {
+    cellStyle,
+    clampCell,
+    edgeBoxStyle,
+    edgeIsActive,
+    edgeKey,
+    edgeLineStyle,
+    pieceStyle,
+    roomBounds,
+    roomMissingText,
+    roomOutlineStyle,
+    type MapEdgeRef,
+    type MapSelection,
+  } from '#lib/guildMap'
 
   interface Props {
     data: GuildView
-    selectedRoomId: string | null
-    selectedPieceId: string | null
-    onCellClick: (x: number, y: number) => void
-    onEdgeClick: (edge: EdgeRef) => void
+    selection: MapSelection | null
+    onSelectCell: (x: number, y: number) => void
+    onSelectEdge: (edge: MapEdgeRef) => void
     onSelectRoom: (roomId: string) => void
     onSelectFurniture: (id: string) => void
   }
 
-  let {
-    data,
-    selectedRoomId,
-    selectedPieceId,
-    onCellClick,
-    onEdgeClick,
-    onSelectRoom,
-    onSelectFurniture,
-  }: Props = $props()
+  let { data, selection, onSelectCell, onSelectEdge, onSelectRoom, onSelectFurniture }: Props =
+    $props()
 
-  const MIN_CELL = 18
-  const MAX_CELL = 72
   const map = $derived(data.map)
   const furnitureMap = $derived(new Map(data.catalog.furniture.map((f) => [f.itemId, f])))
   const perimeter = $derived(perimeterEdges(map.rooms))
+  const selectedRoomId = $derived(selection?.kind === 'room' ? selection.roomId : null)
+  const selectedPieceId = $derived(selection?.kind === 'furniture' ? selection.id : null)
+  const selectedEdgeKey = $derived(selection?.kind === 'edge' ? edgeKey(selection) : null)
 
   let cell = $state(36)
   let panX = $state(0)
@@ -64,25 +65,12 @@
     return () => el.removeEventListener('wheel', wheel)
   })
 
-  function clampCell(value: number): number {
-    return Math.min(MAX_CELL, Math.max(MIN_CELL, value))
-  }
-
-  function roomBounds(rooms: GuildView['map']['rooms']) {
-    const minX = Math.min(...rooms.map((r) => r.x))
-    const minY = Math.min(...rooms.map((r) => r.y))
-    const maxX = Math.max(...rooms.map((r) => r.x + r.w))
-    const maxY = Math.max(...rooms.map((r) => r.y + r.h))
-    return { minX, minY, maxX, maxY }
-  }
-
   function recenter() {
     if (!vw || !vh || !map.rooms.length) return
     const b = roomBounds(map.rooms)
     const spanX = Math.max(2, b.maxX - b.minX)
     const spanY = Math.max(2, b.maxY - b.minY)
-    const fit = Math.min((vw - 48) / spanX, (vh - 48) / spanY)
-    cell = clampCell(Math.round(fit))
+    cell = clampCell(Math.round(Math.min((vw - 48) / spanX, (vh - 48) / spanY)))
     panX = vw / 2 - ((b.minX + b.maxX) / 2) * cell
     panY = vh / 2 - ((b.minY + b.maxY) / 2) * cell
   }
@@ -121,9 +109,7 @@
       pinch = null
       suppressClick = false
       dragging = false
-    } else if (pointers.size === 2) {
-      setupPinch()
-    }
+    } else if (pointers.size === 2) setupPinch()
   }
 
   function setupPinch() {
@@ -195,7 +181,7 @@
     if (suppressClick || isButtonTarget(e)) return
     suppressClick = false
     const p = localPoint(e)
-    onCellClick(Math.floor((p.x - panX) / cell), Math.floor((p.y - panY) / cell))
+    onSelectCell(Math.floor((p.x - panX) / cell), Math.floor((p.y - panY) / cell))
   }
 
   function addRoomEdges(
@@ -212,11 +198,11 @@
     }
   }
 
-  function perimeterEdges(rooms: GuildView['map']['rooms']): EdgeRef[] {
-    const out: EdgeRef[] = []
+  function perimeterEdges(rooms: GuildView['map']['rooms']): MapEdgeRef[] {
+    const out: MapEdgeRef[] = []
     const seen = new Set<string>()
     const add = (orientation: 'h' | 'v', x: number, y: number) => {
-      const key = `${orientation}:${x}:${y}`
+      const key = edgeKey({ orientation, x, y })
       if (seen.has(key)) return
       seen.add(key)
       out.push({ orientation, x, y })
@@ -229,44 +215,9 @@
     return map.edges[`${orientation}:${x}:${y}`]
   }
 
-  function cellBackground(room: GuildView['map']['rooms'][number], x: number, y: number): string {
-    const floor = map.floors[`${x},${y}`]
-    if (floor) return `background: color-mix(in oklab, ${floor} 38%, var(--color-ink-900));`
-    return `background: color-mix(in oklab, ${room.color} 7%, transparent);`
-  }
-
-  function edgeBoxStyle(edge: EdgeRef): string {
-    if (edge.orientation === 'h') {
-      return `left:${edge.x * cell}px;top:${edge.y * cell}px;width:${cell}px;height:16px;transform:translateY(-50%);`
-    }
-    return `left:${edge.x * cell}px;top:${edge.y * cell}px;width:16px;height:${cell}px;transform:translateX(-50%);`
-  }
-
-  function edgeLineStyle(edge: EdgeRef): string {
-    const base =
-      edge.orientation === 'h'
-        ? 'left:0;right:0;top:50%;height:5px;transform:translateY(-50%);'
-        : 'top:0;bottom:0;left:50%;width:5px;transform:translateX(-50%);'
-    const kind = edgeKind(edge.orientation, edge.x, edge.y)
-    if (kind === 'wall') return base + 'background:var(--color-ink-500);'
-    if (kind === 'door') return base + 'background:var(--color-brass-400);'
-    return base + 'border:2px dashed color-mix(in oklab, var(--color-ink-500) 55%, transparent);'
-  }
-
-  function footprintOf(itemId: string, rotation: number): { w: number; h: number } {
-    const f = furnitureMap.get(itemId)
-    if (!f) return { w: 1, h: 1 }
-    return rotation === 90 || rotation === 270 ? { w: f.h, h: f.w } : { w: f.w, h: f.h }
-  }
-
-  function pieceStyle(p: GuildView['map']['furniture'][number]): string {
-    const fp = footprintOf(p.itemId, p.rotation)
-    return `left:${p.x * cell}px;top:${p.y * cell}px;width:${fp.w * cell}px;height:${fp.h * cell}px;`
-  }
-
-  function clickEdge(e: MouseEvent, edge: EdgeRef) {
+  function clickEdge(e: MouseEvent, edge: MapEdgeRef) {
     e.stopPropagation()
-    onEdgeClick(edge)
+    onSelectEdge(edge)
   }
 
   function clickFurniture(e: MouseEvent, id: string) {
@@ -274,12 +225,23 @@
     onSelectFurniture(id)
   }
 
-  function roomOutlineStyle(room: GuildView['map']['rooms'][number]): string {
-    const selected = selectedRoomId === room.id
-    const border = selected
-      ? 'var(--color-seal-400)'
-      : `color-mix(in oklab, ${room.color} 45%, var(--color-ink-700))`
-    return `left:${room.x * cell}px;top:${room.y * cell}px;width:${room.w * cell}px;height:${room.h * cell}px;border-color:${border};`
+  function clickRoomLabel(e: MouseEvent, roomId: string) {
+    e.stopPropagation()
+    onSelectRoom(roomId)
+  }
+
+  function roomActive(room: GuildView['map']['rooms'][number]): boolean {
+    return room.active
+  }
+
+  function furnitureDimmed(p: GuildView['map']['furniture'][number]): boolean {
+    const room = map.rooms.find((r) => r.id === p.roomId)
+    return Boolean(room && !room.active)
+  }
+
+  function edgeDimmed(edge: MapEdgeRef): boolean {
+    const kind = edgeKind(edge.orientation, edge.x, edge.y)
+    return Boolean(kind && !edgeIsActive(map.rooms, edge))
   }
 </script>
 
@@ -309,36 +271,57 @@
           {@const y = room.y + dy}
           <div
             class="pointer-events-none absolute border border-ink-800/50"
-            style="left:{x * cell}px;top:{y *
-              cell}px;width:{cell}px;height:{cell}px;{cellBackground(room, x, y)}"
+            style="left:{x * cell}px;top:{y * cell}px;{cellStyle(
+              room,
+              map.floors[`${x},${y}`],
+              cell,
+            )}"
           ></div>
         {/each}
       {/each}
       <div
         class="pointer-events-none absolute z-10 rounded-sm border"
-        style={roomOutlineStyle(room)}
+        style={roomOutlineStyle(room, cell, selectedRoomId === room.id)}
       >
         <button
           type="button"
-          class="pointer-events-auto absolute top-0.5 left-0.5 max-w-[calc(100%-4px)] truncate rounded bg-ink-950/85 px-1 py-0.5 text-[10px] font-semibold {room.active
+          class="pointer-events-auto absolute top-0.5 left-0.5 max-w-[calc(100%-4px)] rounded bg-ink-950/85 px-1 py-0.5 text-left text-[10px] leading-tight font-semibold {roomActive(
+            room,
+          )
             ? 'text-jade-200'
-            : 'text-ink-300'}"
-          onclick={(e) => {
-            e.stopPropagation()
-            onSelectRoom(room.id)
-          }}
+            : 'text-ink-400'}"
+          onclick={(e) => clickRoomLabel(e, room.id)}
         >
-          {room.icon}
-          {room.name}
-          {room.active ? '●' : '○'}
+          <span class="block truncate">{room.icon} {room.name} {roomActive(room) ? '●' : '○'}</span>
+          {#if !roomActive(room)}
+            <span
+              class="block text-[8px] leading-tight font-medium text-ember-300/70"
+              title={roomMissingText(room)}
+            >
+              {roomMissingText(room)}
+            </span>
+          {/if}
         </button>
       </div>
     {/each}
 
+    {#if selection && (selection.kind === 'cell' || selection.kind === 'empty')}
+      <div
+        class="pointer-events-none absolute z-20 border-2 border-seal-300"
+        style="left:{selection.x * cell}px;top:{selection.y *
+          cell}px;width:{cell}px;height:{cell}px;"
+      ></div>
+    {/if}
+
     {#each map.furniture as p (p.id)}
       {@const f = furnitureMap.get(p.itemId)}
       {#if f}
-        <div class="pointer-events-none absolute z-30 p-0.5" style={pieceStyle(p)}>
+        <div
+          class="pointer-events-none absolute z-30 p-0.5"
+          style="{pieceStyle(p, cell, furnitureMap)}{furnitureDimmed(p)
+            ? 'filter:grayscale(1);opacity:0.45;'
+            : ''}"
+        >
           <button
             type="button"
             onclick={(e) => clickFurniture(e, p.id)}
@@ -362,16 +345,23 @@
       {/if}
     {/each}
 
-    {#each perimeter as edge (`${edge.orientation}:${edge.x}:${edge.y}`)}
+    {#each perimeter as edge (edgeKey(edge))}
       {@const kind = edgeKind(edge.orientation, edge.x, edge.y)}
       <button
         type="button"
-        class="absolute z-20 flex items-center justify-center"
-        style={edgeBoxStyle(edge)}
+        class="absolute z-20 flex items-center justify-center {edgeDimmed(edge)
+          ? 'opacity-50'
+          : ''}"
+        style={edgeBoxStyle(edge, cell)}
         aria-label="Edge {edge.orientation} {edge.x},{edge.y} {kind ?? 'empty'}"
+        aria-pressed={selectedEdgeKey === edgeKey(edge)}
         onclick={(e) => clickEdge(e, edge)}
       >
-        <span class="pointer-events-none absolute rounded-full" style={edgeLineStyle(edge)}></span>
+        <span class="pointer-events-none absolute rounded-full" style={edgeLineStyle(edge, kind)}
+        ></span>
+        {#if selectedEdgeKey === edgeKey(edge)}
+          <span class="pointer-events-none absolute inset-0 rounded bg-seal-400/20"></span>
+        {/if}
         {#if kind === 'door'}
           <span class="relative z-10 text-[9px] leading-none" aria-hidden="true">🚪</span>
         {/if}
@@ -402,6 +392,6 @@
 </div>
 
 <p class="mt-1 text-[11px] text-ink-500">
-  Drag to pan · scroll or pinch to zoom · click floors, edges and empty map to build · click built
-  parts again to remove them for a refund.
+  Drag to pan · scroll or pinch to zoom · click a cell, wall edge or room label to pick what to do
+  next.
 </p>

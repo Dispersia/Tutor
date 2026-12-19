@@ -1893,12 +1893,16 @@ Quests, Heroes/Tavern, Boss ladder + CTB card fight).
   (Reception, Quest Board, Bar, Dining Hall, Shop, Vault, Training Yard, Map
   Room, Trophy Hall, Boss Gate) at any coordinates, paints floor tiles inside
   them and builds wall/door segments on their perimeters (1 plank per
-  tile/segment). There is no build-mode menu: click an empty map cell to add a
-  3×3 room of the selected label, click a room cell to toggle its floor, click
-  an edge to cycle wall → door → removed, and click a small room's label to
-  select the whole room for relabeling or removal. Destroying a floor, wall,
-  door or non-main room refunds its planks; removed furniture returns to the
-  palette. A non-main room is **active** only when every interior floor is laid,
+  tile/segment). There is no build-mode menu: click a map cell, wall edge,
+  furniture piece or room label to select it, and the sidebar offers the
+  build/destroy/relabel actions for that selection. Clicking an empty map cell
+  lets you add a 3×3 room there, including an unlabeled room; click a room cell
+  to toggle its floor, click an edge to build a wall, door or destroy it, and
+  click a room label to select the whole room. Destroying a floor, wall, door or
+  non-main room refunds its planks; removed furniture returns to the palette.
+  Inactive rooms are dimmed/desaturated and list what is missing (name, floors,
+  walls, door link) in faint red on the map and in the inspector. A non-main
+  room is **active** only when it has a name, every interior floor is laid,
   every perimeter segment is a wall or door, and one of its doors touches an
   active room; an unfinished neighboring room never deactivates the main hall.
   The `guild_map` table stores floors, edges, rooms and furniture; active rooms

@@ -18,7 +18,7 @@
 > room to label, inspect or remove it. A room activates
 > only when complete and door-linked to an active room; the main hall stays
 > active beside unfinished rooms. The `/guild` screen is a map-first game HUD
-> in the app's flat ink/seal theme, with direct map clicking to build/destroy,
+> in the app's flat ink/seal theme, with selection-based map actions, inactive-room dimming and a missing checklist,
 > custom designed controls instead of native inputs, and Guild as the center
 > taskbar button. Still open from §15: automation staff buildings (Steward,
 > Quartermaster, Scribe, Cartographer, Recruiter, Herald), guest

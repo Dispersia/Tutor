@@ -153,7 +153,8 @@ export function activeRoomIds(map: GuildMapState): Set<string> {
   while (changed) {
     changed = false
     for (const room of map.rooms) {
-      if (active.has(room.id) || !roomComplete(map, room)) continue
+      if (active.has(room.id) || !ROOM_TYPE_BY_ID.has(room.typeId)) continue
+      if (!roomComplete(map, room)) continue
       if (!roomHasDoorToActive(map, room, active)) continue
       active.add(room.id)
       changed = true
@@ -209,8 +210,10 @@ function outlineOverlapProblem(map: GuildMapState, input: OutlineInput): string 
 }
 
 export function outlineProblem(map: GuildMapState, input: OutlineInput): string | undefined {
-  if (!ROOM_TYPE_BY_ID.has(input.typeId)) return 'unknown room type'
-  if (map.rooms.some((r) => r.typeId === input.typeId)) return 'that room type already exists'
+  if (input.typeId && !ROOM_TYPE_BY_ID.has(input.typeId)) return 'unknown room type'
+  if (input.typeId && map.rooms.some((r) => r.typeId === input.typeId)) {
+    return 'that room type already exists'
+  }
   return outlineSizeProblem(input) ?? outlineOverlapProblem(map, input)
 }
 
