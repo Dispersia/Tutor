@@ -357,7 +357,7 @@
   />
 
   {#if !focused && decks.length > 1}
-    <label class="mb-4 block">
+    <label class="mb-2 block">
       <span class="eyebrow mb-1.5 block text-ink-400">Path</span>
       <select bind:value={deckId} onchange={changeDeck} class="field">
         <option value="">All paths</option>
@@ -368,7 +368,7 @@
       <span class="mt-1 block text-xs text-ink-500">This sets your active path on every page.</span>
     </label>
   {:else if !focused && decks.length === 1}
-    <p class="eyebrow mb-4 text-ink-400">{decks[0].name} · {decks[0].cardCount} cards</p>
+    <p class="eyebrow mb-2 text-ink-400">{decks[0].name} · {decks[0].cardCount} cards</p>
   {/if}
 
   {#if loading}
@@ -378,7 +378,7 @@
   {:else}
     {#if error}
       <div
-        class="banner mb-3 flex flex-wrap items-center gap-2"
+        class="banner mb-2 flex flex-wrap items-center gap-2"
         style="--accent: {ACCENT.ember}"
         role="alert"
       >
@@ -392,7 +392,7 @@
       <DoneTodayPanel {srsStats} onStudyMore={doStudyMore} />
     {:else if result}
       {#if lessonCompleted}
-        <div class="panel panel-accent mb-3 p-4 text-center" style="--accent: {ACCENT.jade}">
+        <div class="panel panel-accent mb-2 p-3 text-center" style="--accent: {ACCENT.jade}">
           <p class="display text-lg text-jade-300">
             Lesson complete — {lesson?.title ?? 'nice work'}!
           </p>

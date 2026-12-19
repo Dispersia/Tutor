@@ -27,11 +27,11 @@
 </script>
 
 {#if canRetry}
-  <div class="mt-4 flex flex-col gap-2">
-    <button onclick={onRetry} class="btn btn-primary w-full py-3">
+  <div class="mt-2 flex flex-col gap-2">
+    <button onclick={onRetry} class="btn btn-primary w-full py-2">
       <Icon name="mic" size={15} /> Try again
     </button>
-    <button onclick={onNext} disabled={advancing} class="btn btn-ghost w-full py-3">
+    <button onclick={onNext} disabled={advancing} class="btn btn-ghost w-full py-2">
       {#if advancing}<Spinner size={15} label="Loading the next step" />
       {:else if lessonCompleted && nextLessonId}Next lesson →
         {nextLessonTitle ? ` ${nextLessonTitle}` : ''}
@@ -39,12 +39,12 @@
     </button>
   </div>
 {:else if lessonCompleted && nextLessonId}
-  <button onclick={onNext} disabled={advancing} class="btn btn-primary mt-4 w-full py-3">
+  <button onclick={onNext} disabled={advancing} class="btn btn-primary mt-2 w-full py-2">
     {#if advancing}<Spinner size={15} label="Loading the next lesson" />{:else}Next lesson →
       {nextLessonTitle ? ` ${nextLessonTitle}` : ''}{/if}
   </button>
 {:else if !lessonCompleted}
-  <button onclick={onNext} disabled={advancing} class="btn btn-primary mt-4 w-full py-3">
+  <button onclick={onNext} disabled={advancing} class="btn btn-primary mt-2 w-full py-2">
     {#if advancing}<Spinner size={15} label="Loading the next card" />{:else}Next →{/if}
   </button>
 {/if}

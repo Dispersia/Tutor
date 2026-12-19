@@ -302,27 +302,27 @@
   }
 </script>
 
-<div class="border-b border-ink-700 pt-4 pb-6 mb-4">
-  <h1 class="display text-3xl text-ink-100">Settings</h1>
+<div class="border-b border-ink-700 pt-2 pb-2 mb-2">
+  <h1 class="display text-2xl text-ink-100">Settings</h1>
   <p class="sub mt-1.5">These apply to {session.user?.username} only.</p>
 </div>
 
 {#if error}
-  <p class="banner mb-3" style="--accent: {ACCENT.ember}" role="alert">{error}</p>
+  <p class="banner mb-2" style="--accent: {ACCENT.ember}" role="alert">{error}</p>
 {/if}
 
 {#if note}
-  <p class="banner mb-3" style="--accent: {ACCENT.jade}" role="status">{note}</p>
+  <p class="banner mb-2" style="--accent: {ACCENT.jade}" role="status">{note}</p>
 {/if}
 
 {#snippet loadFailed(message: string)}
-  <p class="mb-5 panel flex items-center justify-between gap-3 p-4 text-xs text-ink-400">
+  <p class="mb-2 panel flex items-center justify-between gap-2.5 p-3 text-xs text-ink-400">
     <span>{message}</span>
     <button type="button" class="btn btn-ghost px-2 py-1 text-xs" onclick={retry}>Retry</button>
   </p>
 {/snippet}
 
-<div class="lg:columns-2 lg:gap-10 xl:gap-16 [&>section]:break-inside-avoid">
+<div class="lg:columns-2 lg:gap-6 xl:gap-8 [&>section]:break-inside-avoid">
   <OpenRouterKey
     {keyStatus}
     bind:keyInput
@@ -357,7 +357,7 @@
     />
   {:else if goalFailed}{@render loadFailed('Couldn’t load your daily goal.')}
   {:else}
-    <p class="mb-5 panel flex items-center gap-2 p-4 text-xs text-ink-400">
+    <p class="mb-2 panel flex items-center gap-2 p-3 text-xs text-ink-400">
       <Spinner size={14} label="Loading your daily goal" /> Loading…
     </p>
   {/if}
@@ -377,7 +377,7 @@
     />
   {:else if settingsFailed}{@render loadFailed('Couldn’t load your review settings.')}
   {:else}
-    <p class="mb-5 panel flex items-center gap-2 p-4 text-xs text-ink-400">
+    <p class="mb-2 panel flex items-center gap-2 p-3 text-xs text-ink-400">
       <Spinner size={14} label="Loading spaced repetition" /> Loading…
     </p>
   {/if}
@@ -399,7 +399,7 @@
     />
   {:else if settingsFailed}{@render loadFailed('Couldn’t load your combat settings.')}
   {:else}
-    <p class="mb-5 panel flex items-center gap-2 p-4 text-xs text-ink-400">
+    <p class="mb-2 panel flex items-center gap-2 p-3 text-xs text-ink-400">
       <Spinner size={14} label="Loading combat settings" /> Loading…
     </p>
   {/if}

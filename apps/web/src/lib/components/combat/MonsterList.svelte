@@ -23,13 +23,13 @@
 </script>
 
 {#if data.reviewCount === 0}
-  <div class="panel mb-3 p-4 text-sm text-ink-300">
+  <div class="panel mb-2 p-3 text-sm text-ink-300">
     Combat is review only — practice a few cards first, then come back to fight.
   </div>
 {/if}
 
 {#if contracts.length}
-  <div class="panel mb-3 p-3">
+  <div class="panel mb-2 p-3">
     <div class="flex flex-wrap items-center gap-1.5">
       <span class="eyebrow text-ink-400">Contract</span>
       {#each contracts as c (c.id)}
@@ -49,10 +49,10 @@
     {/if}
   </div>
 {/if}
-<div class="space-y-2 lg:grid lg:grid-cols-2 lg:gap-6 lg:space-y-0">
+<div class="space-y-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
   {#each data.monsters as m (m.id)}
     <div class="panel panel-accent p-3" style={accentStyle(ACCENT.ember)}>
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2.5">
         <span class="text-2xl">{m.icon}</span>
         <div class="flex-1">
           <div class="flex items-baseline justify-between">
@@ -94,11 +94,11 @@
     </div>
   {/each}
 </div>
-<div class="mt-4 grid grid-cols-2 gap-2">
-  <button onclick={() => goto(href('/skills'))} class="btn btn-ghost py-3 text-xs">
+<div class="mt-2 grid grid-cols-2 gap-2">
+  <button onclick={() => goto(href('/skills'))} class="btn btn-ghost py-2 text-xs">
     Gather & craft →
   </button>
-  <button onclick={() => goto(href('/inventory'))} class="btn btn-ghost py-3 text-xs">
+  <button onclick={() => goto(href('/inventory'))} class="btn btn-ghost py-2 text-xs">
     Inventory →
   </button>
 </div>

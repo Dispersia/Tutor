@@ -10,10 +10,10 @@
   let { stats, toGoal }: Props = $props()
 </script>
 
-<section class="panel mt-4 px-4" aria-label="Your progress">
+<section class="panel mt-2 px-3" aria-label="Your progress">
   <ul class="[&>li:last-child]:border-b-0">
-    <li class="border-b border-ink-700 px-0 py-3">
-      <div class="flex items-baseline justify-between gap-3">
+    <li class="border-b border-ink-700 px-0 py-2">
+      <div class="flex items-baseline justify-between gap-2.5">
         <span class="text-sm text-ink-300">Study XP</span>
         <span class="display text-xl font-bold text-gold-200 tabular-nums">{stats.xp}</span>
       </div>
@@ -21,7 +21,7 @@
         From graded cards and won fights — this fills your daily goal, not your account level.
       </p>
     </li>
-    <li class="flex items-baseline justify-between gap-3 border-b border-ink-700 px-0 py-3">
+    <li class="flex items-baseline justify-between gap-2.5 border-b border-ink-700 px-0 py-2">
       <span class="text-sm text-ink-300">Day streak</span>
       <span class="display text-xl font-bold text-gold-200 tabular-nums"
         >{stats.streak}<span class="ml-1 text-xs font-normal text-ink-400"
@@ -29,7 +29,7 @@
         ></span
       >
     </li>
-    <li class="border-b border-ink-700 px-0 py-3" style={accentStyle(ACCENT.jade)}>
+    <li class="border-b border-ink-700 px-0 py-2" style={accentStyle(ACCENT.jade)}>
       <div class="flex items-baseline justify-between gap-2 text-sm">
         <span class="text-ink-300">Daily goal</span>
         <span class="text-ink-300 tabular-nums">{`${stats.dailyXp} / ${stats.dailyGoal} XP`}</span>
@@ -60,7 +60,7 @@
         {/if}
       </p>
     </li>
-    <li class="border-b border-ink-700 px-0 py-3" style={accentStyle(ACCENT.azure)}>
+    <li class="border-b border-ink-700 px-0 py-2" style={accentStyle(ACCENT.azure)}>
       <div class="flex items-baseline justify-between gap-2 text-sm">
         <span class="text-ink-300">Account level</span>
         <span class="text-ink-300 tabular-nums">{`${stats.level} / 100`}</span>

@@ -16,7 +16,7 @@
   const name = (id: string) => itemName(itemMap, id)
 </script>
 
-<div class="mb-3 flex flex-wrap gap-2">
+<div class="mb-2 flex flex-wrap gap-2">
   {#if hit.correct}
     <span class="chip gap-1" style="--accent: {ACCENT.jade}"
       ><Icon name="sword" size={12} /> you hit for {hit.damage}</span

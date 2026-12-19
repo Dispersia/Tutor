@@ -23,7 +23,7 @@
   const name = (id: string) => itemName(itemMap, id)
 </script>
 
-<div class="panel panel-accent mb-3 p-4" style="--accent: {ACCENT.ember}">
+<div class="panel panel-accent mb-2 p-3" style="--accent: {ACCENT.ember}">
   {#if drank}
     <p class="mb-2 flex items-center gap-1.5 text-xs text-sky-300">
       <Icon name="potion" size={13} /> auto-drunk {name(drank.item)} at the start ({drank.buff
@@ -49,7 +49,7 @@
       <span class="text-ink-400">{encounter.monsterHp}/{encounter.monsterMaxHp}</span>
     </span>
   </div>
-  <div class="bar mt-1 mb-3" style="--accent: {ACCENT.ember}">
+  <div class="bar mt-1 mb-2" style="--accent: {ACCENT.ember}">
     <i style="width: {(encounter.monsterHp / encounter.monsterMaxHp) * 100}%"></i>
   </div>
   {#key hitSeq}
@@ -70,7 +70,7 @@
       {/if}
     </div>
   {/key}
-  <div class="mt-3 flex justify-end">
+  <div class="mt-2 flex justify-end">
     <button onclick={onFlee} disabled={busy} class="btn btn-ghost px-3 py-1.5 text-xs">
       Leave fight
     </button>

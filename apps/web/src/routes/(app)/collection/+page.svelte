@@ -14,8 +14,8 @@
   })
 </script>
 
-<header class="border-b border-ink-700 pt-4 pb-4">
-  <h1 class="display text-3xl text-ink-100">Collection</h1>
+<header class="border-b border-ink-700 pt-2 pb-2">
+  <h1 class="display text-2xl text-ink-100">Collection</h1>
   <p class="sub mt-2">
     {#if data}
       {unlocked}/{data.achievements.length} achievements · {data.totalItems} items discovered · {data.totalMonsters}/{data
@@ -27,13 +27,13 @@
 </header>
 
 {#if collection.error}
-  <p class="banner mt-4" style={accentStyle(ACCENT.ember)} role="alert">{collection.error}</p>
+  <p class="banner mt-2" style={accentStyle(ACCENT.ember)} role="alert">{collection.error}</p>
 {:else if !data}
-  <p class="banner mt-4 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
+  <p class="banner mt-2 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
     <Spinner size={16} label="Loading collection" /> Loading…
   </p>
 {:else}
-  <section class="mt-4" aria-label="Achievements">
+  <section class="mt-2" aria-label="Achievements">
     <h2 class="eyebrow text-ink-400">Achievements</h2>
     <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
       {#each data.achievements as a (a.id)}
@@ -52,7 +52,7 @@
     </div>
   </section>
 
-  <section class="mt-5" aria-label="Monsters">
+  <section class="mt-3" aria-label="Monsters">
     <h2 class="eyebrow text-ink-400">Bestiary</h2>
     <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
       {#each data.monsters as m (m.id)}
@@ -77,7 +77,7 @@
     </div>
   </section>
 
-  <section class="mt-5" aria-label="Items discovered">
+  <section class="mt-3" aria-label="Items discovered">
     <h2 class="eyebrow text-ink-400">Items discovered</h2>
     {#if data.items.length === 0}
       <p class="mt-2 text-xs text-ink-400">Gather or win something to start your collection.</p>

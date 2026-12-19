@@ -13,12 +13,12 @@
   let { sets, name = $bindable(), onSave, onApply, onRemove }: Props = $props()
 </script>
 
-<section class="mt-6" style={accentStyle(ACCENT.violet)}>
+<section class="mt-3" style={accentStyle(ACCENT.violet)}>
   <div class="flex items-center justify-between border-b border-ink-700 pb-2">
     <h2 class="eyebrow" style="color: var(--accent)">Loadouts</h2>
     <span class="text-xs text-ink-400">{sets.length} saved</span>
   </div>
-  <div class="mt-3 flex gap-2">
+  <div class="mt-2 flex gap-2">
     <label class="sr-only" for="loadout-name">Loadout name</label>
     <input
       id="loadout-name"
@@ -29,14 +29,14 @@
     />
     <button type="button" class="btn btn-primary" onclick={onSave}>Save</button>
   </div>
-  <div class="mt-3 space-y-2">
+  <div class="mt-2 space-y-2">
     {#if sets.length === 0}
       <p class="text-xs text-ink-400">
         Save the current loadout, then swap the whole outfit in one tap.
       </p>
     {/if}
     {#each sets as set (set.id)}
-      <div class="flex items-center justify-between gap-3 border-b border-ink-700 pb-2">
+      <div class="flex items-center justify-between gap-2.5 border-b border-ink-700 pb-2">
         <div class="min-w-0">
           <p class="display truncate text-sm text-ink-100">{set.name}</p>
           <p class="text-[11px] text-ink-400">

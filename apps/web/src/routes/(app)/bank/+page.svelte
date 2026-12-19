@@ -80,10 +80,10 @@
   })
 </script>
 
-<div class="border-b border-ink-700 pt-5 pb-4">
-  <div class="flex items-start justify-between gap-3">
+<div class="border-b border-ink-700 pt-2 pb-2">
+  <div class="flex items-start justify-between gap-2.5">
     <div class="min-w-0">
-      <h1 class="display text-3xl">Bank</h1>
+      <h1 class="display text-2xl">Bank</h1>
       <p class="sub mt-2">
         Your materials, gear and consumables. Tap an item for its details and to queue it for
         Distill.
@@ -94,21 +94,21 @@
 </div>
 
 {#if board.error}
-  <p class="banner mt-4" style={accentStyle(ACCENT.ember)} role="alert">{board.error}</p>
+  <p class="banner mt-2" style={accentStyle(ACCENT.ember)} role="alert">{board.error}</p>
 {/if}
 
 {#if board.loading}
-  <p class="banner mt-4 flex items-center gap-2" style={accentStyle(ACCENT.brass)}>
+  <p class="banner mt-2 flex items-center gap-2" style={accentStyle(ACCENT.brass)}>
     <Spinner size={16} /> Loading your bank…
   </p>
 {:else}
-  <section class="mt-4" style={accentStyle(ACCENT.brass)}>
+  <section class="mt-2" style={accentStyle(ACCENT.brass)}>
     <div class="flex items-center justify-between border-b border-ink-700 pb-2">
       <h2 class="eyebrow" style="color: var(--accent)">Materials</h2>
       <span class="text-xs text-ink-400">Tap an item for details</span>
     </div>
     {#each groups as group (group.key)}
-      <div class="mt-4">
+      <div class="mt-2">
         <h3 class="eyebrow" style="color: var(--accent)">{group.label}</h3>
         <div class="mt-2 flex flex-wrap gap-2">
           {#each group.rows as row (row.itemId)}
@@ -135,13 +135,13 @@
       </div>
     {/each}
     {#if groups.length === 0}
-      <p class="mt-4 text-sm text-ink-300">
+      <p class="mt-2 text-sm text-ink-300">
         Nothing here yet. Gather, craft and fight to fill your bank.
       </p>
     {/if}
   </section>
 
-  <p class="mt-6 text-xs text-ink-400">
+  <p class="mt-3 text-xs text-ink-400">
     Equip gear and save loadouts on the <a href={href('/inventory')} class="link">Inventory</a> screen.
   </p>
 {/if}

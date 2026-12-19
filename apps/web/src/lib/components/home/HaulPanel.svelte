@@ -27,11 +27,11 @@
 </script>
 
 <section
-  class="panel panel-accent mt-4 p-4"
+  class="panel panel-accent mt-2 p-3"
   style={accentStyle(ACCENT.gold)}
   aria-label="Welcome back haul"
 >
-  <div class="flex items-baseline justify-between gap-3">
+  <div class="flex items-baseline justify-between gap-2.5">
     <h2 class="eyebrow" style="color: var(--accent)">While you were away</h2>
     <span class="text-xs text-ink-400">{away}</span>
   </div>
@@ -76,12 +76,7 @@
     </p>
   {/if}
 
-  <button
-    type="button"
-    onclick={onClaim}
-    disabled={busy}
-    class="btn btn-primary mt-3 w-full py-2.5"
-  >
+  <button type="button" onclick={onClaim} disabled={busy} class="btn btn-primary mt-2 w-full py-2">
     {busy ? 'Claiming…' : 'Claim haul'}
   </button>
 </section>

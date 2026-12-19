@@ -59,7 +59,7 @@
   }
 </script>
 
-<section class="mb-5 panel panel-accent p-4" style={accentStyle(ACCENT.jade)}>
+<section class="mb-2 panel panel-accent p-3" style={accentStyle(ACCENT.jade)}>
   <h2 class="display text-sm text-ink-100">Rig alerts</h2>
   <p class="mt-1 text-xs text-ink-400">
     A notification when a long rig's run drops under 30 minutes, so you can drill once more and keep
@@ -67,9 +67,9 @@
     your computer separately.
   </p>
   {#if !canNotify}
-    <p class="mt-3 text-xs text-ink-400">This browser cannot show notifications.</p>
+    <p class="mt-2 text-xs text-ink-400">This browser cannot show notifications.</p>
   {:else}
-    <label class="mt-3 flex min-h-11 items-center justify-between gap-3">
+    <label class="mt-2 flex min-h-11 items-center justify-between gap-2.5">
       <span class="text-sm">Notify me on this device</span>
       <input
         type="checkbox"

@@ -20,13 +20,13 @@
 </script>
 
 {#if !timerStarted && !reveal}
-  <div class="panel p-5 text-center lg:mx-auto lg:max-w-xl">
+  <div class="panel p-3 text-center lg:mx-auto lg:max-w-xl">
     <p class="display text-lg text-ink-200">Ready?</p>
     <p class="mt-1 text-xs text-ink-400">
       {COMBAT_TIME_LIMIT_MS / 1000}s per drill, {COMBAT_SENTENCE_TIME_LIMIT_MS / 1000}s for sentence
       cards. It hits you every exchange — bring food.
     </p>
-    <button onclick={onStart} class="btn btn-primary mt-3 px-5 py-2" data-enter-action>Start</button
+    <button onclick={onStart} class="btn btn-primary mt-2 px-5 py-2" data-enter-action>Start</button
     >
   </div>
 {:else}
@@ -42,13 +42,13 @@
   <div class="relative lg:mx-auto lg:max-w-xl">
     {#key instance}
       {@const Comp = componentFor(instance.exerciseId)}
-      <div class="panel p-5">
+      <div class="panel p-3">
         <Comp {instance} busy={busy || reveal !== null} onsubmit={onSubmit} />
       </div>
     {/key}
     {#if reveal}
       <div
-        class="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-[12px] bg-ink-950/85 px-4 text-center"
+        class="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-[12px] bg-ink-950/85 px-3 text-center"
       >
         <span class="display text-2xl {reveal.correct ? 'text-jade-300' : 'text-ember-300'}">
           {reveal.correct ? '✓ Correct' : '✗ Not quite'}

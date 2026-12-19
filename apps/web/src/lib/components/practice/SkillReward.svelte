@@ -13,7 +13,7 @@
   let { skill, skillMap, actionName, itemMap }: Props = $props()
 </script>
 
-<div class="mt-3 mb-3 flex flex-wrap gap-2">
+<div class="mt-2 mb-2 flex flex-wrap gap-2">
   <span class="chip" style="--accent: {ACCENT.azure}">
     {skillMap.get(skill.skillId)?.icon ?? ''}
     {actionName ?? skillMap.get(skill.skillId)?.name ?? skill.skillId}

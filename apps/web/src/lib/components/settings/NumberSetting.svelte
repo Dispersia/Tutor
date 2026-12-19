@@ -30,10 +30,10 @@
   const fieldId = $derived(`setting-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`)
 </script>
 
-<section class="mb-5 panel panel-accent p-4" style={accentStyle(accent)}>
+<section class="mb-2 panel panel-accent p-3" style={accentStyle(accent)}>
   <h2 class="display text-sm text-ink-100">{title}</h2>
   <p class="mt-1 text-xs text-ink-400">{help}</p>
-  <div class="mt-3 flex items-center gap-2">
+  <div class="mt-2 flex items-center gap-2">
     <label class="sr-only" for={fieldId}>{title}</label>
     <input id={fieldId} type="number" {min} {max} {step} bind:value class="field {inputWidth}" />
     {#if suffix}<span class="text-sm text-ink-400">{suffix}</span>{/if}

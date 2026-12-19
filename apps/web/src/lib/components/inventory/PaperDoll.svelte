@@ -36,18 +36,18 @@
   }: Props = $props()
 </script>
 
-<section class="mt-6" style={accentStyle(ACCENT.gold)}>
+<section class="mt-3" style={accentStyle(ACCENT.gold)}>
   <div class="flex items-center justify-between border-b border-ink-700 pb-2">
     <h2 class="eyebrow" style="color: var(--accent)">Equipped</h2>
     <span class="text-xs text-ink-400">{worn.size} worn</span>
   </div>
 
-  <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+  <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
     {#each SLOTS as slot (slot.id)}
       {@const g = worn.get(slot.id)}
       <button
         type="button"
-        class="panel panel-accent flex min-h-20 flex-col items-start gap-1 p-2 text-left"
+        class="panel panel-accent flex min-h-16 flex-col items-start gap-1 p-2 text-left"
         style={accentStyle(g ? qualityAccent(g.quality) : ACCENT.ink)}
         onclick={() => onPick(pickedSlot === slot.id ? null : slot.id)}
         aria-label="Change {slot.label}"
@@ -72,7 +72,7 @@
 
   {#if pickedSlot}
     {@const slot = SLOTS.find((s) => s.id === pickedSlot)}
-    <div class="panel mt-3 p-3" style={accentStyle(ACCENT.brass)}>
+    <div class="panel mt-2 p-3" style={accentStyle(ACCENT.brass)}>
       <div class="flex items-center justify-between gap-2">
         <h3 class="eyebrow" style="color: var(--accent)">Choose for {slot?.label}</h3>
         <button
@@ -91,7 +91,7 @@
           {@const g = group.instance}
           {@const item = itemMap.get(g.itemId)}
           {@const locked = g.missing.length > 0}
-          <div class="flex items-start justify-between gap-3 border-b border-ink-700 pb-2">
+          <div class="flex items-start justify-between gap-2.5 border-b border-ink-700 pb-2">
             <div class="min-w-0">
               <p class="display truncate text-sm" style="color: {qualityAccent(g.quality)}">
                 {item?.icon ?? '◆'}

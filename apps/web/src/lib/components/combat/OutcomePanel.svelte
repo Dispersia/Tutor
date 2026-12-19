@@ -20,7 +20,7 @@
 </script>
 
 <div
-  class="panel panel-accent p-5"
+  class="panel panel-accent p-3"
   style="--accent: {hit.outcome === 'won' ? ACCENT.jade : ACCENT.ember}"
 >
   <p
@@ -44,9 +44,9 @@
     </div>
   {/if}
   {#if history.length}
-    <div class="mt-4 border-t border-ink-700 pt-3">
+    <div class="mt-2 border-t border-ink-700 pt-3">
       <CombatHistory {history} />
     </div>
   {/if}
 </div>
-<button onclick={onLeave} class="btn btn-primary mt-4 w-full py-3">Back to monsters</button>
+<button onclick={onLeave} class="btn btn-primary mt-2 w-full py-2">Back to monsters</button>

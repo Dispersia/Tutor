@@ -32,14 +32,14 @@
   }
 </script>
 
-<section class="mb-5 panel panel-accent p-4" style={accentStyle(ACCENT.azure)}>
+<section class="mb-2 panel panel-accent p-3" style={accentStyle(ACCENT.azure)}>
   <h2 class="display text-sm text-ink-100">Mandarin tones</h2>
   <p class="mt-1 text-xs text-ink-400">
     When on, the zhuyin keyboard converts a reading to characters only after you type its tone. A
     bare syllable stays zhuyin until the tone is added, so you have to recall the tone. When off,
     toneless readings convert as well.
   </p>
-  <label class="mt-3 flex min-h-11 items-center justify-between gap-3 py-1">
+  <label class="mt-2 flex min-h-11 items-center justify-between gap-2.5 py-1">
     <span class="text-sm">Require tones</span>
     <input
       type="checkbox"

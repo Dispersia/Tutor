@@ -93,7 +93,7 @@
     class="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-ink-700/70 lg:bg-ink-950/70 lg:backdrop-blur-xl"
     aria-label="Sidebar"
   >
-    <div class="px-5 pt-6 pb-5">
+    <div class="px-5 pt-6 pb-2">
       <a
         href={href('/home')}
         class="display inline-flex min-h-11 items-center text-2xl leading-none font-bold text-ink-100"
@@ -109,7 +109,7 @@
             <a
               href={href(t.href)}
               aria-current={on ? 'page' : undefined}
-              class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors {on
+              class="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors {on
                 ? 'bg-seal-400/15 text-seal-300 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-seal-400)_25%,transparent)]'
                 : 'text-ink-300 hover:bg-ink-800/70 hover:text-ink-100'}"
             >
@@ -120,14 +120,14 @@
         {/each}
       </ul>
 
-      <ul class="mt-3 space-y-0.5 border-t border-ink-700 pt-3">
+      <ul class="mt-2 space-y-0.5 border-t border-ink-700 pt-3">
         {#each account as m (m.href)}
           {@const on = active.startsWith(m.href)}
           <li>
             <a
               href={href(m.href)}
               aria-current={on ? 'page' : undefined}
-              class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors {on
+              class="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors {on
                 ? 'bg-seal-400/15 text-seal-300 shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-seal-400)_25%,transparent)]'
                 : 'text-ink-300 hover:bg-ink-800/70 hover:text-ink-100'}"
             >
@@ -180,7 +180,7 @@
       <button
         type="button"
         onclick={signOut}
-        class="mt-2 flex min-h-11 w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left text-sm font-medium text-ember-300 transition-colors hover:bg-ember-950/60"
+        class="mt-2 flex min-h-11 w-full items-center gap-2.5 rounded-[10px] px-3 py-2 text-left text-sm font-medium text-ember-300 transition-colors hover:bg-ember-950/60"
       >
         <Icon name="logout" size={17} cls="text-ember-400" />
         Sign out
@@ -191,7 +191,7 @@
   <header
     class="sticky top-0 z-20 border-b border-ink-700/60 bg-ink-950/75 pt-safe backdrop-blur-xl lg:hidden"
   >
-    <div class="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pb-1.5">
+    <div class="mx-auto flex w-full max-w-2xl items-center justify-between gap-2.5 px-3 pb-1.5">
       <a
         href={href('/home')}
         class="display inline-flex min-h-11 items-center text-xl leading-none font-bold text-ink-100"
@@ -228,12 +228,12 @@
 
           {#if open}
             <div class="rise panel absolute right-0 z-30 mt-2 w-56">
-              <div class="border-b border-ink-700 px-3 py-2.5">
+              <div class="border-b border-ink-700 px-3 py-2">
                 <div class="display truncate text-sm text-ink-100">{session.user?.handle}</div>
                 <div class="truncate text-xs text-ink-400">@{session.user?.username}</div>
               </div>
               {#if activeDeck.decks.length}
-                <div class="border-b border-ink-700 px-3 py-2.5">
+                <div class="border-b border-ink-700 px-3 py-2">
                   <label class="eyebrow block text-ink-400" for="profile-deck">Studying</label>
                   <select
                     id="profile-deck"
@@ -253,7 +253,7 @@
                 <a
                   href={href(m.href)}
                   aria-current={on ? 'page' : undefined}
-                  class="flex min-h-11 items-center gap-3 px-3 py-2.5 text-sm transition-colors hover:bg-ink-800 {on
+                  class="flex min-h-11 items-center gap-2.5 px-3 py-2 text-sm transition-colors hover:bg-ink-800 {on
                     ? 'text-seal-300'
                     : 'text-ink-200'}"
                 >
@@ -264,7 +264,7 @@
               <button
                 type="button"
                 onclick={signOut}
-                class="flex min-h-11 w-full items-center gap-3 border-t border-ink-700 px-3 py-2.5 text-left text-sm text-ember-300 transition-colors hover:bg-ink-800"
+                class="flex min-h-11 w-full items-center gap-2.5 border-t border-ink-700 px-3 py-2 text-left text-sm text-ember-300 transition-colors hover:bg-ink-800"
               >
                 <Icon name="logout" size={16} cls="text-ember-400" />
                 Sign out
@@ -276,7 +276,7 @@
     </div>
   </header>
 
-  <main class="mx-auto w-full max-w-2xl flex-1 px-4 lg:max-w-6xl lg:px-10 lg:py-8">
+  <main class="mx-auto w-full max-w-2xl flex-1 px-3 py-1 lg:max-w-6xl lg:px-8 lg:py-4">
     {@render children()}
   </main>
 

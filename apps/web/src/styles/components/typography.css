@@ -6,7 +6,7 @@
   }
 
   .eyebrow {
-    font-size: 0.82rem;
+    font-size: 0.72rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     font-weight: 600;
@@ -14,8 +14,8 @@
   }
 
   .sub {
-    font-size: 0.9rem;
-    line-height: 1.5;
+    font-size: 0.82rem;
+    line-height: 1.4;
     color: var(--color-ink-400);
   }
 

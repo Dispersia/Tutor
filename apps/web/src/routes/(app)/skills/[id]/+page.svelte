@@ -198,22 +198,22 @@
   }
 </script>
 
-<div class="pt-4">
+<div class="pt-2">
   <button onclick={() => goto(href('/skills'))} class="link link-btn text-sm">← Skills</button>
 </div>
 
 {#if profession.error}
-  <p class="banner mt-3" style={accentStyle(ACCENT.ember)} role="alert">{profession.error}</p>
+  <p class="banner mt-2" style={accentStyle(ACCENT.ember)} role="alert">{profession.error}</p>
 {/if}
 {#if profession.loading}
-  <p class="banner mt-4 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
+  <p class="banner mt-2 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
     <Spinner size={16} label="Loading this profession" /> Loading…
   </p>
 {:else if skill}
-  <header class="mt-3 border-b border-ink-700 pb-4 mb-4" style={accentStyle(accent)}>
-    <div class="flex items-start justify-between gap-4">
+  <header class="mt-2 border-b border-ink-700 pb-2 mb-2" style={accentStyle(accent)}>
+    <div class="flex items-start justify-between gap-2.5">
       <div class="min-w-0">
-        <h1 class="display min-w-0 truncate text-3xl text-ink-100">{skill.name}</h1>
+        <h1 class="display min-w-0 truncate text-2xl text-ink-100">{skill.name}</h1>
         <p class="sub mt-2">{catLabel} · {skill.description}</p>
       </div>
       <div class="shrink-0 text-center">
@@ -287,7 +287,7 @@
     </div>
   </div>
 {:else if !profession.error}
-  <p class="mt-4 text-sm text-ink-400">Profession not found.</p>
+  <p class="mt-2 text-sm text-ink-400">Profession not found.</p>
 {/if}
 
 <ConfirmDialog

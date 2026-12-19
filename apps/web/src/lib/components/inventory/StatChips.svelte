@@ -10,7 +10,7 @@
   let { totals, combatBuffs }: Props = $props()
 </script>
 
-<div class="mt-4 flex flex-wrap gap-1.5">
+<div class="mt-2 flex flex-wrap gap-1.5">
   <span class="chip" style={accentStyle(ACCENT.gold)}>⚔️ {totals.power} power</span>
   <span class="chip" style={accentStyle(ACCENT.azure)}>🛡️ {totals.armour} armour</span>
   {#each STAT_ORDER.filter((id) => totals.stats[id] > 0) as id (id)}

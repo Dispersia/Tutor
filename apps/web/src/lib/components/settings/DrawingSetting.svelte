@@ -25,13 +25,13 @@
   }
 </script>
 
-<section class="mb-5 panel panel-accent p-4" style={accentStyle(ACCENT.violet)}>
+<section class="mb-2 panel panel-accent p-3" style={accentStyle(ACCENT.violet)}>
   <h2 class="display text-sm text-ink-100">Drawing</h2>
   <p class="mt-1 text-xs text-ink-400">
     Adds a pencil button next to your profile. Tap it to open a blank canvas over the screen and
     draw with your finger or stylus. Closing the canvas clears it.
   </p>
-  <label class="mt-3 flex min-h-11 items-center justify-between gap-3 py-1">
+  <label class="mt-2 flex min-h-11 items-center justify-between gap-2.5 py-1">
     <span class="text-sm">Enable drawing</span>
     <input
       type="checkbox"

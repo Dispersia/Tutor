@@ -13,7 +13,7 @@
   let { buildLang = $bindable(), building, buildError, onStartPath }: Props = $props()
 </script>
 
-<section class="panel panel-accent mb-4 p-4" style="--accent: {ACCENT.azure}">
+<section class="panel panel-accent mb-2 p-3" style="--accent: {ACCENT.azure}">
   <p class="eyebrow">Start your path</p>
   <p class="mt-1 text-xs text-ink-400">
     Pick a language. It pulls a real frequency list and writes the cards — everyday words first, one
@@ -29,7 +29,7 @@
     type="button"
     onclick={onStartPath}
     disabled={building}
-    class="btn btn-primary mt-2 w-full py-3"
+    class="btn btn-primary mt-2 w-full py-2"
   >
     {#if building}<Spinner size={15} label="Building the path" /> Pulling the list &amp; writing cards…{:else}Start
       my path{/if}

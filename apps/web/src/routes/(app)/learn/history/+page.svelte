@@ -47,7 +47,7 @@
     })
 </script>
 
-<div class="flex items-center gap-3 border-b border-ink-700 pt-4 pb-4">
+<div class="flex items-center gap-2.5 border-b border-ink-700 pt-2 pb-2">
   <a href={href('/learn')} class="link link-btn shrink-0 text-sm">← Learn</a>
   <h1 class="display min-w-0 truncate text-2xl text-ink-100">History</h1>
   {#if decks.length > 1}
@@ -60,19 +60,19 @@
 </div>
 
 {#if !activeDeck.loaded || list.loading}
-  <p class="banner mt-3 flex items-center gap-2" style="--accent: {ACCENT.azure}">
+  <p class="banner mt-2 flex items-center gap-2" style="--accent: {ACCENT.azure}">
     <Spinner size={14} label="Loading history" /> Loading…
   </p>
 {:else if list.error}
-  <p class="banner mt-3" style="--accent: {ACCENT.ember}" role="alert">{list.error}</p>
+  <p class="banner mt-2" style="--accent: {ACCENT.ember}" role="alert">{list.error}</p>
 {:else if !selected}
-  <p class="empty mt-3">
+  <p class="empty mt-2">
     No path yet. <a class="link" href={href('/learn')}>Start one →</a>
   </p>
 {:else if cards.length === 0}
-  <p class="empty mt-3">No completed cards yet. Practice a path and its cards show up here.</p>
+  <p class="empty mt-2">No completed cards yet. Practice a path and its cards show up here.</p>
 {:else}
-  <p class="sub mt-3">
+  <p class="sub mt-2">
     {cards.length} card{cards.length === 1 ? '' : 's'}{deck ? ` · ${deck.name}` : ''}
   </p>
   <ul class="mt-2 divide-y divide-ink-800 overflow-hidden rounded-[14px] border border-ink-700">
@@ -83,7 +83,7 @@
           type="button"
           onclick={() => toggle(c.cardId)}
           aria-expanded={open[c.cardId]}
-          class="flex w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-ink-850"
+          class="flex w-full items-center gap-2.5 px-3 py-2 text-left transition-colors hover:bg-ink-850"
         >
           <span class="display w-16 shrink-0 truncate text-base text-ink-100" title={c.front}
             >{c.back}</span
@@ -105,7 +105,9 @@
         {#if open[c.cardId]}
           <ol class="bg-ink-900/60">
             {#each c.versions as v, i (i)}
-              <li class="flex items-center gap-3 border-t border-ink-800 py-1.5 pr-3 pl-6 text-xs">
+              <li
+                class="flex items-center gap-2.5 border-t border-ink-800 py-1.5 pr-3 pl-6 text-xs"
+              >
                 <span class="w-24 shrink-0 tabular-nums text-ink-500">{when(v.at)}</span>
                 <span class="min-w-0 flex-1 truncate" style="color: {scoreAccent(v.score)}"
                   >{v.exercise}</span

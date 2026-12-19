@@ -21,7 +21,7 @@
   const warmTone = $derived(speechWarm === 'error' ? 'text-ember-300' : 'text-ink-400')
 </script>
 
-<div class="panel relative p-5">
+<div class="panel relative p-3">
   {#if needsSpeech}
     <div
       class="pointer-events-none absolute inset-x-5 top-1 z-20 flex h-4 items-center gap-2 overflow-hidden text-xs {warmTone}"
@@ -40,7 +40,7 @@
     <button
       type="button"
       onclick={() => onQuiet(true)}
-      class="btn btn-ghost mt-4 w-full py-2.5 text-xs"
+      class="btn btn-ghost mt-2 w-full py-2 text-xs"
       title="Hide listen/speak cards for 15 minutes"
     >
       <Icon name="mute" size={13} /> I can’t speak or listen right now — hide these for 15 min
@@ -48,7 +48,7 @@
   {/if}
   {#if busy}
     <div
-      class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-ink-850"
+      class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-ink-850"
       style="--accent: {ACCENT.azure}"
       aria-busy="true"
     >

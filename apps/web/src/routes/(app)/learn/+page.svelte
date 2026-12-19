@@ -129,10 +129,10 @@
   }
 </script>
 
-<div class="border-b border-ink-700 pt-4 pb-4 mb-4">
-  <div class="flex items-start justify-between gap-4">
+<div class="border-b border-ink-700 pt-2 pb-2 mb-2">
+  <div class="flex items-start justify-between gap-2.5">
     <div class="min-w-0">
-      <h1 class="display min-w-0 text-3xl text-ink-100">Learn</h1>
+      <h1 class="display min-w-0 text-2xl text-ink-100">Learn</h1>
       <div class="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <p class="sub">One new word at a time — tap next and go.</p>
         {#if stats}
@@ -159,7 +159,7 @@
 </div>
 
 {#if error}
-  <p class="banner mb-3" style="--accent: {ACCENT.ember}" role="alert">{error}</p>
+  <p class="banner mb-2" style="--accent: {ACCENT.ember}" role="alert">{error}</p>
 {/if}
 
 {#if loading}
@@ -167,7 +167,7 @@
     <Spinner size={14} label="Loading your path" /> Loading…
   </p>
 {:else}
-  <div class="xl:grid xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:items-start xl:gap-24">
+  <div class="xl:grid xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:items-start xl:gap-6">
     <div>
       <DeckBuilder bind:buildLang {building} {buildError} onStartPath={startPath} />
     </div>
@@ -194,7 +194,7 @@
         {/each}
       {/if}
       {#if deckError}
-        <p class="banner mb-3" style="--accent: var(--color-ember-400)" role="alert">{deckError}</p>
+        <p class="banner mb-2" style="--accent: var(--color-ember-400)" role="alert">{deckError}</p>
       {/if}
     </div>
   </div>

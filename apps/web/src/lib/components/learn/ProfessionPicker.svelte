@@ -13,7 +13,7 @@
   let { groups, selected, actionId, onChoose }: Props = $props()
 </script>
 
-<section class="panel mb-4 p-4" style="--accent: {ACCENT.arcane}">
+<section class="panel mb-2 p-3" style="--accent: {ACCENT.arcane}">
   <div class="flex items-baseline justify-between">
     <p class="eyebrow">Profession</p>
     {#if selected}

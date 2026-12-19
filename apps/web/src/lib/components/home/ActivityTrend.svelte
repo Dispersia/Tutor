@@ -26,7 +26,7 @@
   const peak = $derived(Math.max(0, ...buckets.map((b) => b.value)))
 </script>
 
-<div class="mt-3 border-t border-ink-700 pt-2 sm:mt-4 sm:pt-3">
+<div class="mt-2 border-t border-ink-700 pt-2 sm:mt-2 sm:pt-3">
   <div class="flex items-center justify-between gap-2">
     <p class="eyebrow">XP per {noun}</p>
     <div class="seg" role="group" aria-label="Trend range">
@@ -45,7 +45,7 @@
   </div>
 
   {#if buckets.length}
-    <div class="relative mt-3 h-20 sm:h-28">
+    <div class="relative mt-2 h-20 sm:h-28">
       <svg
         class="absolute inset-0 h-full w-full"
         viewBox="0 0 100 100"
@@ -99,6 +99,6 @@
       <span class="text-ink-500">· best {peak} XP</span>
     </p>
   {:else}
-    <p class="mt-3 text-xs text-ink-400">Practice to start filling this in.</p>
+    <p class="mt-2 text-xs text-ink-400">Practice to start filling this in.</p>
   {/if}
 </div>

@@ -140,8 +140,8 @@
   }
 </script>
 
-<section class="panel mt-4 p-3" style={accentStyle(accent)}>
-  <div class="flex items-start justify-between gap-3">
+<section class="panel mt-2 p-3" style={accentStyle(accent)}>
+  <div class="flex items-start justify-between gap-2.5">
     <div class="min-w-0">
       <h2 class="eyebrow" style="color: var(--accent)">Enchants</h2>
       <p class="mt-1 text-xs text-ink-400">
@@ -156,7 +156,7 @@
     <p class="mt-2 text-xs" style="color: var(--color-ember)">{error}</p>
   {/if}
 
-  <div class="mt-3 grid max-h-[26rem] grid-cols-1 gap-3 overflow-y-auto sm:grid-cols-2">
+  <div class="mt-2 grid max-h-[26rem] grid-cols-1 gap-2.5 overflow-y-auto sm:grid-cols-2">
     {#each bySlot as group (group.slot)}
       <div>
         <p class="eyebrow text-[10px] text-ink-400">{group.label}</p>
@@ -215,7 +215,7 @@
       onclick={() => (open = null)}
     ></button>
     <div
-      class="panel relative z-10 max-h-[80vh] w-full max-w-lg overflow-y-auto p-4"
+      class="panel relative z-10 max-h-[80vh] w-full max-w-lg overflow-y-auto p-3"
       role="dialog"
       aria-modal="true"
       aria-label="Choose a piece to enchant"
@@ -223,7 +223,7 @@
       use:focusTrap
       onkeydown={(e) => e.key === 'Escape' && (open = null)}
     >
-      <div class="flex items-start justify-between gap-3">
+      <div class="flex items-start justify-between gap-2.5">
         <div class="min-w-0">
           <h2 class="eyebrow" style="color: var(--accent)">{open.name}</h2>
           <p class="mt-1 text-xs text-ink-400">
@@ -235,12 +235,12 @@
       </div>
 
       {#if candidates.length === 0}
-        <p class="mt-4 text-sm text-ink-300">
+        <p class="mt-2 text-sm text-ink-300">
           No {SLOT_LABEL[open.slot] ?? open.slot} piece to enchant yet. Craft or equip one, then save
           a loadout so it shows up here.
         </p>
       {:else}
-        <p class="mt-3 text-[11px] text-ink-500">
+        <p class="mt-2 text-[11px] text-ink-500">
           Pieces from your loadouts and what you have on, newest first.
         </p>
         <ul class="mt-2 flex flex-col gap-2">

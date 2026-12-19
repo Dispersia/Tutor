@@ -22,11 +22,11 @@
 
 <a
   href={href(`/skills/${s.id}`)}
-  class="gcard p-3 pt-3.5"
+  class="gcard p-2.5 pt-3"
   style={accentStyle(accent)}
   aria-label="{s.name}, level {s.level}"
 >
-  <div class="flex items-center gap-3.5">
+  <div class="flex items-center gap-2">
     <span class="medal" aria-hidden="true">
       {s.icon}
       <span class="medal__lvl">{s.level}</span>
@@ -39,7 +39,7 @@
     </div>
   </div>
 
-  <div class="mt-3 flex items-center gap-2">
+  <div class="mt-2 flex items-center gap-2">
     <div class="xpbar flex-1" aria-hidden="true"><i style="width: {progress}%"></i></div>
     <span class="w-9 shrink-0 text-right text-xs text-ink-300 tabular-nums">{progress}%</span>
   </div>

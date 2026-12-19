@@ -57,7 +57,7 @@
   />
 {/snippet}
 
-<h2 class="mt-6 eyebrow xl:mt-0" style="color: {accent}">Actions</h2>
+<h2 class="mt-3 eyebrow xl:mt-0" style="color: {accent}">Actions</h2>
 <p class="mt-1 border-b border-ink-700 pb-2 text-xs text-ink-400">
   {skill.actions.length} action{skill.actions.length === 1 ? '' : 's'} · {skill.actions.filter(
     (a) => a.unlocked,
@@ -65,7 +65,7 @@
 </p>
 
 {#if bandGroups}
-  <div class="mt-3 flex flex-col gap-3">
+  <div class="mt-2 flex flex-col gap-2.5">
     {#each bandGroups.groups as g (g.band.id)}
       {@const b = g.band}
       {@const open = b.gearUnlocked < b.gearTotal || g.actions.some((a) => a.unlocked)}

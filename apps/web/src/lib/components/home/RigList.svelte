@@ -19,11 +19,11 @@
 </script>
 
 <section
-  class="panel panel-accent mt-4 p-4"
+  class="panel panel-accent mt-2 p-3"
   style={accentStyle(ACCENT.jade)}
   aria-label="Running rigs"
 >
-  <div class="flex items-baseline justify-between gap-3">
+  <div class="flex items-baseline justify-between gap-2.5">
     <h2 class="eyebrow" style="color: var(--accent)">Rigs</h2>
     <span class="text-xs text-ink-400">
       {#if rigs.length}
@@ -37,7 +37,7 @@
   {#if rigs.length}
     <ul class="mt-1">
       {#each rigs as r (r.actionId)}
-        <li class="flex items-start gap-3 border-b border-ink-700 py-2.5 last:border-0">
+        <li class="flex items-start gap-2.5 border-b border-ink-700 py-2 last:border-0">
           <span
             class="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-ink-700 bg-ink-900 text-lg"
             title={r.itemName || r.skillName}

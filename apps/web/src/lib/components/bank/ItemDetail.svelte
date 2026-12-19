@@ -35,20 +35,20 @@
 <svelte:window onkeydown={(e) => e.key === 'Escape' && onClose()} />
 
 <div
-  class="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-4"
+  class="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-2 sm:items-center sm:p-3"
 >
   <button class="absolute inset-0" aria-label="Close item details" onclick={onClose}></button>
   <div
-    class="panel relative z-10 max-h-[90vh] w-full max-w-xl overflow-y-auto p-4 sm:p-5"
+    class="panel relative z-10 max-h-[90vh] w-full max-w-xl overflow-y-auto p-3 sm:p-3"
     role="dialog"
     aria-modal="true"
     aria-label={view.name}
     tabindex="-1"
     use:focusTrap
   >
-    <header class="flex items-start justify-between gap-3 border-b border-ink-800 pb-3">
-      <div class="flex min-w-0 items-start gap-3">
-        <span class="text-3xl" aria-hidden="true">{view.icon}</span>
+    <header class="flex items-start justify-between gap-2.5 border-b border-ink-800 pb-3">
+      <div class="flex min-w-0 items-start gap-2.5">
+        <span class="text-2xl" aria-hidden="true">{view.icon}</span>
         <div class="min-w-0">
           <h2 class="display truncate text-xl text-ink-100">{view.name}</h2>
           <p class="mt-0.5 text-xs text-ink-400">
@@ -60,9 +60,9 @@
       <button class="btn btn-ghost shrink-0 px-2 py-1 text-xs" onclick={onClose}>Close</button>
     </header>
 
-    <p class="mt-3 text-sm text-ink-200">{view.description}</p>
+    <p class="mt-2 text-sm text-ink-200">{view.description}</p>
 
-    <div class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+    <div class="mt-2 grid gap-2 text-sm sm:grid-cols-2">
       <div class="rounded border border-ink-800 p-2">
         <p class="eyebrow text-ink-500">Worth</p>
         <p class="mt-1 text-ink-100">{view.value ?? 0} coins each</p>
@@ -76,13 +76,13 @@
     </div>
 
     {#if loading}
-      <p class="mt-4 flex items-center gap-2 text-sm text-ink-400">
+      <p class="mt-2 flex items-center gap-2 text-sm text-ink-400">
         <Spinner size={14} /> Loading recipes and sources…
       </p>
     {:else if error}
-      <p class="mt-4 text-sm text-red-400">{error}</p>
+      <p class="mt-2 text-sm text-red-400">{error}</p>
     {:else}
-      <section class="mt-4">
+      <section class="mt-2">
         <h3 class="eyebrow text-ink-500">Used in</h3>
         {#if usedIn.length === 0}
           <p class="mt-1 text-sm text-ink-400">
@@ -108,7 +108,7 @@
         {/if}
       </section>
 
-      <section class="mt-4">
+      <section class="mt-2">
         <h3 class="eyebrow text-ink-500">How to acquire</h3>
         {#if sources.length === 0}
           <p class="mt-1 text-sm text-ink-400">No known source.</p>
@@ -136,9 +136,9 @@
 
     {#if distillable}
       {#if queueError}
-        <p class="mt-3 text-xs text-red-400" role="alert">{queueError}</p>
+        <p class="mt-2 text-xs text-red-400" role="alert">{queueError}</p>
       {/if}
-      <div class="mt-4 flex items-center justify-between gap-3 border-t border-ink-800 pt-3">
+      <div class="mt-2 flex items-center justify-between gap-2.5 border-t border-ink-800 pt-3">
         <p class="text-xs text-ink-400">
           {queued ? 'This item is in the Distill queue.' : 'Queue this item for the Distill rig.'}
         </p>

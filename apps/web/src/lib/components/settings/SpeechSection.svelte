@@ -14,8 +14,8 @@
   let { speech, waking, error = '', onWake, onFree }: Props = $props()
 </script>
 
-<section class="mb-5 panel panel-accent p-4" style={accentStyle(ACCENT.jade)}>
-  <div class="flex items-center justify-between gap-3">
+<section class="mb-2 panel panel-accent p-3" style={accentStyle(ACCENT.jade)}>
+  <div class="flex items-center justify-between gap-2.5">
     <div>
       <h2 class="display text-sm text-ink-100">Speech engine</h2>
       <p class="text-xs text-ink-400">

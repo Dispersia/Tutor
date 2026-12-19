@@ -43,8 +43,8 @@
   }
 </script>
 
-<section class="panel panel-accent mb-5 p-4" style={accentStyle(acc)}>
-  <div class="flex items-baseline justify-between gap-3">
+<section class="panel panel-accent mb-2 p-3" style={accentStyle(acc)}>
+  <div class="flex items-baseline justify-between gap-2.5">
     <h2 class="display min-w-0 truncate text-lg" style="color: {acc}">{d.name}</h2>
     <div class="flex shrink-0 items-center gap-2">
       {#if d.deckId === activeDeckId}
@@ -85,7 +85,7 @@
 
   {#if next}
     {#if next.newWord}
-      <div class="mt-3 flex justify-center">
+      <div class="mt-2 flex justify-center">
         <CharCell
           word={next.newWord}
           reading={next.reading && next.reading !== next.newWord ? next.reading : ''}
@@ -100,12 +100,12 @@
       <a
         href={practiceHref({ lesson: next.id })}
         onclick={() => onSetActive(d.deckId)}
-        class="btn btn-primary mt-3 w-full py-3"
+        class="btn btn-primary mt-2 w-full py-2"
       >
         {d.learned > 0 ? 'Next' : 'Start'} · {next.newWord ?? next.title}
       </a>
     {:else}
-      <button disabled class="btn btn-ghost mt-3 w-full py-3">
+      <button disabled class="btn btn-ghost mt-2 w-full py-2">
         Select a profession to start
       </button>
     {/if}
@@ -120,7 +120,7 @@
       </p>
     {/if}
   {:else}
-    <p class="mt-3 text-center text-sm text-ink-400">Course complete</p>
+    <p class="mt-2 text-center text-sm text-ink-400">Course complete</p>
   {/if}
 
   {#if d.due > 0}
@@ -146,7 +146,7 @@
       type="button"
       onclick={() => run(onFinish)}
       disabled={Boolean(growing)}
-      class="btn btn-ghost mt-3 w-full py-3"
+      class="btn btn-ghost mt-2 w-full py-2"
     >
       {#if growing === d.deckId}
         <Spinner size={13} label="Finishing the deck" /> Finishing…
@@ -156,7 +156,7 @@
     </button>
   {/if}
 
-  <div class="mt-3 flex items-center gap-2">
+  <div class="mt-2 flex items-center gap-2">
     <input
       bind:value={growTopic}
       placeholder="grow on a topic (optional)"
@@ -172,7 +172,7 @@
       {#if growing === d.deckId}<Spinner size={13} label="Growing the deck" /> Growing…{:else}Grow{/if}
     </button>
   </div>
-  <div class="mt-3 flex items-center justify-center gap-4">
+  <div class="mt-2 flex items-center justify-center gap-2.5">
     <a href={href(`/learn/history?deck=${d.deckId}`)} class="link link-btn text-xs">History</a>
     <button type="button" onclick={() => onSettings(d)} class="link link-btn text-xs">
       Path settings

@@ -10,7 +10,7 @@
 </script>
 
 {#if bonuses.length > 0}
-  <section class="mt-4" style={accentStyle(ACCENT.violet)}>
+  <section class="mt-2" style={accentStyle(ACCENT.violet)}>
     <h2 class="eyebrow" style="color: var(--accent)">Set bonuses</h2>
     <div class="mt-2 grid gap-2 sm:grid-cols-2">
       {#each bonuses as set (set.id)}

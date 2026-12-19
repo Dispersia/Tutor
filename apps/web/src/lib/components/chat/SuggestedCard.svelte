@@ -17,7 +17,7 @@
 
 <div class="panel panel-accent p-3" style={accentStyle(ACCENT.jade)}>
   <p class="text-xs text-ink-400">Suggested card · {deckName}</p>
-  <div class="mt-1 flex items-baseline justify-between gap-3">
+  <div class="mt-1 flex items-baseline justify-between gap-2.5">
     <span class="text-lg break-words text-ink-100">{back}</span>
     {#if reading}<span class="shrink-0 text-xs text-ink-400">{reading}</span>{/if}
   </div>

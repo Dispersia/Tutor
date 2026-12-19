@@ -20,13 +20,13 @@
   }
 </script>
 
-<section class="mb-5 panel panel-accent p-4" style={accentStyle(ACCENT.jade)}>
+<section class="mb-2 panel panel-accent p-3" style={accentStyle(ACCENT.jade)}>
   <h2 class="display text-sm text-ink-100">Keyboard</h2>
   <p class="mt-1 text-xs text-ink-400">
     Vibration on every key press. Slide all the way down to turn it off. Works on Android; iOS
     ignores it.
   </p>
-  <div class="mt-3 flex items-center gap-3">
+  <div class="mt-2 flex items-center gap-2.5">
     <label class="sr-only" for="keyboard-vibration">Vibration strength</label>
     <input
       id="keyboard-vibration"

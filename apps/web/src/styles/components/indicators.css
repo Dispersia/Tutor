@@ -14,10 +14,10 @@
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.25rem;
     border-radius: 999px;
-    padding: 0.22rem 0.55rem;
-    font-size: 0.82rem;
+    padding: 0.16rem 0.45rem;
+    font-size: 0.74rem;
     line-height: 1.3;
     border: 1px solid color-mix(in oklab, var(--accent) 30%, transparent);
     background: color-mix(in oklab, var(--accent) 14%, var(--color-ink-850));

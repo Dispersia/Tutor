@@ -309,8 +309,8 @@
   }
 </script>
 
-<div class="border-b border-ink-700 pt-4 pb-4 lg:mx-auto lg:max-w-3xl">
-  <h1 class="display text-3xl text-ink-100">Talk to your Tutor</h1>
+<div class="border-b border-ink-700 pt-2 pb-2 lg:mx-auto lg:max-w-3xl">
+  <h1 class="display text-2xl text-ink-100">Talk to your Tutor</h1>
   <p class="sub mt-1.5">
     {langName(lang) || 'EN'} · replies are spoken
     {#if speaking}<span class="text-jade-400">· speaking…</span>{/if}
@@ -320,14 +320,14 @@
   {/if}
 </div>
 
-<div class="space-y-3 pt-4 pb-20 lg:mx-auto lg:max-w-3xl">
+<div class="space-y-2 pt-2 pb-3 lg:mx-auto lg:max-w-3xl">
   {#if messages.length === 0}
     {#if list.loading || thread.loading}
       <p class="banner flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
         <Spinner size={14} label="Loading your conversation" /> Loading…
       </p>
     {:else}
-      <p class="panel panel-accent p-4 text-sm text-ink-300" style={accentStyle(ACCENT.azure)}>
+      <p class="panel panel-accent p-3 text-sm text-ink-300" style={accentStyle(ACCENT.azure)}>
         Say or type something in your target language to begin. Your Tutor answers out loud and
         keeps the whole history.
       </p>
@@ -336,7 +336,7 @@
   {#each messages as m (m.id)}
     <div class={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
       <div
-        class="max-w-[85%] break-words rounded-[12px] px-4 py-2.5 text-base leading-relaxed whitespace-pre-wrap {m.role ===
+        class="max-w-[85%] break-words rounded-[12px] px-3 py-2 text-base leading-relaxed whitespace-pre-wrap {m.role ===
         'user'
           ? 'bg-seal-400 text-ink-950'
           : 'border border-ink-700 bg-ink-900 text-ink-100'}"
@@ -350,7 +350,7 @@
   {/each}
   {#if busy && messages.at(-1)?.text === ''}
     <div class="flex justify-start">
-      <div class="panel flex items-center gap-2 px-4 py-2.5 text-ink-400">
+      <div class="panel flex items-center gap-2 px-3 py-2 text-ink-400">
         <Spinner size={14} label={speaking ? 'Tutor is speaking' : 'Tutor is thinking'} />
         <span class="text-xs">{speaking ? 'Speaking…' : 'Thinking…'}</span>
       </div>
@@ -380,7 +380,7 @@
   </div>
 {/if}
 
-<div class="sticky bottom-0 z-10 mx-auto w-full max-w-2xl pb-2 lg:bottom-4 lg:max-w-3xl lg:pb-4">
+<div class="sticky bottom-0 z-10 mx-auto w-full max-w-2xl pb-2 lg:bottom-4 lg:max-w-3xl lg:pb-2">
   <div
     class="panel panel-accent flex items-end gap-2 p-2 transition-colors focus-within:border-seal-400"
     style={accentStyle(ACCENT.azure)}
@@ -427,7 +427,7 @@
       </button>
     {/if}
 
-    <button onclick={send} disabled={busy || !input.trim()} class="btn btn-primary px-4 py-2">
+    <button onclick={send} disabled={busy || !input.trim()} class="btn btn-primary px-3 py-2">
       Send
     </button>
   </div>

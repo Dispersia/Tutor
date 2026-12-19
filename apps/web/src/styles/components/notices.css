@@ -3,12 +3,12 @@
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
-    border-radius: 14px;
+    border-radius: 10px;
     border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--color-ink-700));
     background: color-mix(in oklab, var(--accent) 10%, var(--color-ink-850));
-    padding: 0.6rem 0.85rem;
+    padding: 0.42rem 0.65rem;
     color: var(--color-ink-200);
-    font-size: 0.92rem;
+    font-size: 0.84rem;
     line-height: 1.45;
   }
   .banner__text {
@@ -20,12 +20,12 @@
   .empty {
     display: grid;
     place-items: center;
-    min-height: 7rem;
-    border-radius: 18px;
+    min-height: 3.5rem;
+    border-radius: 12px;
     border: 1.5px dashed var(--color-ink-700);
-    padding: 1.25rem;
+    padding: 0.75rem;
     text-align: center;
-    font-size: 0.92rem;
+    font-size: 0.84rem;
     line-height: 1.5;
     color: var(--color-ink-400);
   }

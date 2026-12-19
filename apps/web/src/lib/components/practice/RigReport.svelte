@@ -17,7 +17,7 @@
   const toFull = $derived(Math.max(0, idle.maxRunSec - idle.secondsLeft))
 </script>
 
-<div class="panel panel-accent mb-3 p-3" style="--accent: {accent}">
+<div class="panel panel-accent mb-2 p-3" style="--accent: {accent}">
   <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
     <span class="text-ink-300">
       Rig powered ·
@@ -46,7 +46,7 @@
     <p class="mt-2 text-xs text-jade-300">
       Full at {fmtClock(idle.maxRunSec)} — the run is as long as it gets.
     </p>
-    <a href={href(`/skills/${skillId}`)} class="btn btn-primary mt-2 w-full py-2.5 text-xs">
+    <a href={href(`/skills/${skillId}`)} class="btn btn-primary mt-2 w-full py-2 text-xs">
       Change action
     </a>
   {:else}

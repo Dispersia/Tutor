@@ -38,17 +38,17 @@
   })
 </script>
 
-<div class="border-b border-ink-700 pt-4 pb-4">
-  <h1 class="display text-3xl text-ink-100">Skills</h1>
+<div class="border-b border-ink-700 pt-2 pb-2">
+  <h1 class="display text-2xl text-ink-100">Skills</h1>
   <p class="sub mt-2">Train a trade, gather materials, grow stronger.</p>
 </div>
 
 {#if board.error}
-  <p class="banner mt-3" style={accentStyle(ACCENT.ember)} role="alert">{board.error}</p>
+  <p class="banner mt-2" style={accentStyle(ACCENT.ember)} role="alert">{board.error}</p>
 {/if}
 
 {#if data}
-  <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+  <div class="mt-2 grid grid-cols-2 gap-2.5 lg:grid-cols-3">
     <div class="stile" style={accentStyle(ACCENT.seal)}>
       <span class="stile__icon" aria-hidden="true"><Icon name="trophy" size={20} /></span>
       <div class="min-w-0">
@@ -72,7 +72,7 @@
     </div>
   </div>
 
-  <div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+  <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
     <span class="mr-1 text-ink-400">Bonuses</span>
     <span class="chip" style={accentStyle(ACCENT.gold)}>+{pct(data.bonuses.globalXp)} XP</span>
     <span class="chip" style={accentStyle(CATEGORY.combat.accent)}
@@ -86,7 +86,7 @@
 
 <a
   href={href('/combat')}
-  class="gcard mt-4 flex min-h-11 items-center gap-3 p-3 pt-3.5 text-sm"
+  class="gcard mt-2 flex min-h-11 items-center gap-2.5 p-2.5 pt-3 text-sm"
   style={accentStyle(CATEGORY.combat.accent)}
 >
   <span class="medal" aria-hidden="true"><Icon name="skull" size={24} /></span>
@@ -98,7 +98,7 @@
 </a>
 
 {#if running.length}
-  <div class="mt-4 flex flex-wrap items-center gap-2 text-xs">
+  <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
     <span class="livedot" style={accentStyle(ACCENT.jade)}></span>
     <span class="text-ink-400">Running</span>
     {#each running as r (r.id)}
@@ -111,14 +111,14 @@
 {/if}
 
 {#if board.loading}
-  <p class="banner mt-4" style={accentStyle(ACCENT.azure)}>
+  <p class="banner mt-2" style={accentStyle(ACCENT.azure)}>
     <Spinner size={14} label="Loading skills" /> Loading…
   </p>
 {:else}
-  <div class="pb-8 xl:columns-2 xl:gap-x-10">
+  <div class="pb-3 xl:columns-2 xl:gap-x-6">
     {#each groups as g (g.key)}
       {#if g.skills.length}
-        <section class="pt-7 xl:break-inside-avoid" style={accentStyle(g.accent)}>
+        <section class="pt-3 xl:break-inside-avoid" style={accentStyle(g.accent)}>
           <div class="sbanner">
             <span class="sbanner__emblem" aria-hidden="true">{g.emblem}</span>
             <div class="min-w-0">
@@ -129,7 +129,7 @@
             </div>
             <span class="sbanner__rule" aria-hidden="true"></span>
           </div>
-          <ul class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-2">
+          <ul class="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-2">
             {#each g.skills as s (s.id)}
               <li>
                 <SkillCard skill={s} accent={g.accent} live={runningById.get(s.id)} />

@@ -19,8 +19,8 @@
   const selectedDay = $derived(days.find((d) => d.day === selected))
 </script>
 
-<section class="panel panel-accent mt-4 p-4" style={accentStyle(ACCENT.jade)}>
-  <div class="flex items-baseline justify-between gap-3">
+<section class="panel panel-accent mt-2 p-3" style={accentStyle(ACCENT.jade)}>
+  <div class="flex items-baseline justify-between gap-2.5">
     <h2 class="eyebrow" style="color: var(--accent)">Activity</h2>
     <span class="text-xs text-ink-400">last {HEAT_WEEKS} weeks</span>
   </div>

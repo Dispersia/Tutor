@@ -139,10 +139,10 @@
   }
 </script>
 
-<div class="border-b border-ink-700 pt-4 pb-4">
-  <div class="flex items-start justify-between gap-4">
+<div class="border-b border-ink-700 pt-2 pb-2">
+  <div class="flex items-start justify-between gap-2.5">
     <div class="min-w-0">
-      <h1 class="display text-3xl text-ink-100">Inventory</h1>
+      <h1 class="display text-2xl text-ink-100">Inventory</h1>
       <p class="sub mt-2">Equip your paper doll and save loadouts for each combat style.</p>
     </div>
     <div class="shrink-0 text-center">
@@ -155,15 +155,15 @@
 </div>
 
 {#if loadout.error}
-  <p class="banner mt-3" style={accentStyle(ACCENT.ember)} role="alert">{loadout.error}</p>
+  <p class="banner mt-2" style={accentStyle(ACCENT.ember)} role="alert">{loadout.error}</p>
 {/if}
 
 {#if notice}
-  <p class="banner mt-3" style={accentStyle(ACCENT.brass)} role="status">{notice}</p>
+  <p class="banner mt-2" style={accentStyle(ACCENT.brass)} role="status">{notice}</p>
 {/if}
 
 {#if loadout.loading}
-  <p class="banner mt-4 flex items-center gap-2" style={accentStyle(ACCENT.brass)}>
+  <p class="banner mt-2 flex items-center gap-2" style={accentStyle(ACCENT.brass)}>
     <Spinner size={14} label="Loading your inventory" /> Loading…
   </p>
 {:else}
@@ -207,7 +207,7 @@
       />
 
       {#if baseEquipment.length > 0}
-        <section class="mt-6" style={accentStyle(ACCENT.ink)}>
+        <section class="mt-3" style={accentStyle(ACCENT.ink)}>
           <h3 class="eyebrow">Unrolled equipment</h3>
           <div class="mt-2 flex flex-wrap gap-1.5">
             {#each baseEquipment as row (row.itemId)}
@@ -226,7 +226,7 @@
         </section>
       {/if}
 
-      <p class="mt-6 text-xs text-ink-400">
+      <p class="mt-3 text-xs text-ink-400">
         Materials and consumables live in the <a href={href('/bank')} class="link">Bank</a>.
       </p>
     </div>

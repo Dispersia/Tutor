@@ -149,10 +149,10 @@
   }
 </script>
 
-<header class="border-b border-ink-700 pt-4 pb-4">
-  <div class="flex items-start justify-between gap-4">
+<header class="border-b border-ink-700 pt-2 pb-2">
+  <div class="flex items-start justify-between gap-2.5">
     <div class="min-w-0">
-      <h1 class="display min-w-0 truncate text-3xl text-ink-100">{session.user?.handle}</h1>
+      <h1 class="display min-w-0 truncate text-2xl text-ink-100">{session.user?.handle}</h1>
       <p class="sub mt-2">
         {#if active}
           {langName(lang)} · {levelLabel} · studying
@@ -182,19 +182,19 @@
 {/if}
 
 {#if progress.error}
-  <div class="banner mt-3" style={accentStyle(ACCENT.brass)} role="alert">
+  <div class="banner mt-2" style={accentStyle(ACCENT.brass)} role="alert">
     <p class="banner__text flex-1">Couldn’t load your progress — {progress.error}</p>
     <button type="button" class="btn btn-ghost px-3 py-2 text-xs" onclick={load}>Retry</button>
   </div>
 {:else if !stats}
-  <p class="banner mt-3 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
+  <p class="banner mt-2 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
     <Spinner size={16} label="Loading your progress" /> Loading…
   </p>
 {:else}
-  <div class="lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-5">
+  <div class="lg:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-3">
     <div class="min-w-0">
       {#if rigError}
-        <p class="banner mt-4" style={accentStyle(ACCENT.ember)} role="alert">{rigError}</p>
+        <p class="banner mt-2" style={accentStyle(ACCENT.ember)} role="alert">{rigError}</p>
       {/if}
 
       {#if commission}

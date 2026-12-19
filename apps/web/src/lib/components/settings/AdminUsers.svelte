@@ -11,9 +11,9 @@
   let { users, onRemove }: Props = $props()
 </script>
 
-<section class="mb-5 panel panel-accent p-4" style={accentStyle(ACCENT.brass)}>
+<section class="mb-2 panel panel-accent p-3" style={accentStyle(ACCENT.brass)}>
   <h2 class="display text-sm text-ink-100">Users ({users.length})</h2>
-  <ul class="mt-3 space-y-2">
+  <ul class="mt-2 space-y-2">
     {#each users as u (u.id)}
       <li class="flex items-center justify-between rounded-[12px] border border-ink-700 px-3 py-2">
         <div>
@@ -28,7 +28,7 @@
       </li>
     {/each}
   </ul>
-  <p class="mt-3 text-xs text-ink-400">
+  <p class="mt-2 text-xs text-ink-400">
     Everyone's conversations, settings and keys are stored separately.
   </p>
 </section>

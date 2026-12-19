@@ -85,12 +85,12 @@
   }
 </script>
 
-<div class="mt-4">
+<div class="mt-2">
   <button
     type="button"
     onclick={toggle}
     aria-expanded={open}
-    class="btn btn-ghost w-full py-2.5 text-sm"
+    class="btn btn-ghost w-full py-2 text-sm"
   >
     <Icon name="chat" size={15} />
     {open ? 'Hide' : 'Ask about this card'}
@@ -139,7 +139,7 @@
           type="button"
           onclick={send}
           disabled={busy || !input.trim()}
-          class="btn btn-primary px-4 py-2.5"
+          class="btn btn-primary px-3 py-2"
         >
           {#if busy}<Spinner size={14} label="Thinking" />{:else}Send{/if}
         </button>

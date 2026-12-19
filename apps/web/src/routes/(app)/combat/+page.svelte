@@ -282,10 +282,10 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div class="lg:mx-auto lg:max-w-3xl">
-  <div class="border-b border-ink-700 pt-4 pb-4 mb-4">
-    <div class="flex items-start justify-between gap-4">
+  <div class="border-b border-ink-700 pt-2 pb-2 mb-2">
+    <div class="flex items-start justify-between gap-2.5">
       <div class="min-w-0">
-        <h1 class="display text-3xl text-ink-100">Combat</h1>
+        <h1 class="display text-2xl text-ink-100">Combat</h1>
         <p class="sub mt-2">
           {encounter
             ? 'Answer drills to strike; it hits you every exchange.'
@@ -309,7 +309,7 @@
       {/if}
     </div>
     {#if data}
-      <div class="mt-3 flex flex-wrap items-center gap-1.5">
+      <div class="mt-2 flex flex-wrap items-center gap-1.5">
         {#if fightSkill}
           <span class="chip gap-1" style="--accent: {ACCENT.ember}">
             {fightSkillIcon}
@@ -369,7 +369,7 @@
   </div>
 
   {#if combat.error}
-    <p class="banner mb-3" style="--accent: {ACCENT.ember}" role="alert">{combat.error}</p>
+    <p class="banner mb-2" style="--accent: {ACCENT.ember}" role="alert">{combat.error}</p>
   {/if}
 
   {#if combat.loading}

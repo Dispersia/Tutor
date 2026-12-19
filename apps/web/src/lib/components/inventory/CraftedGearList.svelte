@@ -38,25 +38,25 @@
   const enchantsFor = (slot: string) => enchantCatalog.filter((e) => e.slot === slot)
 </script>
 
-<section class="mt-6" style={accentStyle(ACCENT.brass)}>
+<section class="mt-3" style={accentStyle(ACCENT.brass)}>
   <div class="flex items-center justify-between border-b border-ink-700 pb-2">
     <h2 class="eyebrow" style="color: var(--accent)">Crafted gear</h2>
     <span class="text-xs text-ink-400">{gear.length} pieces</span>
   </div>
   {#if gear.length === 0}
-    <p class="mt-3 text-xs text-ink-400">
+    <p class="mt-2 text-xs text-ink-400">
       Craft armour and weapons with Blacksmithing, Leatherworking, Tailoring or Jewelcrafting. Every
       craft rolls its own stats.
     </p>
   {/if}
-  <div class="mt-3 space-y-2">
+  <div class="mt-2 space-y-2">
     {#each gear as g (g.id)}
       {@const item = itemMap.get(g.itemId)}
       {@const locked = g.missing.length > 0}
       {@const options = enchantsFor(g.slot)}
       {@const sel = enchantPick[g.id] ?? options[0]?.id ?? ''}
       {@const def = enchantById.get(sel)}
-      <div class="flex items-start justify-between gap-3 border-b border-ink-700 pb-2">
+      <div class="flex items-start justify-between gap-2.5 border-b border-ink-700 pb-2">
         <div class="min-w-0">
           <p class="display truncate text-sm" style="color: {qualityAccent(g.quality)}">
             {item?.icon ?? '◆'}

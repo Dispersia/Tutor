@@ -53,10 +53,10 @@
   const maxed = $derived(action ? action.level >= 100 : false)
 </script>
 
-<div class="mb-4 border-b border-ink-700 pt-4 pb-4">
+<div class="mb-2 border-b border-ink-700 pt-2 pb-2">
   <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
     <div class="min-w-0">
-      <h1 class="display text-3xl text-ink-100">{title}</h1>
+      <h1 class="display text-2xl text-ink-100">{title}</h1>
       <p class="sub mt-1.5">{sub}</p>
     </div>
     <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -89,7 +89,7 @@
   </div>
 
   {#if action}
-    <div class="mt-3 flex items-center gap-3" style="--accent: {accent}">
+    <div class="mt-2 flex items-center gap-2.5" style="--accent: {accent}">
       <span class="display shrink-0 text-lg leading-none font-bold" style="color: {accent}"
         >Lv {action.level}</span
       >
@@ -116,7 +116,7 @@
 </div>
 
 {#if quietActive}
-  <div class="panel panel-accent mb-4 p-3 text-xs" style="--accent: {ACCENT.brass}">
+  <div class="panel panel-accent mb-2 p-3 text-xs" style="--accent: {ACCENT.brass}">
     <span class="text-brass-300">Text-only mode</span>
     — listen &amp; speak cards are hidden for
     <span class="gold">{quietLeft}</span>.

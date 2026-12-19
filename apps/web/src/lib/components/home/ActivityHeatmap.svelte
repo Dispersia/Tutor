@@ -26,7 +26,7 @@
 </script>
 
 {#if days.length}
-  <div class="heat mt-2 sm:mt-3" style="--heat-weeks: {weeks}">
+  <div class="heat mt-2 sm:mt-2" style="--heat-weeks: {weeks}">
     <div class="heat__grid text-xs leading-none text-ink-400" aria-hidden="true">
       {#each labels as m, i (i)}
         <span
@@ -57,7 +57,7 @@
       {/each}
     </div>
 
-    <div class="mt-2 flex items-center justify-end gap-1.5 text-xs text-ink-400 sm:mt-3">
+    <div class="mt-2 flex items-center justify-end gap-1.5 text-xs text-ink-400 sm:mt-2">
       <span>Less</span>
       <span class="h-3 w-3 rounded-[2px]" style="background: {HEAT_EMPTY}"></span>
       {#each [1, 2, 3, 4] as lv (lv)}
@@ -67,5 +67,5 @@
     </div>
   </div>
 {:else}
-  <p class="mt-3 text-xs text-ink-400">Practice to start filling this in.</p>
+  <p class="mt-2 text-xs text-ink-400">Practice to start filling this in.</p>
 {/if}

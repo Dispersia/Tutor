@@ -29,7 +29,7 @@
   }: Props = $props()
 </script>
 
-<section class="mb-5 panel panel-accent p-4" style={accentStyle(ACCENT.azure)}>
+<section class="mb-2 panel panel-accent p-3" style={accentStyle(ACCENT.azure)}>
   <h2 class="display text-sm text-ink-100">OpenRouter</h2>
   <p class="mt-1 text-xs text-ink-400">
     Status:
@@ -37,7 +37,7 @@
     {:else if keyStatus === 'server'}<span class="text-brass-400">using the server's key</span>
     {:else}<span class="text-ember-400">not set — chat is disabled</span>{/if}
   </p>
-  <div class="mt-3 flex gap-2">
+  <div class="mt-2 flex gap-2">
     <label class="sr-only" for="openrouter-key">OpenRouter API key</label>
     <input
       id="openrouter-key"
@@ -47,11 +47,11 @@
       class="field flex-1"
     />
   </div>
-  <label class="mt-3 block">
+  <label class="mt-2 block">
     <span class="mb-1 block text-xs text-ink-400">Model</span>
     <input list="models" bind:value={model} placeholder="model id" class="field" />
   </label>
-  <label class="mt-3 block">
+  <label class="mt-2 block">
     <span class="mb-1 block text-xs text-ink-400">Model for card generation — optional</span>
     <input list="models" bind:value={genModel} placeholder={genDefault} class="field" />
   </label>
@@ -66,7 +66,7 @@
   <datalist id="models">
     {#each models as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
   </datalist>
-  <div class="mt-3 flex items-center justify-between">
+  <div class="mt-2 flex items-center justify-between">
     <button onclick={onSave} class="btn btn-ghost px-3 py-2 text-xs">Save</button>
     <button onclick={() => (model = modelDefault)} class="link link-btn text-xs"
       >reset to default</button
