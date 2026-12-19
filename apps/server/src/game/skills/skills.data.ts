@@ -43,6 +43,7 @@ export const SKILLS: SkillDef[] = [
   artisan('jewelcrafting', 'Jewelcrafting', '💎', 'Cut gems, make vials and jewelry'),
   artisan('leatherworking', 'Leatherworking', '🟫', 'Tan hides into leather and ranged armour'),
   artisan('tailoring', 'Tailoring', '🧵', 'Weave cloth into robes and magic armour'),
+  artisan('carpentry', 'Carpentry', '🪚', 'Saw planks, build furniture and room shells'),
   {
     id: 'enchanting',
     name: 'Enchanting',

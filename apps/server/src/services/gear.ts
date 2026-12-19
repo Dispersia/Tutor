@@ -6,6 +6,7 @@ import {
   getGearInstance,
   getItemCount,
   listEquipment,
+  heroWornGearIds,
   listGearInstances,
   setEquipment,
   setGearInstanceEnchant,
@@ -170,7 +171,8 @@ function discardGearTx(
   instanceId: GearInstanceId,
 ): { ok: boolean; error?: string } {
   const worn = listEquipment(db, userId).some((e) => e.instanceId === instanceId)
-  if (worn) return { ok: false, error: 'unequip it first' }
+  if (worn || heroWornGearIds(db, userId).has(instanceId))
+    return { ok: false, error: 'unequip it first' }
   const instance = getGearInstance(db, userId, instanceId)
   if (!instance) return { ok: false, error: 'not found' }
   deleteGearInstance(db, userId, instanceId)
@@ -200,7 +202,8 @@ function salvageGearTx(
   instanceId: GearInstanceId,
 ): { ok: boolean; error?: string; materials?: Cost[]; xp?: number } {
   const worn = listEquipment(db, userId).some((e) => e.instanceId === instanceId)
-  if (worn) return { ok: false, error: 'unequip it first' }
+  if (worn || heroWornGearIds(db, userId).has(instanceId))
+    return { ok: false, error: 'unequip it first' }
   const instance = getGearInstance(db, userId, instanceId)
   if (!instance) return { ok: false, error: 'not found' }
   const item = ITEM_BY_ID.get(instance.itemId)

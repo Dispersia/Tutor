@@ -45,6 +45,20 @@ export interface GameEventMap {
     state: CardState
   }
   'lesson.completed': { userId: UserId; lessonId: string }
+  'guild.room.built': { userId: UserId; roomId: string; tier: number }
+  'quest.posted': { userId: UserId; questId: string; kind: string; region: string; party: string }
+  'quest.resolved': {
+    userId: UserId
+    questId: string
+    kind: string
+    region: string
+    party: string
+    success: boolean
+  }
+  'hero.recruited': { userId: UserId; heroId: string; classId: string }
+  'hero.leveled': { userId: UserId; heroId: string; level: number }
+  'boss.defeated': { userId: UserId; bossId: string; firstKill: boolean }
+  'fame.changed': { userId: UserId; fame: number; delta: number }
 }
 
 export type GameEventType = keyof GameEventMap

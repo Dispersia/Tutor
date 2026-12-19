@@ -163,6 +163,163 @@ const sewCloth = (
   bandLevel: number,
 ): ActionDef => bandGear('tailoring', 'Sew', 'cloth', id, bandId, itemId, count, bandLevel)
 
+const CARPENTRY_PLANKS = [
+  { id: 'oak', label: 'Saw oak planks', log: 'oak_log' },
+  { id: 'willow', label: 'Saw willow planks', log: 'willow_log' },
+  { id: 'maple', label: 'Saw maple planks', log: 'maple_log' },
+  { id: 'yew', label: 'Saw yew planks', log: 'yew_log' },
+]
+
+const CARPENTRY_FURNITURE: {
+  item: string
+  label: string
+  xp: number
+  consumes: { item: string; count: number }[]
+}[] = [
+  { item: 'oak_table', label: 'Oak table', xp: 12, consumes: [{ item: 'plank', count: 2 }] },
+  { item: 'wooden_chair', label: 'Wooden chair', xp: 8, consumes: [{ item: 'plank', count: 1 }] },
+  {
+    item: 'long_table',
+    label: 'Long table',
+    xp: 18,
+    consumes: [
+      { item: 'plank', count: 3 },
+      { item: 'bronze_bar', count: 1 },
+    ],
+  },
+  {
+    item: 'oak_bookshelf',
+    label: 'Oak bookshelf',
+    xp: 16,
+    consumes: [
+      { item: 'plank', count: 2 },
+      { item: 'cloth', count: 1 },
+    ],
+  },
+  {
+    item: 'training_dummy',
+    label: 'Training dummy',
+    xp: 16,
+    consumes: [
+      { item: 'plank', count: 2 },
+      { item: 'cloth', count: 1 },
+    ],
+  },
+  {
+    item: 'hearth_fireplace',
+    label: 'Hearth fireplace',
+    xp: 22,
+    consumes: [
+      { item: 'plank', count: 2 },
+      { item: 'iron_bar', count: 1 },
+      { item: 'coal', count: 1 },
+    ],
+  },
+  { item: 'woven_rug', label: 'Woven rug', xp: 10, consumes: [{ item: 'cloth', count: 2 }] },
+  {
+    item: 'potted_fern',
+    label: 'Potted fern',
+    xp: 10,
+    consumes: [
+      { item: 'plank', count: 1 },
+      { item: 'guam', count: 1 },
+    ],
+  },
+  {
+    item: 'wall_torch',
+    label: 'Wall torch',
+    xp: 12,
+    consumes: [
+      { item: 'plank', count: 1 },
+      { item: 'coal', count: 1 },
+    ],
+  },
+  { item: 'oak_wardrobe', label: 'Oak wardrobe', xp: 20, consumes: [{ item: 'plank', count: 3 }] },
+  {
+    item: 'bard_bench',
+    label: 'Bard bench',
+    xp: 14,
+    consumes: [
+      { item: 'plank', count: 2 },
+      { item: 'cloth', count: 1 },
+    ],
+  },
+  {
+    item: 'quest_map_table',
+    label: 'Quest map table',
+    xp: 18,
+    consumes: [
+      { item: 'plank', count: 2 },
+      { item: 'cloth', count: 1 },
+    ],
+  },
+]
+
+const CARPENTRY_ACTIONS: ActionDef[] = [
+  A({
+    id: 'saw-planks',
+    skillId: 'carpentry',
+    name: 'Saw planks',
+    description: 'Turn logs into planks.',
+    tier: 1,
+    xp: 8,
+    choices: CARPENTRY_PLANKS.map((p) => ({
+      id: p.id,
+      label: p.label,
+      xp: 8,
+      consumes: [{ item: p.log, count: 1 }],
+      produces: [{ item: 'plank', count: 2 }],
+    })),
+  }),
+  A({
+    id: 'carve-furniture',
+    skillId: 'carpentry',
+    name: 'Carve furniture',
+    description: 'Craft furniture for the guild hall.',
+    tier: 1,
+    xp: 12,
+    choices: CARPENTRY_FURNITURE.map((f) => ({
+      id: f.item,
+      label: f.label,
+      xp: f.xp,
+      consumes: f.consumes,
+      produces: [{ item: f.item, count: 1 }],
+    })),
+  }),
+  A({
+    id: 'build-room-shell',
+    skillId: 'carpentry',
+    name: 'Build room shell',
+    description: 'Frame a new room for the hall.',
+    tier: 2,
+    xp: 35,
+    choices: [
+      {
+        id: 'tavern_shell',
+        label: 'Tavern shell',
+        xp: 35,
+        consumes: [
+          { item: 'plank', count: 6 },
+          { item: 'bronze_bar', count: 2 },
+          { item: 'cloth', count: 3 },
+        ],
+        produces: [{ item: 'tavern_shell', count: 1 }],
+      },
+      {
+        id: 'hall_wing_shell',
+        label: 'Hall wing shell',
+        xp: 45,
+        consumes: [
+          { item: 'plank', count: 8 },
+          { item: 'iron_bar', count: 2 },
+          { item: 'cloth', count: 4 },
+        ],
+        produces: [{ item: 'hall_wing_shell', count: 1 }],
+      },
+    ],
+  }),
+]
+
 export const ACTIONS: ActionDef[] = [
   A({
     id: 'mine-copper',
@@ -989,4 +1146,5 @@ export const ACTIONS: ActionDef[] = [
     ],
     produces: [{ item: 'rune_trinket', count: 1 }],
   }),
+  ...CARPENTRY_ACTIONS,
 ]

@@ -1006,12 +1006,12 @@ The trainer picks the eligible drill you have practised *least recently*
 (`pickNextExercise`), so you always get variety instead of the same question type.
 The action — `Mine copper` — is also the unit that **levels up**; see below.
 
-**19 professions** in four groups:
+**20 professions** in four groups:
 
 | Group | Professions |
 | --- | --- |
 | Gathering | Mining, Woodcutting, Fishing, Farming |
-| Artisan | Blacksmithing, Cooking, Herblore, Fletching, Runecrafting, Jewelcrafting, Leatherworking, Tailoring |
+| Artisan | Blacksmithing, Cooking, Herblore, Fletching, Runecrafting, Jewelcrafting, Leatherworking, Tailoring, Carpentry |
 | Support | Enchanting, Thieving, Agility |
 | Combat | Attack, Strength, Ranged, Magic |
 
@@ -1072,7 +1072,7 @@ is trained. Levels stay comparable as the game grows — `100` always means
 "everything in this profession is maxed".
 
 **The account level is the same idea one rung up.** The **Home level** is the mean
-of all 19 professions, out of 100 — a percent-complete figure, 1 at the start and
+of all 20 professions, out of 100 — a percent-complete figure, 1 at the start and
 100 when every action is maxed. It is *derived*, never stored: drills and the idle
 rigs both feed the professions underneath it, and shipping a new profession (or a
 new action inside one) lowers it until that content is trained. Nothing levels the
@@ -1874,6 +1874,44 @@ standard, Greedy (monster +25% damage; +50% XP, +25% drops) or Bare-knuckle
 (no food or potions; monster −20% damage, +25% XP). The contract is stored on
 the encounter and its multipliers are applied to damage, XP and drops; the
 fight UI shows weaknesses, frenzy and the active contract.
+
+### 13.10 Guild — hall, heroes, quests and boss fights
+
+The guild layer from [`GUILD.md`](GUILD.md) is in. **Carpentry** is the 20th
+profession (`game/skills/actions.data.ts`: saw planks, 12 furniture pieces, 2
+room shells) and the hall, quest board and boss ladder live in `game/guild/`,
+`services/guild*.ts` and `/api/guild*`. The UI is `/guild` (Hall designer,
+Quests, Heroes/Tavern, Boss ladder + CTB card fight).
+
+- **Hall & designer**: Great Hall and Quest Board start built; the Tavern and
+  Great Hall wing come from the two Carpentry shells. Room layouts are saved on
+  `guild_rooms.layout_json`, validated for bounds/overlap/ownership, and Comfort
+  feeds effective fame, quest yields and the digest. Furniture is crafted in
+  Carpentry and placed from the palette with rotate, flip and six swatches.
+- **Heroes**: daily tavern offers (three deterministic classes/names per user
+  day, first recruit free), three active slots, 3 of 4 actives + 1 of 2 passives
+  per class, eight hero gear slots using the shared gear-instance model, and
+  tavern rest. Heroes gain XP from quests and bosses, get tired after quests and
+  recover after a wipe.
+- **Quests**: two slots, gather/hunt/explore drafts across Greenwold,
+  Whisperwood and Emberfall, locals paying a gold purse or hero parties bringing
+  bonus loot. Resolution is closed-form on read/`POST /settle`, seeded story
+  cards, fame, comfort yields and explore rumours unlocking the next region.
+- **Boss fights**: three-boss ladder (Slime, Goblin, Wolf) with fame/rumour and
+  previous-kill gates. `boss_encounters` holds the CTB party state: preview of
+  the next six turns, hero skill policy, MP/cooldowns, shields, taunt/evade,
+  stun/snare, combo + triad combo, boss phases/frenzy/enrage, contracts and
+  auto-eaten food/potions. Each hero turn asks one review card through the same
+  issued-drill/grade path as combat; boss turns resolve automatically. Victory
+  drops `boss_core` (one boss reagent), affix gear (quality + rolled affixes,
+  shared instances) and a guaranteed first-kill unique; two boss-reagent
+  enchants (`boss:might`, `boss:ward`) join the Enchanting catalogue.
+- **Digest & push**: guild log entries feed the Guild Digest (unseen stories +
+  suggested next action) and a quest-completion push alert runs beside rig
+  alerts.
+
+The older 1v1 `/combat` route remains available alongside the guild boss fights;
+both share the same review-drill helpers (`routes/reviewDrill.ts`).
 
 ## 14. Web UI / UX — SvelteKit PWA, mobile-first
 

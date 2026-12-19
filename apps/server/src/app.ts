@@ -10,6 +10,7 @@ import { registerCombat } from './routes/combat'
 import { registerCurriculum } from './routes/curriculum'
 import { registerDecks } from './routes/decks'
 import { registerEngagement } from './routes/engagement'
+import { registerGuild } from './routes/guild'
 import { wireEngagement } from './services/engagement'
 import { registerHealth } from './routes/health'
 import { registerIme } from './routes/ime'
@@ -62,6 +63,11 @@ function errorHandler(err: Error, c: Context<AppEnv>) {
 }
 
 function registerRoutes(app: App, staticDir: string): void {
+  registerApi(app)
+  registerStatic(app, staticDir)
+}
+
+function registerApi(app: App): void {
   registerHealth(app)
   registerAuth(app)
   registerModels(app)
@@ -79,5 +85,5 @@ function registerRoutes(app: App, staticDir: string): void {
   registerSpeech(app)
   registerPush(app)
   registerEngagement(app)
-  registerStatic(app, staticDir)
+  registerGuild(app)
 }

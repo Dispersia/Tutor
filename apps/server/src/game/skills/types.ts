@@ -14,6 +14,7 @@ export type SkillId =
   | 'leatherworking'
   | 'tailoring'
   | 'enchanting'
+  | 'carpentry'
   | 'thieving'
   | 'agility'
   | 'attack'

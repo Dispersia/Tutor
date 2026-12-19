@@ -2,8 +2,10 @@ import type { UserId } from '../ids'
 import type { Db } from '../db/client'
 import {
   deletePushSubscription,
+  dueGuildQuestAlerts,
   dueRigAlerts,
   listPushSubscriptions,
+  markGuildQuestNotified,
   markRigAlerted,
   touchPushSubscription,
   type DueRigRow,
@@ -11,6 +13,7 @@ import {
 } from '../db/repo'
 import { ACTION_BY_ID } from '../game/skills'
 import { rigRunSec } from '../game/idle'
+import { REGION_BY_ID } from '../game/guild'
 import { sendPush } from './webpush'
 
 export const RIG_ALERT_LEAD_SEC = 30 * 60
@@ -141,13 +144,66 @@ function alertPayload(rows: AlertRow[], now: number) {
   return { title, body, url: drillUrl(urgent), tag: 'rigs' }
 }
 
+interface GuildAlertResult {
+  users: number
+  quests: number
+}
+
+function groupQuests(due: NonNullable<ReturnType<typeof dueGuildQuestAlerts>>) {
+  const byUser = new Map<UserId, typeof due>()
+  for (const row of due) {
+    const list = byUser.get(row.userId)
+    if (list) list.push(row)
+    else byUser.set(row.userId, [row])
+  }
+  return byUser
+}
+
+async function notifyQuestUser(
+  deps: RigAlertDeps,
+  send: typeof sendPush,
+  userId: UserId,
+  rows: NonNullable<ReturnType<typeof dueGuildQuestAlerts>>,
+): Promise<boolean> {
+  const subs = listPushSubscriptions(deps.db, userId)
+  if (!subs.length) return false
+  if (!(await deliver(deps, send, subs, questPayload(rows)))) return false
+  for (const row of rows) markGuildQuestNotified(deps.db, userId, row.id, row.endsAt)
+  return true
+}
+
+export async function runGuildAlerts(deps: RigAlertDeps): Promise<GuildAlertResult> {
+  const now = deps.now ?? Date.now()
+  const send = deps.send ?? sendPush
+  const due = dueGuildQuestAlerts(deps.db, now)
+  let users = 0
+  let quests = 0
+  for (const [userId, rows] of groupQuests(due)) {
+    if (!(await notifyQuestUser(deps, send, userId, rows))) continue
+    users += 1
+    quests += rows.length
+  }
+  return { users, quests }
+}
+
+function questPayload(rows: NonNullable<ReturnType<typeof dueGuildQuestAlerts>>) {
+  const first = rows[0]!
+  const region = REGION_BY_ID.get(first.region)?.name ?? first.region
+  const title = rows.length === 1 ? `${region} quest complete` : `${rows.length} quests complete`
+  const body =
+    rows.length === 1
+      ? `Your ${first.party === 'heroes' ? 'hero party' : 'local crew'} is back from ${region} — tap to read the story.`
+      : `Your crews are back from ${rows.map((r) => REGION_BY_ID.get(r.region)?.name ?? r.region).join(', ')} — tap to read the stories.`
+  return { title, body, url: '/guild', tag: 'quests' }
+}
+
 export function startRigNotifier(deps: RigAlertDeps): () => void {
   let busy = false
   const tick = () => {
     if (busy) return
     busy = true
-    void runRigAlerts(deps)
-      .catch((e) => console.error('[push] rig alert scan failed:', e))
+    void Promise.all([runRigAlerts(deps), runGuildAlerts(deps)])
+      .catch((e) => console.error('[push] alert scan failed:', e))
       .finally(() => {
         busy = false
       })

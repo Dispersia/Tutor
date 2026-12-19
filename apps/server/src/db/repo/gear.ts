@@ -3,7 +3,7 @@ import { and, count, eq, isNull } from 'drizzle-orm'
 import { statsOf } from '../../game/gear'
 import type { ItemDef } from '../../game/skills'
 import type { Db } from '../client'
-import { equipment, gearInstances, gearSets } from '../schema'
+import { equipment, gearInstances, gearSets, heroEquipment } from '../schema'
 import { newId, now } from './helpers'
 
 export function listEquipment(db: Db, userId: UserId) {
@@ -154,9 +154,23 @@ export function wornGearIds(db: Db, userId: UserId): Set<GearInstanceId> {
   return new Set(ids)
 }
 
+export function heroWornGearIds(db: Db, userId: UserId): Set<GearInstanceId> {
+  return new Set(
+    db
+      .select({ instanceId: heroEquipment.instanceId })
+      .from(heroEquipment)
+      .where(eq(heroEquipment.userId, userId))
+      .all()
+      .map((r) => r.instanceId),
+  )
+}
+
 export function spareGearPieces(db: Db, userId: UserId, itemId: string) {
   const worn = wornGearIds(db, userId)
-  return listGearInstances(db, userId).filter((g) => g.itemId === itemId && !worn.has(g.id))
+  const heroWorn = heroWornGearIds(db, userId)
+  return listGearInstances(db, userId).filter(
+    (g) => g.itemId === itemId && !worn.has(g.id) && !heroWorn.has(g.id),
+  )
 }
 
 export function spareGearPieceId(

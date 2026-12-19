@@ -3,6 +3,7 @@
 
   const PATHS: Record<string, string> = {
     home: '<path d="M3 10.5 12 3l9 7.5M5 9.5V20h5v-5h4v5h5V9.5" />',
+    castle: '<path d="M4 20V9l2 1V6l3 1V4h6v3l3-1v4l2-1v11H4zM9 20v-5h6v5" />',
     learn:
       '<path d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2M12 6.5c2-1.5 4.5-2 8-2v13c-3.5 0-6 .5-8 2M12 6.5v13" />',
     history: '<path d="M12 7v5l3.5 2M3.5 12a8.5 8.5 0 1 0 2.6-6.1M3.5 4v4h4" />',

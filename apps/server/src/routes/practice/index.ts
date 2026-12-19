@@ -13,12 +13,6 @@ export function registerPractice(app: App) {
   registerStudyMore(app)
 }
 
-export {
-  type SessionUser,
-  pickNextExercise,
-  pickReviewCard,
-  readingMap,
-  studyDeckId,
-} from './select'
+export { pickNextExercise, pickReviewCard, readingMap, studyDeckId } from './select'
 export { exerciseCtx } from './exerciseCtx'
 export { explainWrong } from './explain'

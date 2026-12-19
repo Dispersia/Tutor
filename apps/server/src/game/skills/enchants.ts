@@ -145,6 +145,35 @@ const TOOL_ENCHANTS: EnchantDef[] = [
   },
 ]
 
+const BOSS_ENCHANTS: EnchantDef[] = [
+  {
+    id: 'boss:might',
+    name: 'Core-forged might',
+    slot: 'mainHand',
+    stat: 'strength',
+    value: 8,
+    level: 1,
+    tier: 5,
+    reagents: [
+      { item: 'boss_core', count: 1 },
+      { item: essenceId('metal'), count: 2 },
+    ],
+  },
+  {
+    id: 'boss:ward',
+    name: 'Core-bound ward',
+    slot: 'chest',
+    stat: 'stamina',
+    value: 10,
+    level: 1,
+    tier: 5,
+    reagents: [
+      { item: 'boss_core', count: 1 },
+      { item: essenceId('cloth'), count: 2 },
+    ],
+  },
+]
+
 export const ENCHANTS: EnchantDef[] = [
   ...ENCHANT_TABLE.map(([slot, stat, level]) => {
     const tier = enchantTier(level)
@@ -166,6 +195,7 @@ export const ENCHANTS: EnchantDef[] = [
     }
   }),
   ...TOOL_ENCHANTS,
+  ...BOSS_ENCHANTS,
 ]
 
 export const ENCHANT_BY_ID = new Map(ENCHANTS.map((e) => [e.id, e]))

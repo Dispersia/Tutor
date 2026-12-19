@@ -141,10 +141,16 @@ test('crafting recipes vary in small counts instead of being all ones', () => {
   const counts = new Set<number>()
   for (const action of ACTIONS) {
     if (combat.has(action.skillId)) continue
+    const carpentry = action.skillId === 'carpentry'
     const lists = action.consumes ? [action.consumes] : []
     for (const c of action.choices ?? []) if (c.consumes) lists.push(c.consumes)
     for (const list of lists) {
       for (const c of list) {
+        if (carpentry) {
+          expect(c.count).toBeGreaterThan(0)
+          expect(c.count).toBeLessThanOrEqual(8)
+          continue
+        }
         counts.add(c.count)
         if (multi.has(c.item)) expect(c.count).toBeLessThanOrEqual(3)
         else expect(c.count).toBe(1)

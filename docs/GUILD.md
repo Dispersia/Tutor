@@ -1,11 +1,18 @@
 # Guild — design doc
 
-> Status: **design draft, not built.** This turns the profession economy
+> Status: **MVP built** (`DESIGN.md` §13.10). This turns the profession economy
 > (`DESIGN.md` §13.5), the workshop plots, the collection log and the combat
 > system into an idle guild-management RPG that is the *reward* for studying.
 > It extends `DESIGN.md` §13.5 rather than replacing it: combat stays the same
-> card-answering loop, now fought as a party boss battle. `DESIGN.md` gains a
-> pointer here once accepted.
+> card-answering loop, now fought as a party boss battle.
+>
+> **Implementation notes against the MVP list:** Great Hall and Quest Board
+> start built; the Tavern and a Great Hall wing are the two Carpentry room
+> shells. All six signature triads are in `game/guild/synergies.data.ts`, so
+> with the three launch classes the reachable signature is Vanguard Expedition
+> (other distinct trios use Guild Triad). Hero quests also pay a small gold
+> bonus; resting at the Tavern restores HP and clears recovery timers. The older
+> 1v1 combat route remains available alongside the guild boss fights.
 
 ---
 
