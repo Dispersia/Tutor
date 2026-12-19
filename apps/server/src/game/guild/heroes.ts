@@ -7,10 +7,11 @@ import type {
   HeroGearPiece,
   HeroInput,
   HeroStats,
+  PassiveEffect,
 } from './types'
 import type { GearStats as CoreGearStats, ItemDef } from '../skills'
 
-const HERO_MAX_LEVEL = 20
+const HERO_MAX_LEVEL = 60
 const HERO_BASE_CAP = 10
 export const QUEST_RECOVERY_MS = 2 * 60_000
 export const DEFEAT_RECOVERY_MS = 5 * 60_000
@@ -18,12 +19,12 @@ export const DEFEAT_RECOVERY_MS = 5 * 60_000
 const XP_START = 60
 const XP_STEP = 40
 
-export function heroXpForNext(level: number): number {
-  return XP_START + Math.max(0, level - 1) * XP_STEP
+export function heroLevelCapForTraining(tier: number): number {
+  return Math.min(HERO_MAX_LEVEL, HERO_BASE_CAP + Math.max(0, tier) * 8)
 }
 
-function heroLevelCap(): number {
-  return Math.min(HERO_MAX_LEVEL, HERO_BASE_CAP + 2)
+export function heroXpForNext(level: number): number {
+  return XP_START + Math.max(0, level - 1) * XP_STEP
 }
 
 export interface HeroLevelInfo {
@@ -33,10 +34,9 @@ export interface HeroLevelInfo {
   progress: number
 }
 
-export function heroLevelInfo(xp: number): HeroLevelInfo {
+export function heroLevelInfo(xp: number, cap = HERO_MAX_LEVEL): HeroLevelInfo {
   let left = Math.max(0, Math.round(xp))
   let level = 1
-  const cap = heroLevelCap()
   while (level < cap && left >= heroXpForNext(level)) {
     left -= heroXpForNext(level)
     level += 1
@@ -50,9 +50,9 @@ export function heroLevelInfo(xp: number): HeroLevelInfo {
   }
 }
 
-export function addHeroXp(level: number, xp: number, amount: number) {
+export function addHeroXp(level: number, xp: number, amount: number, cap = HERO_MAX_LEVEL) {
   const before = level
-  const info = heroLevelInfo(xp + Math.max(0, Math.round(amount)))
+  const info = heroLevelInfo(xp + Math.max(0, Math.round(amount)), cap)
   return {
     level: info.level,
     xp: xp + Math.max(0, Math.round(amount)),
@@ -229,4 +229,31 @@ export function classDefaultBuild(classId: GuildClassId): HeroBuild {
 
 export function classOfHero(classId: string): ClassDef {
   return CLASS_BY_ID.get(classId as GuildClassId) ?? CLASSES[0]!
+}
+
+interface PassiveTotals {
+  travelPct: number
+  goldPct: number
+  rareDropsPct: number
+  famePct: number
+}
+
+function addPassiveEffect(totals: PassiveTotals, effect: PassiveEffect | undefined): void {
+  if (effect?.kind === 'questTravel') totals.travelPct += effect.value
+  if (effect?.kind === 'treasure') {
+    totals.goldPct += effect.value
+    totals.rareDropsPct += effect.value
+  }
+  if (effect?.kind === 'charisma') totals.famePct += effect.value
+}
+
+export function partyPassiveEffects(
+  heroes: { classId: GuildClassId; talents: HeroBuild }[],
+): PassiveTotals {
+  const totals: PassiveTotals = { travelPct: 0, goldPct: 0, rareDropsPct: 0, famePct: 0 }
+  for (const hero of heroes) {
+    const passive = passiveOf(classOf(hero.classId), hero.talents.passive)
+    addPassiveEffect(totals, passive?.effect)
+  }
+  return totals
 }

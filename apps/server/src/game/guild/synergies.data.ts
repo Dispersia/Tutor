@@ -83,6 +83,41 @@ const PAIRS: PairDef[] = [
     effects: { armourPct: 0.12 },
   },
   {
+    id: 'hall-faith',
+    name: 'Hall Faith',
+    pair: ['vanguard', 'cleric'],
+    description: '+10% healing received.',
+    effects: { healPct: 0.1 },
+  },
+  {
+    id: 'shadow-purse',
+    name: 'Shadow Purse',
+    pair: ['ranger', 'rogue'],
+    description: '+10% gold from quests.',
+    effects: { goldPct: 0.1 },
+  },
+  {
+    id: 'arcane-cunning',
+    name: 'Arcane Cunning',
+    pair: ['mage', 'rogue'],
+    description: '+8% crit chance and +10% rare drops.',
+    effects: { critBonus: 0.08, rareDropsPct: 0.1 },
+  },
+  {
+    id: 'lore-song',
+    name: 'Lore Song',
+    pair: ['mage', 'bard'],
+    description: '+10% elemental damage and +10% quest fame.',
+    effects: { elementalPct: 0.1, famePct: 0.1 },
+  },
+  {
+    id: 'faith-song',
+    name: 'Faith Song',
+    pair: ['cleric', 'bard'],
+    description: '+12% healing received.',
+    effects: { healPct: 0.12 },
+  },
+  {
     id: 'arcane-volley',
     name: 'Arcane Volley',
     pair: ['ranger', 'mage'],
@@ -91,9 +126,19 @@ const PAIRS: PairDef[] = [
   },
 ]
 
-function pairFor(a: GuildClassId, b: GuildClassId): PairDef | undefined {
-  return PAIRS.find(
-    (p) => (p.pair[0] === a && p.pair[1] === b) || (p.pair[0] === b && p.pair[1] === a),
+const PAIR_FALLBACK: PairDef = {
+  id: 'guild-pair',
+  name: 'Guild Pair',
+  pair: ['vanguard', 'ranger'],
+  description: '+5% attack.',
+  effects: { damagePct: 0.05 },
+}
+
+function pairFor(a: GuildClassId, b: GuildClassId): PairDef {
+  return (
+    PAIRS.find(
+      (p) => (p.pair[0] === a && p.pair[1] === b) || (p.pair[0] === b && p.pair[1] === a),
+    ) ?? PAIR_FALLBACK
   )
 }
 

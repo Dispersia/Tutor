@@ -14,6 +14,7 @@ export interface NewGuildQuest {
   difficulty: number
   durationMs: number
   purse: number
+  feast?: boolean
   party: string
   heroIds: string[]
   startedAt: number
@@ -29,7 +30,7 @@ export function listGuildQuests(db: Db, userId: UserId) {
     .all()
 }
 
-function questValues(id: string, quest: NewGuildQuest) {
+function questCore(id: string, quest: NewGuildQuest) {
   return {
     id,
     userId: quest.userId,
@@ -41,7 +42,14 @@ function questValues(id: string, quest: NewGuildQuest) {
     difficulty: quest.difficulty,
     durationMs: quest.durationMs,
     purse: quest.purse,
+    feast: quest.feast ? 1 : 0,
     party: quest.party,
+  }
+}
+
+function questValues(id: string, quest: NewGuildQuest) {
+  return {
+    ...questCore(id, quest),
     heroIdsJson: JSON.stringify(quest.heroIds),
     startedAt: quest.startedAt,
     endsAt: quest.endsAt,

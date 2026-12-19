@@ -316,6 +316,83 @@ const CARPENTRY_ACTIONS: ActionDef[] = [
         ],
         produces: [{ item: 'hall_wing_shell', count: 1 }],
       },
+      {
+        id: 'kitchen_shell',
+        label: 'Kitchen shell',
+        xp: 40,
+        consumes: [
+          { item: 'plank', count: 6 },
+          { item: 'bronze_bar', count: 2 },
+          { item: 'cloth', count: 3 },
+        ],
+        produces: [{ item: 'kitchen_shell', count: 1 }],
+      },
+      {
+        id: 'vault_shell',
+        label: 'Vault shell',
+        xp: 50,
+        consumes: [
+          { item: 'plank', count: 8 },
+          { item: 'iron_bar', count: 3 },
+          { item: 'cloth', count: 4 },
+        ],
+        produces: [{ item: 'vault_shell', count: 1 }],
+      },
+      {
+        id: 'training_yard_shell',
+        label: 'Training yard shell',
+        xp: 55,
+        consumes: [
+          { item: 'plank', count: 10 },
+          { item: 'iron_bar', count: 3 },
+          { item: 'cloth', count: 4 },
+        ],
+        produces: [{ item: 'training_yard_shell', count: 1 }],
+      },
+      {
+        id: 'map_room_shell',
+        label: 'Map room shell',
+        xp: 60,
+        consumes: [
+          { item: 'plank', count: 10 },
+          { item: 'steel_bar', count: 2 },
+          { item: 'cloth', count: 4 },
+        ],
+        produces: [{ item: 'map_room_shell', count: 1 }],
+      },
+      {
+        id: 'trophy_hall_shell',
+        label: 'Trophy hall shell',
+        xp: 70,
+        consumes: [
+          { item: 'plank', count: 12 },
+          { item: 'steel_bar', count: 3 },
+          { item: 'cloth', count: 5 },
+        ],
+        produces: [{ item: 'trophy_hall_shell', count: 1 }],
+      },
+      {
+        id: 'boss_gate_shell',
+        label: 'Boss gate shell',
+        xp: 80,
+        consumes: [
+          { item: 'plank', count: 14 },
+          { item: 'steel_bar', count: 4 },
+          { item: 'cloth', count: 5 },
+        ],
+        produces: [{ item: 'boss_gate_shell', count: 1 }],
+      },
+      {
+        id: 'room_tier_shell',
+        label: 'Room wing shell',
+        xp: 60,
+        consumes: [
+          { item: 'plank', count: 10 },
+          { item: 'iron_bar', count: 3 },
+          { item: 'cloth', count: 4 },
+        ],
+        produces: [{ item: 'room_tier_shell', count: 1 }],
+      },
     ],
   }),
 ]

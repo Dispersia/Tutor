@@ -48,6 +48,12 @@
     {#if reward.firstKill}
       <p class="mt-1 text-xs text-gold-300">First kill bonus: a unique drop joined the stash.</p>
     {/if}
+    {#if reward.weekly}
+      <p class="mt-1 text-xs text-gold-300">
+        Weekly contract: {reward.weekly.title} · best {reward.weekly.bestTurns} turns
+        {reward.weekly.newBest ? '· new best!' : ''}
+      </p>
+    {/if}
     {#each reward.story as line, i (i)}
       <p class="mt-1 text-xs text-ink-300">{line}</p>
     {/each}

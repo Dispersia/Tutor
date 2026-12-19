@@ -118,7 +118,7 @@ test('GET /api/guild returns hall, tavern, quests and boss ladder', async () => 
   expect(body.tavern.offers[0]?.cost).toBe(0)
   expect(body.quests.regions.find((r) => r.id === 'greenwold')?.unlocked).toBe(true)
   expect(body.quests.regions.find((r) => r.id === 'whisperwood')?.unlocked).toBe(false)
-  expect(body.boss.bosses.length).toBe(3)
+  expect(body.boss.bosses.length).toBe(6)
   expect(body.catalog.furniture.length).toBe(12)
   sqlite.close()
 })

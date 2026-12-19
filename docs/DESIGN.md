@@ -1909,6 +1909,15 @@ Quests, Heroes/Tavern, Boss ladder + CTB card fight).
 - **Digest & push**: guild log entries feed the Guild Digest (unseen stories +
   suggested next action) and a quest-completion push alert runs beside rig
   alerts.
+- **Later layer built too**: all six classes (Rogue, Cleric, Bard add poison,
+  steal, heal, revive, buff, sleep, regen, party-evade and the Enchanter/Encore
+  passives, with every signature triad now reachable), all ten rooms with
+  Great-Hall-tier gating and room bonuses (Kitchen feasts, Vault quest yield,
+  Training Yard level cap and hero XP, Map Room boss scouting and travel,
+  Trophy Hall with first-kill trophies, Boss Gate with a weekly contract and
+  title), and all six bosses/regions through Slime → Goblin → Wolf → Skeleton
+  → Imp → Dragon. Remaining ideas (automation staff, guest visits, photo mode,
+  design challenges, pets/garden, guild-vs-guild) stay in `GUILD.md` §15.
 
 The older 1v1 `/combat` route remains available alongside the guild boss fights;
 both share the same review-drill helpers (`routes/reviewDrill.ts`).

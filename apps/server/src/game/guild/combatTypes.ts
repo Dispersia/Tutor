@@ -51,6 +51,7 @@ export interface HeroCombatant {
   passiveUsed: boolean
   reviveUsed: boolean
   regenLeft: number
+  regenPower: number
   poisonLeft: number
   poisonPower: number
 }
@@ -69,6 +70,8 @@ export interface BossCombatant {
   enrage: number
   phase: number
   frenzied: boolean
+  poison: number
+  poisonTurns: number
   status: CombatStatus
 }
 
@@ -100,6 +103,7 @@ export interface BossFightState {
   startedAt: number
   log: TurnLogEntry[]
   outcome: 'ongoing' | 'won' | 'lost'
+  stolenGold?: number
   reward?: BossReward
 }
 
@@ -110,6 +114,7 @@ interface BossReward {
   heroXp: { heroId: HeroId; name: string; xp: number; level: number; levelUp: boolean }[]
   firstKill: boolean
   story: string[]
+  weekly?: { week: string; title: string; bestTurns: number; newBest: boolean }
 }
 
 export interface HeroActionChoice {
@@ -153,6 +158,7 @@ export interface HeroView {
   personality: string
   palette: string
   level: number
+  levelCap: number
   xp: number
   xpForNext: number
   active: boolean

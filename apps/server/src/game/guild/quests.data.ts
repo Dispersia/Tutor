@@ -115,6 +115,42 @@ export const REGIONS: RegionDef[] = [
     huntMonsters: ['wolf', 'skeleton'],
     exploreTargets: ['Ember Ridge', 'Burnt Chapel', 'Wolf Den'],
   },
+  {
+    id: 'ashen_vault',
+    name: 'Ashen Vault',
+    icon: '🏛️',
+    description: 'Old catacombs beneath the burnt hills.',
+    bossId: 'skeleton',
+    requiredFame: 80,
+    rumourFlag: 'rumour:ashen_vault',
+    gatherItems: ['yew_log', 'mithril_ore', 'ranarr', 'raw_lobster'],
+    huntMonsters: ['skeleton', 'wolf'],
+    exploreTargets: ['Vault Door', 'Bone Stair', 'Sealed Archive'],
+  },
+  {
+    id: 'cinder_rift',
+    name: 'Cinder Rift',
+    icon: '🌋',
+    description: 'A smoking crack full of imps and rune fire.',
+    bossId: 'imp',
+    requiredFame: 120,
+    rumourFlag: 'rumour:cinder_rift',
+    gatherItems: ['yew_log', 'adamant_ore', 'ranarr', 'rune_essence'],
+    huntMonsters: ['imp', 'skeleton'],
+    exploreTargets: ['Rift Edge', 'Rune Forge', 'Cinder Bridge'],
+  },
+  {
+    id: 'dragonspire',
+    name: 'Dragonspire',
+    icon: '🐉',
+    description: 'The high crag where the green dragon nests.',
+    bossId: 'dragon',
+    requiredFame: 170,
+    rumourFlag: 'rumour:dragonspire',
+    gatherItems: ['yew_log', 'adamant_ore', 'ranarr', 'nature_rune'],
+    huntMonsters: ['dragon', 'imp'],
+    exploreTargets: ['Dragon Roost', 'High Pass', 'Broken Spire'],
+  },
 ]
 
 export const REGION_BY_ID = new Map(REGIONS.map((r) => [r.id, r]))
@@ -122,6 +158,9 @@ export const REGION_BY_ID = new Map(REGIONS.map((r) => [r.id, r]))
 export const NEXT_RUMOUR: Record<string, string> = {
   greenwold: 'rumour:whisperwood',
   whisperwood: 'rumour:emberfall',
+  emberfall: 'rumour:ashen_vault',
+  ashen_vault: 'rumour:cinder_rift',
+  cinder_rift: 'rumour:dragonspire',
 }
 
 export function difficultyOf(level: number): QuestDifficultyDef {

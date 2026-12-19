@@ -9,11 +9,19 @@ import {
   getItemCount,
   getHero,
   getGuildState,
+  listHeroes,
 } from './db/repo'
 import { EventBus } from './events'
 import { runGuildAlerts } from './push/notify'
 import { upsertPushSubscription } from './db/repo'
-import { CLASSES } from './game/guild'
+import {
+  CLASSES,
+  advanceAutomatic,
+  createFight,
+  partySynergy,
+  resolveHeroTurn,
+  validateBuild,
+} from './game/guild'
 import { ITEM_BY_ID, ACTIONS } from './game/skills'
 import { statsOf } from './game/gear'
 import {
@@ -33,6 +41,9 @@ import {
   startBossFight,
   tavernView,
   upgradeRoom,
+  weeklyContract,
+  recordWeeklyClear,
+  heroLevelCap,
 } from './services'
 
 function setup() {
@@ -54,14 +65,23 @@ function recruitParty(db: Db, bus: EventBus, userId: UserId): HeroId[] {
 }
 
 test('carpentry has planks, 12 furniture recipes and 2 room shells', () => {
-  expect(CLASSES.map((c) => c.id)).toEqual(['vanguard', 'ranger', 'mage'])
+  expect(CLASSES.map((c) => c.id)).toEqual([
+    'vanguard',
+    'ranger',
+    'mage',
+    'rogue',
+    'cleric',
+    'bard',
+  ])
+  expect(CLASSES.every((c) => c.actives.length === 4 && c.passives.length === 2)).toBe(true)
+  expect(CLASSES.every((c) => !validateBuild(c, c.defaultBuild))).toBe(true)
   expect(ITEM_BY_ID.get('plank')?.name).toBe('Plank')
   expect(ITEM_BY_ID.get('tavern_shell')?.name).toBe('Tavern shell')
   expect(ITEM_BY_ID.get('boss_core')?.name).toBe('Boss core')
   const carpentry = ACTIONS.filter((a) => a.skillId === 'carpentry')
   expect(carpentry.find((a) => a.id === 'saw-planks')?.choices?.length).toBe(4)
   expect(carpentry.find((a) => a.id === 'carve-furniture')?.choices?.length).toBe(12)
-  expect(carpentry.find((a) => a.id === 'build-room-shell')?.choices?.length).toBe(2)
+  expect(carpentry.find((a) => a.id === 'build-room-shell')?.choices?.length).toBe(9)
   expect(statsOf(ITEM_BY_ID.get('oak_table')!).strength).toBe(0)
 })
 
@@ -340,5 +360,159 @@ test('quest completion queues a push alert and marks it notified once', async ()
     users: 0,
     quests: 0,
   })
+  sqlite.close()
+})
+
+test('all six classes build and fight in the party engine', () => {
+  const { db, bus, user, sqlite } = setup()
+  const heroes = recruitParty(db, bus, user.id)
+  const roster = listHeroes(db, user.id)
+  expect(roster.length).toBe(3)
+  expect(new Set(CLASSES.map((c) => c.id)).size).toBe(6)
+  const started = startBossFight(db, bus, user.id, {
+    bossId: 'slime',
+    contract: 'standard',
+    heroIds: heroes,
+    now: Date.now(),
+    rand: () => 0.5,
+  })
+  expect(started.ok).toBe(true)
+  if (!started.ok) return
+  let state = started.state
+  for (let i = 0; i < 80 && state.outcome === 'ongoing'; i++) {
+    const res = resolveBossHit(db, bus, user.id, {
+      correct: true,
+      drill: drillLog(true),
+      now: Date.now(),
+      rand: () => 0.5,
+    })
+    expect(res.ok).toBe(true)
+    state = res.state!
+  }
+  expect(state.outcome).toBe('won')
+  sqlite.close()
+})
+
+test('higher rooms gate on Great Hall tier, add bonuses and collect trophies', () => {
+  const { db, bus, user, sqlite } = setup()
+  addItems(db, user.id, 'vault_shell', 1)
+  expect(buildRoom(db, bus, user.id, 'vault').ok).toBe(false)
+  addItems(db, user.id, 'hall_wing_shell', 2)
+  expect(upgradeRoom(db, bus, user.id, 'great_hall').ok).toBe(true)
+  expect(upgradeRoom(db, bus, user.id, 'great_hall').ok).toBe(true)
+  addItems(db, user.id, 'kitchen_shell', 1)
+  expect(buildRoom(db, bus, user.id, 'kitchen').ok).toBe(true)
+  expect(buildRoom(db, bus, user.id, 'vault').ok).toBe(true)
+
+  addItems(db, user.id, 'training_yard_shell', 1)
+  expect(buildRoom(db, bus, user.id, 'training_yard').ok).toBe(true)
+  expect(heroLevelCap(db, user.id)).toBeGreaterThan(10)
+
+  addItems(db, user.id, 'cooked_trout', 2)
+  addItems(db, user.id, 'coins', 100)
+  const now = Date.now()
+  const queued = postQuest(db, bus, user.id, {
+    kind: 'gather',
+    region: 'greenwold',
+    target: 'oak_log',
+    difficulty: 1,
+    duration: 'quick',
+    party: 'locals',
+    heroIds: [],
+    purse: 20,
+    feast: true,
+    now,
+  })
+  expect(queued.ok).toBe(true)
+  expect(getItemCount(db, user.id, 'cooked_trout')).toBe(0)
+
+  const heroes = recruitParty(db, bus, user.id)
+  const started = startBossFight(db, bus, user.id, {
+    bossId: 'slime',
+    contract: 'standard',
+    heroIds: heroes,
+    now,
+    rand: () => 0.5,
+  })
+  if (!started.ok) throw new Error(started.error)
+  let state = started.state
+  for (let i = 0; i < 80 && state.outcome === 'ongoing'; i++) {
+    const res = resolveBossHit(db, bus, user.id, {
+      correct: true,
+      drill: drillLog(true),
+      now,
+      rand: () => 0.5,
+    })
+    state = res.state!
+  }
+  expect(state.outcome).toBe('won')
+  expect(hallView(db, user.id).trophies.some((t) => t.item === 'trophy_slime')).toBe(true)
+  const flags = JSON.parse(getGuildState(db, user.id)!.flagsJson) as { trophies?: string[] }
+  expect(flags.trophies).toContain('trophy_slime')
+  sqlite.close()
+})
+
+test('Boss Gate opens the weekly contract and grants a title', () => {
+  const { db, bus, user, sqlite } = setup()
+  addItems(db, user.id, 'hall_wing_shell', 5)
+  for (let i = 0; i < 5; i++) expect(upgradeRoom(db, bus, user.id, 'great_hall').ok).toBe(true)
+  addItems(db, user.id, 'boss_gate_shell', 1)
+  expect(buildRoom(db, bus, user.id, 'boss_gate').ok).toBe(true)
+  const weekly = weeklyContract(db, user.id, Date.now())
+  expect(weekly.unlocked).toBe(true)
+  expect(weekly.bossId).toBeTruthy()
+  expect(weekly.contractId).toBeTruthy()
+  const cleared = recordWeeklyClear({
+    db,
+    userId: user.id,
+    now: Date.now(),
+    bossId: weekly.bossId,
+    contractId: weekly.contractId,
+    turns: 5,
+  })
+  expect(cleared?.newBest).toBe(true)
+  expect(cleared?.title).toBe(weekly.title)
+  const again = recordWeeklyClear({
+    db,
+    userId: user.id,
+    now: Date.now(),
+    bossId: weekly.bossId,
+    contractId: weekly.contractId,
+    turns: 7,
+  })
+  expect(again?.newBest).toBe(false)
+  sqlite.close()
+})
+
+test('all six class kits resolve in the boss combat engine', () => {
+  const { sqlite } = openDb(':memory:')
+  const inputs = CLASSES.map((c, i) => ({
+    id: toHeroId(`h${i}`),
+    name: c.name,
+    classId: c.id,
+    level: 5,
+    personality: 'bold',
+    palette: 'amber',
+    talents: c.defaultBuild,
+    hp: null,
+    gear: [],
+  }))
+  const fight = createFight({
+    bossId: 'dragon',
+    contract: 'standard',
+    heroes: inputs,
+    synergy: partySynergy(CLASSES.map((c) => c.id)),
+    powerBonus: 0,
+    potionId: null,
+    now: 0,
+  })
+  const hooks = { rand: () => 0.5 }
+  let state = advanceAutomatic(fight, hooks)
+  for (let i = 0; i < 80 && state.outcome === 'ongoing'; i++) {
+    state = resolveHeroTurn(state, i % 7 !== 3, hooks)
+  }
+  expect(state.log.length).toBeGreaterThan(0)
+  expect(state.heroes.every((h) => h.hp >= 0 && h.hp <= h.maxHp)).toBe(true)
+  expect(['won', 'lost', 'ongoing']).toContain(state.outcome)
   sqlite.close()
 })

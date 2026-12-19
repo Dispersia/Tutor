@@ -23,6 +23,7 @@ import { addFame, parseFlags, saveFlags } from './guild'
 import { awardHeroXp } from './guildHeroes'
 import { consumeItems, grantFixedItems } from './items'
 import { awardXp } from './overview'
+import { recordWeeklyClear } from './guildWeekly'
 
 function bestConsumable(
   db: Db,
@@ -110,9 +111,16 @@ function grantHeroXp(ctx: BossCtx, fight: BossFightState, xp: number) {
     .filter((x): x is NonNullable<typeof x> => Boolean(x))
 }
 
-function markBossKilled(ctx: BossCtx, bossId: string, kills: number): void {
+function markBossKilled(
+  ctx: BossCtx,
+  info: { bossId: string; kills: number; firstKill: boolean; trophy: string },
+): void {
   const flags = parseFlags(getGuildState(ctx.db, ctx.userId)!.flagsJson)
-  flags.bossKills = { ...(flags.bossKills ?? {}), [bossId]: kills + 1 }
+  flags.bossKills = { ...(flags.bossKills ?? {}), [info.bossId]: info.kills + 1 }
+  if (info.firstKill && info.trophy) {
+    const trophies = Array.isArray(flags.trophies) ? (flags.trophies as string[]) : []
+    if (!trophies.includes(info.trophy)) flags.trophies = [...trophies, info.trophy]
+  }
   saveFlags(ctx.db, ctx.userId, flags)
 }
 
@@ -138,6 +146,7 @@ function rewardView(
   plan: BossRewardPlan,
   gear: ReturnType<typeof grantGearPlan>,
   heroXp: ReturnType<typeof grantHeroXp>,
+  weekly?: { week: string; title: string; bestTurns: number; newBest: boolean },
 ) {
   return {
     drops: plan.drops.map((d) => ({ ...d })),
@@ -146,25 +155,56 @@ function rewardView(
     heroXp,
     firstKill: plan.firstKill,
     story: plan.story,
+    ...(weekly ? { weekly } : {}),
   }
 }
 
-function grantReward(ctx: BossCtx, fight: BossFightState, rand: () => number): void {
-  const kills = bossKillCount(ctx, fight.boss.bossId)
+interface WinMeta {
+  def: NonNullable<ReturnType<typeof bossOf>>
+  firstKill: boolean
+  kills: number
+  plan: BossRewardPlan
+}
+
+function payWinProgress(ctx: FinishCtx, fight: BossFightState, info: WinMeta): void {
+  markBossKilled(ctx, {
+    bossId: info.def.id,
+    kills: info.kills,
+    firstKill: info.firstKill,
+    trophy: info.def.trophy,
+  })
+  const xp = { amount: info.plan.xp, reason: 'boss', sourceId: info.def.id }
+  awardXp(ctx.db, ctx.bus, ctx.userId, xp)
+  addFame(ctx.db, ctx.bus, ctx.userId, info.def.level * 4)
+  logBossReward(ctx, fight, {
+    firstKill: info.firstKill,
+    kills: info.kills,
+    story: info.plan.story,
+  })
+}
+
+function recordWin(ctx: FinishCtx, fight: BossFightState, info: WinMeta) {
+  payWinProgress(ctx, fight, info)
+  return recordWeeklyClear({
+    db: ctx.db,
+    userId: ctx.userId,
+    now: ctx.now,
+    bossId: info.def.id,
+    contractId: fight.contract,
+    turns: fight.turnCount,
+  })
+}
+
+function grantReward(ctx: FinishCtx, fight: BossFightState, rand: () => number): void {
+  const def = bossOf(fight.boss.bossId)!
+  const kills = bossKillCount(ctx, def.id)
   const firstKill = kills === 0
   const plan = planBossReward(fight, firstKill, rand)
   grantFixedItems(ctx.db, ctx.bus, ctx.userId, dropCosts(plan))
   const gear = grantGearPlan(ctx, plan)
   const heroXp = grantHeroXp(ctx, fight, plan.xp)
-  markBossKilled(ctx, fight.boss.bossId, kills)
-  awardXp(ctx.db, ctx.bus, ctx.userId, {
-    amount: plan.xp,
-    reason: 'boss',
-    sourceId: fight.boss.bossId,
-  })
-  addFame(ctx.db, ctx.bus, ctx.userId, bossOf(fight.boss.bossId)!.level * 4)
-  logBossReward(ctx, fight, { firstKill, kills, story: plan.story })
-  fight.reward = rewardView(plan, gear, heroXp)
+  const weekly = recordWin(ctx, fight, { def, firstKill, kills, plan })
+  fight.reward = rewardView(plan, gear, heroXp, weekly)
 }
 
 function defeatParty(ctx: BossCtx, fight: BossFightState, now: number): void {

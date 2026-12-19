@@ -6,13 +6,17 @@
 > It extends `DESIGN.md` §13.5 rather than replacing it: combat stays the same
 > card-answering loop, now fought as a party boss battle.
 >
-> **Implementation notes against the MVP list:** Great Hall and Quest Board
-> start built; the Tavern and a Great Hall wing are the two Carpentry room
-> shells. All six signature triads are in `game/guild/synergies.data.ts`, so
-> with the three launch classes the reachable signature is Vanguard Expedition
-> (other distinct trios use Guild Triad). Hero quests also pay a small gold
-> bonus; resting at the Tavern restores HP and clears recovery timers. The older
-> 1v1 combat route remains available alongside the guild boss fights.
+> **Implementation notes:** The MVP list and the later layer are now built:
+> six classes and all six signature triads are live; all ten rooms gate on
+> Great Hall tiers and carry their jobs (Kitchen feasts, Vault yield, Training
+> Yard cap/XP, Map Room scouting/travel, Trophy Hall, Boss Gate weekly contract
+> and titles); six bosses/regions carry the ladder from Slime through Skeleton,
+> Imp and Dragon, with trophies and first-kill uniques. Still open from §15:
+> automation staff buildings (Steward, Quartermaster, Scribe, Cartographer,
+> Recruiter, Herald), guest visits/postcards, photo mode, design challenges,
+> pets/garden and guild-vs-guild. Hero quests also pay a small gold bonus;
+> resting at the Tavern restores HP and clears recovery timers. The older 1v1
+> combat route remains available alongside the guild boss fights.
 
 ---
 

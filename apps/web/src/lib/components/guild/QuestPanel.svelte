@@ -19,6 +19,7 @@
   let party = $state<'locals' | 'heroes'>('heroes')
   let heroIds = $state<string[]>([])
   let purse = $state(20)
+  let feast = $state(false)
   let busy = $state(false)
   let error = $state('')
   let now = $state(Date.now())
@@ -91,6 +92,20 @@
     }
   }
 
+  function postBody(regionId: string) {
+    return {
+      kind,
+      region: regionId,
+      target,
+      difficulty,
+      duration,
+      party,
+      heroIds: party === 'heroes' ? heroIds : [],
+      purse: party === 'locals' ? purse : 0,
+      feast,
+    }
+  }
+
   function post() {
     if (!selectedRegion) return
     if (party === 'heroes' && !heroIds.length) {
@@ -98,16 +113,7 @@
       return
     }
     void act(async () => {
-      await postGuildQuest({
-        kind,
-        region: selectedRegion.id,
-        target,
-        difficulty,
-        duration,
-        party,
-        heroIds: party === 'heroes' ? heroIds : [],
-        purse: party === 'locals' ? purse : 0,
-      })
+      await postGuildQuest(postBody(selectedRegion.id))
       heroIds = []
     })
   }
@@ -243,6 +249,13 @@
       </div>
     </div>
   </div>
+
+  {#if quests.feastAvailable}
+    <label class="mt-2 flex items-center gap-2 text-[11px] text-ink-300">
+      <input type="checkbox" bind:checked={feast} class="h-4 w-4 accent-seal-400" />
+      Kitchen feast · costs {quests.feastCost} cooked trout · +8% odds, +20% yield
+    </label>
+  {/if}
 
   {#if party === 'heroes'}
     <div class="mt-2">

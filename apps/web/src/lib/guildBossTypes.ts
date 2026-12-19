@@ -123,6 +123,7 @@ export interface BossRewardDTO {
   heroXp: { heroId: string; name: string; xp: number; level: number; levelUp: boolean }[]
   firstKill: boolean
   story: string[]
+  weekly?: { week: string; title: string; bestTurns: number; newBest: boolean }
 }
 
 export interface BossFightStateDTO {
@@ -187,4 +188,17 @@ export interface BossBoardDTO {
   heroes: BossPartyHeroDTO[]
   instance: Instance | null
   reviewCount: number
+  scouted: boolean
+  weekly: {
+    week: string
+    bossId: string
+    bossName: string
+    bossIcon: string
+    contractId: string
+    contractName: string
+    title: string
+    bestTurns: number | null
+    unlocked: boolean
+    lockReason: string | null
+  }
 }

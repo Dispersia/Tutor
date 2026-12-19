@@ -27,8 +27,16 @@ import {
   type HeroInput,
 } from '../game/guild'
 import { CONTRACTS, contractOf, type CombatDrillLog } from '../game/combat'
-import { effectiveFame, ensureGuild, guildRoomStates, parseFlags, totalComfort } from './guild'
+import {
+  effectiveFame,
+  ensureGuild,
+  guildRoomStates,
+  parseFlags,
+  roomBuilt,
+  totalComfort,
+} from './guild'
 import { bossHooks, bestPotion, finishBossFight, raisePartyMaxHp } from './guildBossReward'
+import { weeklyContract } from './guildWeekly'
 import { heroInputOf, heroOnQuestIds } from './guildHeroes'
 import { consumeItems } from './items'
 
@@ -139,6 +147,8 @@ export function bossBoardView(db: Db, userId: UserId, now = Date.now()) {
     contracts: CONTRACTS,
     encounter: enc && state ? encounterView(enc, state) : null,
     heroes: partyHeroes(db, userId, now),
+    scouted: roomBuilt(db, userId, 'map_room'),
+    weekly: weeklyContract(db, userId, now),
   }
 }
 

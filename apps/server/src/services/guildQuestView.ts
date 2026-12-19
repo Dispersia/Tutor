@@ -1,5 +1,5 @@
 import type { UserId } from '../ids'
-import { getGuildState, listGuildQuests } from '../db/repo'
+import { getGuildState, getItemCount, listGuildQuests } from '../db/repo'
 import type { Db } from '../db/client'
 import type { EventBus } from '../events'
 import {
@@ -14,7 +14,15 @@ import {
   type QuestReward,
   type QuestStory,
 } from '../game/guild'
-import { effectiveFame, ensureGuild, guildRoomStates, parseFlags, totalComfort } from './guild'
+import {
+  effectiveFame,
+  ensureGuild,
+  guildRoomStates,
+  parseFlags,
+  roomBuilt,
+  roomTier,
+  totalComfort,
+} from './guild'
 import { settleGuildQuests } from './guildQuestSettle'
 import {
   chanceFor,
@@ -37,6 +45,7 @@ function questCore(row: QuestRow) {
     difficulty: row.difficulty,
     durationMs: row.durationMs,
     purse: row.purse,
+    feast: row.feast === 1,
     party: row.party,
   }
 }
@@ -105,6 +114,27 @@ function boardMeta(db: Db, userId: UserId) {
   }
 }
 
+function boardSlots(db: Db, userId: UserId): number {
+  return roomTier(db, userId, 'quest_board') >= 2 ? 5 : 2
+}
+
+function recentViews(
+  db: Db,
+  userId: UserId,
+  now: number,
+  rows: ReturnType<typeof listGuildQuests>,
+) {
+  return recentRows(rows).map((r) => questView(db, userId, now, r))
+}
+
+function feastState(db: Db, userId: UserId) {
+  return {
+    feastAvailable:
+      roomBuilt(db, userId, 'kitchen') && getItemCount(db, userId, 'cooked_trout') >= 2,
+    feastCost: 2,
+  }
+}
+
 export function questBoardView(db: Db, bus: EventBus, userId: UserId, now = Date.now()) {
   ensureGuild(db, userId)
   settleGuildQuests(db, bus, userId, now)
@@ -112,14 +142,15 @@ export function questBoardView(db: Db, bus: EventBus, userId: UserId, now = Date
   const rows = listGuildQuests(db, userId)
   const active = activeRows(rows, now)
   return {
-    slots: 2,
+    slots: boardSlots(db, userId),
     activeCount: active.length,
     regions: REGIONS.map(regionView(meta.fame, meta.flags)),
     kinds: QUEST_KINDS,
     difficulties: QUEST_DIFFICULTIES,
     durations: QUEST_DURATIONS,
     active: active.map((r) => questView(db, userId, now, r)),
-    recent: recentRows(rows).map((r) => questView(db, userId, now, r)),
+    recent: recentViews(db, userId, now, rows),
     comfortBonus: Math.floor(meta.comfort.total / 12),
+    ...feastState(db, userId),
   }
 }

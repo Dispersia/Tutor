@@ -19,6 +19,7 @@ import type { Db } from '../db/client'
 import { atomic } from '../db/repo/helpers'
 import type { EventBus } from '../events'
 import {
+  BOSSES,
   ROOMS,
   ROOM_BY_ID,
   SWATCHES,
@@ -33,6 +34,7 @@ import {
   type RoomLayoutInput,
 } from '../game/guild'
 import type { ComfortBreakdown, RoomDef as RoomDefType } from '../game/guild'
+import { ITEM_BY_ID } from '../game/skills'
 import { consumeItems } from './items'
 
 export interface GuildFlags {
@@ -100,6 +102,15 @@ export function effectiveFame(earned: number, comfort: ComfortBreakdown): number
   return Math.max(0, earned + Math.floor(comfort.total / 5))
 }
 
+export function roomTier(db: Db, userId: UserId, roomId: string): number {
+  const room = guildRoomStates(db, userId).find((r) => r.def.id === roomId)
+  return room?.built ? room.tier : 0
+}
+
+export function roomBuilt(db: Db, userId: UserId, roomId: string): boolean {
+  return roomTier(db, userId, roomId) > 0
+}
+
 export function totalComfort(rooms: RoomState[]): ComfortBreakdown {
   return comfortBreakdown(
     rooms.filter((r) => r.built).map((r) => ({ room: r.def, placements: r.placements })),
@@ -118,6 +129,7 @@ function roomView(r: RoomState) {
     built: r.built,
     tier: r.tier,
     maxTier: r.def.maxTier,
+    requiresHallTier: r.def.requiresHallTier ?? 1,
     shellItem: r.def.shellItem,
     tierUpShell: r.def.tierUpShell,
     placements: r.placements,
@@ -149,6 +161,14 @@ function fameView(state: { fame: number }, comfort: ComfortBreakdown) {
   }
 }
 
+function trophiesView(flags: GuildFlags) {
+  const owned = Array.isArray(flags.trophies) ? (flags.trophies as string[]) : []
+  return BOSSES.filter((b) => owned.includes(b.trophy)).map((b) => {
+    const item = ITEM_BY_ID.get(b.trophy)
+    return { item: b.trophy, name: item?.name ?? b.trophy, icon: item?.icon ?? '🏆', bossId: b.id }
+  })
+}
+
 export function hallView(db: Db, userId: UserId, now = Date.now()) {
   ensureGuild(db, userId)
   const state = getGuildState(db, userId)!
@@ -165,21 +185,32 @@ export function hallView(db: Db, userId: UserId, now = Date.now()) {
     rooms: rooms.map(roomView),
     catalog: { rooms: ROOMS, furniture: FURNITURE, swatches: SWATCHES },
     digest: digestView(db, userId),
+    trophies: trophiesView(parseFlags(state.flagsJson)),
   }
+}
+
+function buildProblem(db: Db, userId: UserId, roomId: string) {
+  const def = ROOM_BY_ID.get(roomId)
+  if (!def) return { error: 'unknown room' }
+  if (!def.shellItem) return { error: 'no shell required' }
+  const states = guildRoomStates(db, userId)
+  const hallTier = states.find((r) => r.def.id === 'great_hall')?.tier ?? 1
+  if (def.requiresHallTier && hallTier < def.requiresHallTier) {
+    return { error: `needs Great Hall tier ${def.requiresHallTier}` }
+  }
+  if (states.find((r) => r.def.id === roomId)?.built) return { error: 'already built' }
+  if (getItemCount(db, userId, def.shellItem) < 1) {
+    return { error: `needs ${def.shellItem.replaceAll('_', ' ')}` }
+  }
+  return { def }
 }
 
 function buildRoomTx(db: Db, bus: EventBus, userId: UserId, roomId: string) {
   ensureGuild(db, userId)
-  const def = ROOM_BY_ID.get(roomId)
-  if (!def) return { ok: false as const, error: 'unknown room' }
-  if (!def.shellItem) return { ok: false as const, error: 'no shell required' }
-  const states = guildRoomStates(db, userId)
-  const current = states.find((r) => r.def.id === roomId)
-  if (current?.built) return { ok: false as const, error: 'already built' }
-  if (getItemCount(db, userId, def.shellItem) < 1) {
-    return { ok: false as const, error: `needs ${def.shellItem.replaceAll('_', ' ')}` }
-  }
-  consumeItems(db, bus, userId, [{ item: def.shellItem, count: 1 }])
+  const check = buildProblem(db, userId, roomId)
+  if ('error' in check) return { ok: false as const, error: check.error! }
+  const { def } = check
+  consumeItems(db, bus, userId, [{ item: def.shellItem!, count: 1 }])
   setGuildRoomBuilt(db, userId, roomId, true)
   addGuildLog(db, userId, { kind: 'room', text: `${def.name} is ready.` })
   bus.emit('guild.room.built', { userId, roomId, tier: 1 })

@@ -77,6 +77,7 @@ export const restGuildHeroes = () =>
   })
 
 export const postGuildQuest = (body: {
+  feast?: boolean
   kind: string
   region: string
   target: string

@@ -19,6 +19,7 @@ import type { EventBus } from '../events'
 import {
   addHeroXp,
   classDefaultBuild,
+  heroLevelCapForTraining,
   classOfHero,
   heroLevelInfo,
   heroStats,
@@ -32,7 +33,7 @@ import {
   type TavernOffer,
 } from '../game/guild'
 import { userDay } from './clock'
-import { ensureGuild } from './guild'
+import { ensureGuild, guildRoomStates } from './guild'
 import { heroGearPieces, heroGearViews } from './guildHeroGear'
 import { consumeItems } from './items'
 
@@ -69,6 +70,16 @@ export function heroOnQuestIds(db: Db, userId: UserId, now: number): Set<HeroId>
   return out
 }
 
+export function heroLevelCap(db: Db, userId: UserId): number {
+  const room = guildRoomStates(db, userId).find((r) => r.def.id === 'training_yard')
+  return room?.built ? heroLevelCapForTraining(room.tier) : 10
+}
+
+function trainingXpMult(db: Db, userId: UserId): number {
+  const room = guildRoomStates(db, userId).find((r) => r.def.id === 'training_yard')
+  return room?.built ? 1 + room.tier * 0.1 : 1
+}
+
 export function heroInputOf(db: Db, userId: UserId, row: HeroRow): HeroInput {
   const classDef = classOfHero(row.classId)
   const talents = heroTalents(row.talentsJson, row.classId)
@@ -92,11 +103,7 @@ function statusOf(row: HeroRow, onQuest: boolean, now: number): HeroView['status
   return 'idle'
 }
 
-function viewName(
-  row: HeroRow,
-  classDef: ReturnType<typeof classOfHero>,
-  info: ReturnType<typeof heroLevelInfo>,
-) {
+function viewLabel(row: HeroRow, classDef: ReturnType<typeof classOfHero>) {
   return {
     id: row.id,
     name: row.name,
@@ -106,10 +113,25 @@ function viewName(
     role: classDef.role,
     personality: row.personality,
     palette: row.palette,
+  }
+}
+
+function viewProgress(row: HeroRow, info: ReturnType<typeof heroLevelInfo>, cap: number) {
+  return {
     level: row.level,
+    levelCap: cap,
     xp: info.intoLevel,
     xpForNext: heroXpForNext(row.level),
   }
+}
+
+function viewName(
+  row: HeroRow,
+  classDef: ReturnType<typeof classOfHero>,
+  info: ReturnType<typeof heroLevelInfo>,
+  cap: number,
+) {
+  return { ...viewLabel(row, classDef), ...viewProgress(row, info, cap) }
 }
 
 function viewPresence(row: HeroRow, onQuest: boolean, now: number) {
@@ -120,14 +142,20 @@ function viewPresence(row: HeroRow, onQuest: boolean, now: number) {
   }
 }
 
-function viewIdentity(
-  row: HeroRow,
-  classDef: ReturnType<typeof classOfHero>,
-  info: ReturnType<typeof heroLevelInfo>,
-  onQuest: boolean,
-  now: number,
-) {
-  return { ...viewName(row, classDef, info), ...viewPresence(row, onQuest, now) }
+interface ViewIdentityReq {
+  row: HeroRow
+  classDef: ReturnType<typeof classOfHero>
+  info: ReturnType<typeof heroLevelInfo>
+  cap: number
+  onQuest: boolean
+  now: number
+}
+
+function viewIdentity(req: ViewIdentityReq) {
+  return {
+    ...viewName(req.row, req.classDef, req.info, req.cap),
+    ...viewPresence(req.row, req.onQuest, req.now),
+  }
 }
 
 function viewVitals(row: HeroRow, stats: ReturnType<typeof heroStats>) {
@@ -162,8 +190,16 @@ function heroViewOf(db: Db, userId: UserId, row: HeroRow, now: number): HeroView
   const input = heroInputOf(db, userId, row)
   const stats = heroStats(input)
   const onQuest = heroOnQuestIds(db, userId, now).has(row.id)
+  const cap = heroLevelCap(db, userId)
   return {
-    ...viewIdentity(row, classDef, heroLevelInfo(row.xp), onQuest, now),
+    ...viewIdentity({
+      row,
+      classDef,
+      info: heroLevelInfo(row.xp, cap),
+      cap,
+      onQuest,
+      now,
+    }),
     ...viewVitals(row, stats),
     ...viewKit(db, userId, row, classDef, input),
   }
@@ -303,10 +339,12 @@ export function awardHeroXp(
 ): { heroId: HeroId; name: string; xp: number; level: number; levelUp: boolean } | undefined {
   const hero = getHero(db, userId, heroId)
   if (!hero) return undefined
-  const result = addHeroXp(hero.level, hero.xp, amount)
+  const cap = heroLevelCap(db, userId)
+  const gained = Math.max(0, Math.round(amount * trainingXpMult(db, userId)))
+  const result = addHeroXp(hero.level, hero.xp, gained, cap)
   saveHero(db, userId, heroId, { level: result.level, xp: result.xp })
   if (result.levelUp) bus.emit('hero.leveled', { userId, heroId, level: result.level })
-  return { heroId, name: hero.name, xp: amount, level: result.level, levelUp: result.levelUp }
+  return { heroId, name: hero.name, xp: gained, level: result.level, levelUp: result.levelUp }
 }
 
 function restTx(db: Db, userId: UserId, now: number) {

@@ -96,6 +96,7 @@ export const guildQuests = sqliteTable(
     difficulty: integer('difficulty').notNull().default(1),
     durationMs: integer('duration_ms').notNull(),
     purse: integer('purse').notNull().default(0),
+    feast: integer('feast').notNull().default(0),
     party: text('party').notNull().default('locals'),
     heroIdsJson: text('hero_ids_json').notNull().default('[]'),
     startedAt: integer('started_at').notNull(),

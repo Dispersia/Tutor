@@ -2,6 +2,7 @@ import { contractOf } from '../combat'
 import { classOf } from './classes.data'
 import { bossOf } from './bosses.data'
 import { heroStats } from './heroes'
+import type { PassiveDef } from './types'
 import type {
   BossCombatant,
   BossDef,
@@ -169,6 +170,7 @@ function heroRuntime(): Partial<HeroCombatant> {
     passiveUsed: false,
     reviveUsed: false,
     regenLeft: 0,
+    regenPower: 0,
     poisonLeft: 0,
     poisonPower: 0,
   }
@@ -199,6 +201,8 @@ function createBossCombatant(def: BossDef): BossCombatant {
     enrage: 0,
     phase: 1,
     frenzied: false,
+    poison: 0,
+    poisonTurns: 0,
     status: newStatus(),
   }
 }
@@ -356,4 +360,22 @@ export function mpCostFor(hero: HeroCombatant, baseCost: number): number {
   const passive = classDef.passives.find((p) => p.id === hero.talents.passive)
   const cut = passive?.effect.kind === 'mpCost' ? passive.effect.value : 0
   return Math.max(0, Math.round(baseCost * (1 - cut)))
+}
+
+function heroPassive(hero: HeroCombatant): PassiveDef | undefined {
+  return classOf(hero.classId).passives.find((p) => p.id === hero.talents.passive)
+}
+
+export function passiveValue(hero: HeroCombatant, kind: PassiveDef['effect']['kind']): number {
+  const passive = heroPassive(hero)
+  return passive?.effect.kind === kind ? passive.effect.value : 0
+}
+
+export function lowestAlly(
+  state: BossFightState,
+): { hero: HeroCombatant; ratio: number } | undefined {
+  const alive = aliveHeroes(state)
+  if (!alive.length) return undefined
+  const hero = alive.reduce((worst, h) => (h.hp / h.maxHp < worst.hp / worst.maxHp ? h : worst))
+  return { hero, ratio: hero.hp / hero.maxHp }
 }

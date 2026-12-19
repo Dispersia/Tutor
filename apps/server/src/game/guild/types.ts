@@ -22,6 +22,7 @@ export interface RoomDef {
   width: number
   height: number
   startBuilt: boolean
+  requiresHallTier?: number
   shellItem?: string
   tierUpShell?: string
   maxTier: number
@@ -153,6 +154,7 @@ export interface BossDef {
   phases: BossPhaseDef[]
   drops: BossDropDef[]
   firstKillItem: string
+  trophy: string
   reagent: string
   gearPool: string[]
   requires: { bossId?: string; fame?: number; rumour?: string }

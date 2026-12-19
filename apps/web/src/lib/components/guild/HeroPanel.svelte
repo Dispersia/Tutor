@@ -180,7 +180,9 @@
             <span class="display text-sm text-ink-100">
               {hero.classIcon}
               {hero.name}
-              <span class="text-xs text-ink-400">· {hero.className} Lv {hero.level}</span>
+              <span class="text-xs text-ink-400"
+                >· {hero.className} Lv {hero.level}/{hero.levelCap}</span
+              >
             </span>
             <span class="mt-0.5 block text-[11px] text-ink-400">
               {hero.personality} · {statusLabel(hero)} · HP {hero.hp ?? hero.maxHp}/{hero.maxHp} · MP

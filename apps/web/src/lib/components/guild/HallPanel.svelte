@@ -32,6 +32,7 @@
   const selectedRoom = $derived(
     data.rooms.find((r) => r.id === selectedRoomId) ?? data.rooms[0] ?? null,
   )
+  const greatHallTier = $derived(data.rooms.find((r) => r.id === 'great_hall')?.tier ?? 1)
   const roomPlacements = $derived(selectedRoom ? (draft[selectedRoom.id] ?? []) : [])
   const selectedPiece = $derived(
     selectedPieceId ? (roomPlacements.find((p) => p.id === selectedPieceId) ?? null) : null,
@@ -282,6 +283,8 @@
         <div class="mt-0.5 text-[10px] text-ink-400">
           {#if room.built}
             T{room.tier} · {room.placements.length} pieces · {room.comfort.total} comfort
+          {:else if room.requiresHallTier > greatHallTier}
+            needs Great Hall T{room.requiresHallTier}
           {:else}
             not built
           {/if}
@@ -300,6 +303,11 @@
       <div class="mt-3 rounded-xl border border-ink-700 bg-ink-900/40 p-3">
         <p class="text-sm text-ink-200">{room.icon} {room.name}</p>
         <p class="mt-1 text-xs text-ink-400">{room.description}</p>
+        {#if room.requiresHallTier > greatHallTier}
+          <p class="mt-2 text-xs text-ember-300">
+            Needs Great Hall tier {room.requiresHallTier} (currently tier {greatHallTier}).
+          </p>
+        {/if}
         {#if room.shellItem}
           <p class="mt-2 text-xs text-ink-300">
             Needs 1 × {room.shellItem.replaceAll('_', ' ')} (you have {data.shellStock[
@@ -310,7 +318,10 @@
         <button
           type="button"
           class="btn btn-primary mt-2 w-full py-2 text-xs"
-          disabled={busy || !room.shellItem || (data.shellStock[room.shellItem] ?? 0) < 1}
+          disabled={busy ||
+            room.requiresHallTier > greatHallTier ||
+            !room.shellItem ||
+            (data.shellStock[room.shellItem] ?? 0) < 1}
           onclick={() => build(room.id)}
         >
           {busy ? 'Building…' : `Build ${room.name}`}
@@ -378,5 +389,16 @@
         onDiscard={discard}
       />
     {/if}
+  {/if}
+
+  {#if data.trophies.length}
+    <div class="mt-4 border-t border-ink-700 pt-3">
+      <p class="eyebrow text-ink-400">Trophy case</p>
+      <div class="mt-1.5 flex flex-wrap gap-1.5">
+        {#each data.trophies as t (t.item)}
+          <span class="chip" style={accentStyle(ACCENT.gold)}>{t.icon} {t.name}</span>
+        {/each}
+      </div>
+    </div>
   {/if}
 </section>

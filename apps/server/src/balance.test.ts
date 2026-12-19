@@ -148,7 +148,7 @@ test('crafting recipes vary in small counts instead of being all ones', () => {
       for (const c of list) {
         if (carpentry) {
           expect(c.count).toBeGreaterThan(0)
-          expect(c.count).toBeLessThanOrEqual(8)
+          expect(c.count).toBeLessThanOrEqual(14)
           continue
         }
         counts.add(c.count)

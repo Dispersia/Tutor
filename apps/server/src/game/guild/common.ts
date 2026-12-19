@@ -22,6 +22,15 @@ export interface SkillEffect {
     | 'delay'
     | 'barrier'
     | 'drain'
+    | 'heal'
+    | 'revive'
+    | 'buff'
+    | 'partyEvade'
+    | 'poison'
+    | 'steal'
+    | 'sleep'
+    | 'regen'
+    | 'execute'
   value: number
 }
 
@@ -36,8 +45,20 @@ export interface HeroSkillDef {
   effect?: SkillEffect
 }
 
-interface PassiveEffect {
-  kind: 'armourScaling' | 'secondWind' | 'crit' | 'questTravel' | 'weaknessDamage' | 'mpCost'
+export interface PassiveEffect {
+  kind:
+    | 'armourScaling'
+    | 'secondWind'
+    | 'crit'
+    | 'questTravel'
+    | 'weaknessDamage'
+    | 'mpCost'
+    | 'opportunist'
+    | 'treasure'
+    | 'healPotency'
+    | 'sanctuary'
+    | 'extraTurn'
+    | 'charisma'
   value: number
 }
 
@@ -66,7 +87,7 @@ export interface ClassDef {
   icon: string
   role: string
   stat: PrimaryStat
-  weaponTag: 'sword' | 'bow' | 'staff'
+  weaponTag: 'sword' | 'bow' | 'staff' | 'dagger' | 'mace' | 'lute'
   style: CombatStyle
   tags: string[]
   palette: string[]

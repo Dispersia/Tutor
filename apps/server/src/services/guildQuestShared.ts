@@ -6,10 +6,15 @@ import {
   QUEST_KIND_BY_ID,
   classOfHero,
   difficultyOf,
+  classOf,
+  defaultBuildFor,
+  partyPassiveEffects,
   partySynergy,
   successChance,
   type GuildClassId,
+  type HeroBuild,
   type QuestKind,
+  type SynergyEffects,
 } from '../game/guild'
 import { effectiveFame, guildRoomStates, totalComfort } from './guild'
 
@@ -33,6 +38,7 @@ export interface QuestRow {
   resolvedAt: number
   resultJson: string
   storyJson: string
+  feast: number
 }
 
 export function parseJson<T>(json: string, fallback: T): T {
@@ -62,8 +68,30 @@ export function heroAvgLevel(rows: { level: number }[]): number {
   return rows.reduce((n, r) => n + r.level, 0) / rows.length
 }
 
-export function heroClassIds(rows: { classId: string }[]): GuildClassId[] {
+function heroClassIds(rows: { classId: string }[]): GuildClassId[] {
   return rows.map((r) => classOfHero(r.classId).id)
+}
+
+function rowBuild(row: HeroRow): HeroBuild {
+  try {
+    const parsed = JSON.parse(row.talentsJson) as HeroBuild
+    if (Array.isArray(parsed.actives) && typeof parsed.passive === 'string') return parsed
+  } catch {}
+  return defaultBuildFor(classOf(row.classId).id)
+}
+
+export function mergedQuestEffects(rows: HeroRow[]): SynergyEffects {
+  const synergy = partySynergy(heroClassIds(rows)).effects
+  const passives = partyPassiveEffects(
+    rows.map((row) => ({ classId: classOf(row.classId).id, talents: rowBuild(row) })),
+  )
+  return {
+    ...synergy,
+    travelPct: (synergy.travelPct ?? 0) + passives.travelPct,
+    goldPct: (synergy.goldPct ?? 0) + passives.goldPct,
+    rareDropsPct: (synergy.rareDropsPct ?? 0) + passives.rareDropsPct,
+    famePct: (synergy.famePct ?? 0) + passives.famePct,
+  }
 }
 
 function chanceParty(db: Db, userId: UserId, row: Pick<QuestRow, 'party' | 'heroIdsJson'>) {
@@ -73,7 +101,7 @@ function chanceParty(db: Db, userId: UserId, row: Pick<QuestRow, 'party' | 'hero
     party: row.party === 'heroes' ? ('heroes' as const) : ('locals' as const),
     classIds: heroClassIds(heroRows),
     avgLevel: heroAvgLevel(heroRows),
-    effects: partySynergy(heroClassIds(heroRows)).effects,
+    effects: mergedQuestEffects(heroRows),
   }
 }
 
@@ -96,9 +124,12 @@ function chanceInput(
 export function chanceFor(
   db: Db,
   userId: UserId,
-  row: Pick<QuestRow, 'kind' | 'difficulty' | 'purse' | 'party' | 'heroIdsJson'>,
+  row: Pick<QuestRow, 'kind' | 'difficulty' | 'purse' | 'party' | 'heroIdsJson' | 'feast'>,
   _now: number,
 ): number {
   void _now
-  return successChance(chanceInput(db, userId, row))
+  const input = chanceInput(db, userId, row)
+  const base = successChance(input)
+  const feast = row.feast ? 0.08 : 0
+  return Math.min(input.party === 'heroes' ? 0.98 : 0.95, base + feast)
 }

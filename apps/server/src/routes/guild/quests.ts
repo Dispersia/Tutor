@@ -4,7 +4,7 @@ import { postQuest, questBoardView, settleGuildQuests } from '../../services'
 import type { PostQuestInput } from '../../services'
 import type { QuestDifficulty, QuestKind } from '../../game/guild'
 import type { App, AppEnv } from '../../context'
-import { jsonBody, num, oneOf, str, strArray } from '../body'
+import { bool, jsonBody, num, oneOf, str, strArray } from '../body'
 import { fail } from '../errors'
 
 export function registerGuildQuests(app: App) {
@@ -65,6 +65,7 @@ function draftFromFields(
     party: fields.party!,
     heroIds: heroIdsOf(body),
     purse: num(body, 'purse') ?? 0,
+    feast: bool(body, 'feast') ?? false,
     now,
   }
 }

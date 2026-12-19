@@ -36,7 +36,34 @@
     if (status === 'recovering') return 'recovering'
     return 'ready'
   }
+
+  function applyWeekly() {
+    onSelectBoss(board.weekly.bossId)
+    onContract(board.weekly.contractId)
+  }
 </script>
+
+<div class="mt-3 rounded-xl border border-gold-500/40 bg-gold-950/20 p-2.5 text-xs">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <span class="display text-ink-100">
+      📅 Weekly contract · {board.weekly.bossIcon}
+      {board.weekly.bossName} · {board.weekly.contractName}
+    </span>
+    <span class="text-[11px] text-ink-400">
+      Title: {board.weekly.title}
+      {#if board.weekly.bestTurns !== null}
+        · best {board.weekly.bestTurns} turns
+      {/if}
+    </span>
+  </div>
+  {#if !board.weekly.unlocked}
+    <p class="mt-1 text-[11px] text-ink-400">{board.weekly.lockReason}</p>
+  {:else}
+    <button type="button" class="btn btn-ghost mt-1.5 px-2 py-1 text-[11px]" onclick={applyWeekly}>
+      Set up weekly fight
+    </button>
+  {/if}
+</div>
 
 <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
   {#each board.bosses as boss (boss.id)}
@@ -57,7 +84,11 @@
       </span>
       <span class="block text-[11px] text-ink-400">{boss.regionName} · {boss.kills} kills</span>
       <span class="block text-[11px] text-ink-500">
-        {boss.unlocked ? `Weak to ${boss.weakTo} · ${boss.hp} HP` : boss.lockReason}
+        {boss.unlocked
+          ? board.scouted
+            ? `Weak to ${boss.weakTo} · ${boss.hp} HP`
+            : `Lv ${boss.level} · unscouted`
+          : boss.lockReason}
       </span>
     </button>
   {/each}
@@ -68,21 +99,27 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
       <span class="display text-sm text-ink-100">{selectedBoss.icon} {selectedBoss.name}</span>
       <span class="text-[11px] text-ink-400">
-        weak to {selectedBoss.weakTo} · {selectedBoss.hp} HP · {selectedBoss.xp} XP · drops
-        {itemLabel(selectedBoss.reagent)} + {itemLabel(selectedBoss.firstKillItem)} first kill
+        {#if board.scouted}
+          weak to {selectedBoss.weakTo} · {selectedBoss.hp} HP · {selectedBoss.xp} XP · drops
+          {itemLabel(selectedBoss.reagent)} + {itemLabel(selectedBoss.firstKillItem)} first kill
+        {:else}
+          Lv {selectedBoss.level} · build the Map Room to scout weaknesses, phases and drops
+        {/if}
       </span>
     </div>
     <p class="mt-1 text-[11px] text-ink-400">{selectedBoss.description}</p>
-    <div class="mt-1.5 flex flex-wrap gap-1 text-[10px] text-ink-400">
-      {#each selectedBoss.phases as phase (phase.at)}
-        <span class="chip" style={accentStyle(ACCENT.ember)}>
-          {Math.round(phase.at * 100)}%: {phase.name}
-        </span>
-      {/each}
-      {#each selectedBoss.moves as move (move.id)}
-        <span class="chip" style={accentStyle(ACCENT.ink)}>{move.name}</span>
-      {/each}
-    </div>
+    {#if board.scouted}
+      <div class="mt-1.5 flex flex-wrap gap-1 text-[10px] text-ink-400">
+        {#each selectedBoss.phases as phase (phase.at)}
+          <span class="chip" style={accentStyle(ACCENT.ember)}>
+            {Math.round(phase.at * 100)}%: {phase.name}
+          </span>
+        {/each}
+        {#each selectedBoss.moves as move (move.id)}
+          <span class="chip" style={accentStyle(ACCENT.ink)}>{move.name}</span>
+        {/each}
+      </div>
+    {/if}
   </div>
 
   <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">

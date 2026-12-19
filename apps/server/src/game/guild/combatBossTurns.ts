@@ -199,10 +199,27 @@ function applyBossMove(state: BossFightState, move: BossMoveDef, hooks: CombatHo
   })
 }
 
+function tickBossPoison(state: BossFightState): boolean {
+  const boss = state.boss
+  const turns = boss.poisonTurns ?? 0
+  if (turns <= 0 || boss.hp <= 0 || !(boss.poison > 0)) return false
+  boss.hp = Math.max(0, boss.hp - boss.poison)
+  boss.poisonTurns = turns - 1
+  addLog(state, {
+    actor: 'boss',
+    actorKind: 'boss',
+    name: boss.name,
+    text: `${boss.name} takes ${boss.poison} poison damage.`,
+    damage: boss.poison,
+  })
+  return boss.hp <= 0
+}
+
 function resolveBossTurn(state: BossFightState, hooks: CombatHooks): void {
   const boss = state.boss
   const move = pickMove(state, hooks)
   boss.at += ctbCost(boss)
+  if (tickBossPoison(state)) return
   if (stunnedTurn(state)) return
   if (boss.status.slow > 0) boss.status.slow -= 1
   applyBossMove(state, move, hooks)
@@ -215,6 +232,7 @@ export function advanceBossTurns(state: BossFightState, hooks: CombatHooks): Bos
     if (!actor || actor.isHero) break
     state.turnCount += 1
     resolveBossTurn(state, hooks)
+    applyPhases(state)
     checkOutcome(state)
     guard += 1
   }

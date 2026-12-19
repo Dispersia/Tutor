@@ -31,6 +31,7 @@ interface RoomDefDTO {
   startBuilt: boolean
   shellItem?: string
   tierUpShell?: string
+  requiresHallTier: number
   maxTier: number
   theme: string
 }
@@ -57,6 +58,7 @@ export interface RoomViewDTO {
   built: boolean
   tier: number
   maxTier: number
+  requiresHallTier: number
   shellItem?: string
   tierUpShell?: string
   placements: GuildPlacement[]
@@ -87,6 +89,7 @@ export interface GuildHallDTO {
   rooms: RoomViewDTO[]
   catalog: { rooms: RoomDefDTO[]; furniture: FurnitureDefDTO[]; swatches: string[] }
   digest: GuildDigestDTO
+  trophies: { item: string; name: string; icon: string; bossId: string }[]
 }
 
 interface HeroSkillDTO {
@@ -145,6 +148,7 @@ export interface HeroDTO {
   personality: string
   palette: string
   level: number
+  levelCap: number
   xp: number
   xpForNext: number
   active: boolean
@@ -216,6 +220,7 @@ export interface QuestViewDTO {
   difficulty: number
   durationMs: number
   purse: number
+  feast: boolean
   party: 'locals' | 'heroes'
   heroIds: string[]
   heroNames: string[]
@@ -266,6 +271,8 @@ export interface QuestsDTO {
   active: QuestViewDTO[]
   recent: QuestViewDTO[]
   comfortBonus: number
+  feastAvailable: boolean
+  feastCost: number
 }
 
 export interface GuildView extends GuildHallDTO {

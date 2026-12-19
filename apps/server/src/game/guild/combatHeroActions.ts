@@ -1,23 +1,19 @@
 import { classOf } from './classes.data'
 import {
   addLog,
-  aliveHeroes,
   ctbCost,
   heroPower,
+  lowestAlly,
   mpCostFor,
   nextActor,
+  passiveValue,
   rollDamage,
   weakBonusFor,
   type CombatHooks,
 } from './combatCore'
 import { advanceBossTurns, applyPhases, checkOutcome } from './combatBossTurns'
-import type {
-  BossFightState,
-  HeroActionChoice,
-  HeroCombatant,
-  HeroSkillDef,
-  SkillEffect,
-} from './types'
+import { applyEncore, applySkillEffect, isDebuffed, tickSanctuaryAndRegen } from './combatEffects'
+import type { BossFightState, HeroActionChoice, HeroCombatant, HeroSkillDef } from './types'
 
 function readySkills(state: BossFightState, hero: HeroCombatant): HeroSkillDef[] {
   const classDef = classOf(hero.classId)
@@ -27,66 +23,74 @@ function readySkills(state: BossFightState, hero: HeroCombatant): HeroSkillDef[]
     .filter((s) => (hero.cooldowns[s.id] ?? 0) <= 0 && hero.mp >= mpCostFor(hero, s.mpCost))
 }
 
-function lowestAlly(state: BossFightState): { hero: HeroCombatant; ratio: number } | undefined {
-  const alive = aliveHeroes(state)
-  if (!alive.length) return undefined
-  const hero = alive.reduce((worst, h) => (h.hp / h.maxHp < worst.hp / worst.maxHp ? h : worst))
-  return { hero, ratio: hero.hp / hero.maxHp }
-}
-
 function findEffect(skills: HeroSkillDef[], kind: string): HeroSkillDef | undefined {
   return skills.find((s) => s.effect?.kind === kind && s.power >= 0)
 }
 
-function pickReadySkill(hero: HeroCombatant, skills: HeroSkillDef[]): HeroSkillDef | undefined {
+function pickReadySkill(skills: HeroSkillDef[]): HeroSkillDef | undefined {
   return (
     findEffect(skills, 'partyShield') ??
-    findEffect(skills, 'stun') ??
-    findEffect(skills, 'snare') ??
-    findEffect(skills, 'delay') ??
+    findEffect(skills, 'buff') ??
+    findEffect(skills, 'partyEvade') ??
+    findEffect(skills, 'poison') ??
+    findEffect(skills, 'steal') ??
     findEffect(skills, 'highCrit') ??
     findEffect(skills, 'weakness') ??
+    findEffect(skills, 'execute') ??
+    findEffect(skills, 'regen') ??
     skills.find((s) => s.power > 0 && s.effect?.kind !== 'taunt') ??
     skills[0]
   )
 }
 
-function lowAllySkill(skills: HeroSkillDef[], state: BossFightState) {
+function lowPrioritySkill(
+  state: BossFightState,
+  hero: HeroCombatant,
+  skills: HeroSkillDef[],
+): HeroSkillDef | undefined {
+  const revive = findEffect(skills, 'revive')
+  if (revive && !hero.reviveUsed && state.heroes.some((h) => h.hp <= 0)) return revive
   const low = lowestAlly(state)
-  if (!low) return { low: undefined, skill: undefined }
-  const shield = skills.find(
-    (s) => s.effect?.kind === 'partyShield' || s.effect?.kind === 'barrier',
+  if (!low || low.ratio >= 0.6) return undefined
+  return (
+    findEffect(skills, 'heal') ??
+    skills.find((s) => s.effect?.kind === 'partyShield' || s.effect?.kind === 'barrier')
   )
-  return { low, skill: low.ratio < 0.5 && shield ? shield : undefined }
 }
 
 function controlSkill(skills: HeroSkillDef[], state: BossFightState): HeroSkillDef | undefined {
-  const stun = findEffect(skills, 'stun')
+  const stun = skills.find((s) => s.effect?.kind === 'stun' || s.effect?.kind === 'sleep')
   if (stun && state.boss.status.stun <= 0) return stun
   const slow = skills.find((s) => s.effect?.kind === 'snare' || s.effect?.kind === 'delay')
   if (slow && state.boss.status.slow <= 0 && state.boss.status.stun <= 0) return slow
   return undefined
 }
 
+function evasiveSkill(hero: HeroCombatant, skills: HeroSkillDef[]): HeroSkillDef | undefined {
+  const evade = findEffect(skills, 'evade')
+  if (evade && hero.hp / hero.maxHp < 0.55 && hero.status.evade === 0) return evade
+  const drain = findEffect(skills, 'drain')
+  if (drain && hero.mp / hero.maxMp < 0.35) return drain
+  return undefined
+}
+
+function tauntSkill(state: BossFightState, hero: HeroCombatant, skills: HeroSkillDef[]) {
+  const taunt = findEffect(skills, 'taunt')
+  const low = lowestAlly(state)
+  if (!taunt || hero.status.taunt > 0 || !low || low.hero.heroId === hero.heroId) return undefined
+  return low.ratio < 0.7 ? taunt : undefined
+}
+
 function chooseSkill(state: BossFightState, hero: HeroCombatant): HeroSkillDef | undefined {
   const skills = readySkills(state, hero)
   if (!skills.length) return undefined
-  const first = lowAllySkill(skills, state)
-  if (first.skill) return first.skill
-  const evade = skills.find((s) => s.effect?.kind === 'evade')
-  if (evade && hero.hp / hero.maxHp < 0.55 && hero.status.evade === 0) return evade
-  const drain = skills.find((s) => s.effect?.kind === 'drain')
-  if (drain && hero.mp / hero.maxMp < 0.35) return drain
-  const taunt = skills.find((s) => s.effect?.kind === 'taunt')
-  if (
-    taunt &&
-    hero.status.taunt === 0 &&
-    first.low &&
-    first.low.hero.heroId !== hero.heroId &&
-    first.low.ratio < 0.7
+  return (
+    lowPrioritySkill(state, hero, skills) ??
+    evasiveSkill(hero, skills) ??
+    tauntSkill(state, hero, skills) ??
+    controlSkill(skills, state) ??
+    pickReadySkill(skills)
   )
-    return taunt
-  return controlSkill(skills, state) ?? pickReadySkill(hero, skills)
 }
 
 function actionTarget(
@@ -97,7 +101,10 @@ function actionTarget(
   if (!skill) return bossName
   const kind = skill.effect?.kind
   if (kind === 'taunt' || kind === 'evade' || kind === 'barrier') return hero.name
-  if (kind === 'partyShield') return 'the party'
+  if (kind === 'partyShield' || kind === 'buff' || kind === 'partyEvade' || kind === 'regen') {
+    return 'the party'
+  }
+  if (kind === 'heal' || kind === 'revive') return 'an ally'
   return bossName
 }
 
@@ -121,45 +128,20 @@ export function chooseHeroAction(state: BossFightState, hero: HeroCombatant): He
   }
 }
 
-function applyControl(state: BossFightState, hero: HeroCombatant, effect: SkillEffect): void {
-  const boss = state.boss
-  if (effect.kind === 'stun') boss.status.stun = Math.max(boss.status.stun, effect.value)
-  if (effect.kind === 'armourShred')
-    boss.status.armourShred = Math.min(0.75, boss.status.armourShred + effect.value)
-  if (effect.kind === 'taunt') hero.status.taunt = Math.max(hero.status.taunt, effect.value)
-  if (effect.kind === 'evade') hero.status.evade = Math.max(hero.status.evade, effect.value)
-}
-
-function applySupport(
-  state: BossFightState,
-  hero: HeroCombatant,
-  skill: HeroSkillDef,
-  effect: SkillEffect,
-): void {
-  if (effect.kind === 'barrier')
-    hero.status.shield += effect.value + Math.round(hero.spell * skill.power)
-  if (effect.kind === 'partyShield') {
-    const shield = effect.value + Math.round(heroPower(hero) * skill.power)
-    for (const ally of aliveHeroes(state)) ally.status.shield += shield
-  }
-  if (effect.kind === 'snare' || effect.kind === 'delay') {
-    state.boss.at += ctbCost(state.boss) * effect.value
-    state.boss.status.slow = Math.max(state.boss.status.slow, 2)
-  }
-  if (effect.kind === 'drain') hero.mp = Math.min(hero.maxMp, hero.mp + effect.value)
-}
-
-function applySkillEffect(state: BossFightState, hero: HeroCombatant, skill: HeroSkillDef): void {
-  const effect = skill.effect
-  if (!effect) return
-  applyControl(state, hero, effect)
-  applySupport(state, hero, skill, effect)
-}
-
 interface HitResult {
   damage: number
   crit: boolean
   weak: boolean
+}
+
+function debuffMultiplier(
+  state: BossFightState,
+  hero: HeroCombatant,
+  skill: HeroSkillDef | undefined,
+): number {
+  if (!isDebuffed(state.boss)) return 1
+  const execute = skill?.effect?.kind === 'execute' ? 1 + skill.effect.value : 1
+  return execute * (1 + passiveValue(hero, 'opportunist'))
 }
 
 function hitParams(
@@ -172,7 +154,7 @@ function hitParams(
   const extraWeak = skill?.effect?.kind === 'weakness' ? skill.effect.value : 0
   return {
     power: heroPower(hero),
-    skillPower: skill?.power ?? 1,
+    skillPower: (skill?.power ?? 1) * debuffMultiplier(state, hero, skill),
     boss: state.boss,
     crit: hero.crit,
     critBonus,
@@ -207,6 +189,7 @@ function strikeBoss(
   skill: HeroSkillDef | undefined,
   hooks: CombatHooks,
 ): HitResult {
+  if (skill && skill.power <= 0) return { damage: 0, crit: false, weak: false }
   const hit = rollHits(state, hero, skill, hooks)
   state.boss.hp = Math.max(0, state.boss.hp - hit.damage)
   if (hero.lifesteal > 0)
@@ -249,6 +232,12 @@ function fireCombo(state: BossFightState, hero: HeroCombatant, hooks: CombatHook
   logCombo(state, hero, triad.comboName, roll)
 }
 
+function hitText(hero: HeroCombatant, choice: HeroActionChoice, hit: HitResult): string {
+  return hit.damage > 0
+    ? `${hero.name} uses ${choice.name} for ${hit.damage} damage.`
+    : `${hero.name} uses ${choice.name}.`
+}
+
 function logHeroHit(
   state: BossFightState,
   hero: HeroCombatant,
@@ -259,23 +248,13 @@ function logHeroHit(
     actor: hero.heroId,
     actorKind: 'hero',
     name: hero.name,
-    text: `${hero.name} uses ${choice.name} for ${hit.damage} damage.`,
+    text: hitText(hero, choice, hit),
     damage: hit.damage,
     crit: hit.crit,
     weak: hit.weak,
     correct: true,
     turnName: choice.name,
   })
-}
-
-function paySkill(
-  state: BossFightState,
-  hero: HeroCombatant,
-  skill: HeroSkillDef,
-  cost: number,
-): void {
-  hero.mp = Math.max(0, hero.mp - cost)
-  applySkillEffect(state, hero, skill)
 }
 
 function tickCooldowns(hero: HeroCombatant): void {
@@ -295,7 +274,10 @@ function executeHeroAction(state: BossFightState, hero: HeroCombatant, hooks: Co
   const choice = chooseHeroAction(state, hero)
   const classDef = classOf(hero.classId)
   const skill = choice.skillId ? classDef.actives.find((s) => s.id === choice.skillId) : undefined
-  if (skill) paySkill(state, hero, skill, choice.mpCost)
+  if (skill) {
+    hero.mp = Math.max(0, hero.mp - choice.mpCost)
+    applySkillEffect(state, hero, skill)
+  }
   const hit = strikeBoss(state, hero, skill, hooks)
   logHeroHit(state, hero, choice, hit)
   if (!skill) state.combo = Math.min(3, state.combo + 1)
@@ -315,6 +297,18 @@ function fumbleTurn(state: BossFightState, hero: HeroCombatant): void {
   })
 }
 
+function afterHeroTurn(
+  state: BossFightState,
+  hero: HeroCombatant,
+  correct: boolean,
+  hooks: CombatHooks,
+): void {
+  if (state.outcome !== 'ongoing') return
+  tickSanctuaryAndRegen(state)
+  if (correct) applyEncore(state, hero, hooks)
+  advanceBossTurns(state, hooks)
+}
+
 export function resolveHeroTurn(
   state: BossFightState,
   correct: boolean,
@@ -330,6 +324,6 @@ export function resolveHeroTurn(
   state.turnCount += 1
   applyPhases(state)
   checkOutcome(state)
-  if (state.outcome === 'ongoing') advanceBossTurns(state, hooks)
+  afterHeroTurn(state, hero, correct, hooks)
   return state
 }
