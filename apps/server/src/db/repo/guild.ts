@@ -1,7 +1,7 @@
 import type { UserId } from '../../ids'
 import { and, asc, eq, lte } from 'drizzle-orm'
 import type { Db } from '../client'
-import { guildLog, guildRooms, guildState } from '../schema'
+import { guildLog, guildMap, guildState } from '../schema'
 import { newId, now } from './helpers'
 
 export function getGuildState(db: Db, userId: UserId) {
@@ -37,57 +37,15 @@ export function setGuildDigestSeen(db: Db, userId: UserId, at: number): void {
     .run()
 }
 
-export function listGuildRooms(db: Db, userId: UserId) {
-  return db
-    .select()
-    .from(guildRooms)
-    .where(eq(guildRooms.userId, userId))
-    .orderBy(asc(guildRooms.roomId))
-    .all()
+export function getGuildMap(db: Db, userId: UserId) {
+  return db.select().from(guildMap).where(eq(guildMap.userId, userId)).get()
 }
 
-export function addGuildRoom(
-  db: Db,
-  userId: UserId,
-  roomId: string,
-  opts: { built?: boolean; tier?: number } = {},
-): void {
-  db.insert(guildRooms)
-    .values({
-      userId,
-      roomId,
-      built: opts.built ? 1 : 0,
-      tier: opts.tier ?? 1,
-      layoutJson: '[]',
-      updatedAt: now(),
-    })
-    .onConflictDoNothing()
-    .run()
-}
-
-export function setGuildRoomBuilt(db: Db, userId: UserId, roomId: string, built: boolean): void {
-  db.update(guildRooms)
-    .set({ built: built ? 1 : 0, updatedAt: now() })
-    .where(and(eq(guildRooms.userId, userId), eq(guildRooms.roomId, roomId)))
-    .run()
-}
-
-export function setGuildRoomTier(db: Db, userId: UserId, roomId: string, tier: number): void {
-  db.update(guildRooms)
-    .set({ tier: Math.max(1, Math.round(tier)), updatedAt: now() })
-    .where(and(eq(guildRooms.userId, userId), eq(guildRooms.roomId, roomId)))
-    .run()
-}
-
-export function setGuildRoomLayout(
-  db: Db,
-  userId: UserId,
-  roomId: string,
-  layoutJson: string,
-): void {
-  db.update(guildRooms)
-    .set({ layoutJson, updatedAt: now() })
-    .where(and(eq(guildRooms.userId, userId), eq(guildRooms.roomId, roomId)))
+export function saveGuildMap(db: Db, userId: UserId, mapJson: string): void {
+  const at = now()
+  db.insert(guildMap)
+    .values({ userId, mapJson, updatedAt: at })
+    .onConflictDoUpdate({ target: guildMap.userId, set: { mapJson, updatedAt: at } })
     .run()
 }
 

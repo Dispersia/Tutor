@@ -33,7 +33,7 @@ import {
   type TavernOffer,
 } from '../game/guild'
 import { userDay } from './clock'
-import { ensureGuild, guildRoomStates } from './guild'
+import { ensureGuild, roomBuilt } from './guild'
 import { heroGearPieces, heroGearViews } from './guildHeroGear'
 import { consumeItems } from './items'
 
@@ -71,13 +71,15 @@ export function heroOnQuestIds(db: Db, userId: UserId, now: number): Set<HeroId>
 }
 
 export function heroLevelCap(db: Db, userId: UserId): number {
-  const room = guildRoomStates(db, userId).find((r) => r.def.id === 'training_yard')
-  return room?.built ? heroLevelCapForTraining(room.tier) : 10
+  return roomBuilt(db, userId, 'training_yard') ? heroLevelCapForTraining(1) : 10
 }
 
 function trainingXpMult(db: Db, userId: UserId): number {
-  const room = guildRoomStates(db, userId).find((r) => r.def.id === 'training_yard')
-  return room?.built ? 1 + room.tier * 0.1 : 1
+  return roomBuilt(db, userId, 'training_yard') ? 1.1 : 1
+}
+
+function heroRosterCap(db: Db, userId: UserId): number {
+  return roomBuilt(db, userId, 'tavern') ? 4 : 3
 }
 
 export function heroInputOf(db: Db, userId: UserId, row: HeroRow): HeroInput {
@@ -234,7 +236,7 @@ export function tavernView(db: Db, userId: UserId, now = Date.now()) {
   return {
     day,
     coins,
-    rosterCap: 3,
+    rosterCap: heroRosterCap(db, userId),
     activeCount: rows.filter((r) => r.active === 1).length,
     rosterCount: rows.length,
     offers,
@@ -288,7 +290,7 @@ function recruitTx(db: Db, bus: EventBus, userId: UserId, offerId: string, now: 
   if ('error' in check) return { ok: false as const, error: check.error! }
   const { offer, rows, cost } = check
   if (cost > 0) consumeItems(db, bus, userId, [{ item: 'coins', count: cost }])
-  const active = rows.filter((r) => r.active === 1).length < 3
+  const active = rows.filter((r) => r.active === 1).length < heroRosterCap(db, userId)
   const { heroId, classDef } = insertRecruit(db, userId, offer, active)
   announceRecruit(db, bus, userId, {
     offer,

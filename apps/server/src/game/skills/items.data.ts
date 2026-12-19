@@ -1154,6 +1154,9 @@ export const ITEMS: ItemDef[] = [
       buff: { kind: 'power', value: 0.4 },
     },
   ),
+  item('reception_desk', 'Reception desk', '🛎️', 'other', 'A desk for the guild receptionist.', {
+    value: 28,
+  }),
   item('oak_table', 'Oak table', '🪵', 'other', 'A sturdy table for the hall.', { value: 30 }),
   item('long_table', 'Long table', '🍽️', 'other', 'A long table seats more quests.', { value: 55 }),
   item('wooden_chair', 'Wooden chair', '🪑', 'other', 'A simple chair.', { value: 18 }),
@@ -1169,10 +1172,6 @@ export const ITEMS: ItemDef[] = [
   item('bard_bench', 'Bard bench', '🎵', 'other', 'A bench for ballads.', { value: 38 }),
   item('quest_map_table', 'Quest map table', '🗺️', 'other', 'A table for planning quests.', {
     value: 52,
-  }),
-  item('tavern_shell', 'Tavern shell', '🏠', 'other', 'Raise the tavern room.', { value: 120 }),
-  item('hall_wing_shell', 'Hall wing shell', '🏛️', 'other', 'Expand the great hall.', {
-    value: 160,
   }),
   item('boss_core', 'Boss core', '💠', 'refined', 'A boss reagent for high-tier enchants.'),
   item('slime_crown', 'Slime crown', '👑', 'equipment', 'A crown from the slime king.', {
@@ -1260,19 +1259,6 @@ export const ITEMS: ItemDef[] = [
   item('trophy_skeleton', 'Skeleton trophy', '🏆', 'other', 'Proof the vault champion fell.'),
   item('trophy_imp', 'Imp trophy', '🏆', 'other', 'Proof the cinder imp fell.'),
   item('trophy_dragon', 'Dragon trophy', '🏆', 'other', 'Proof the green dragon fell.'),
-  item('kitchen_shell', 'Kitchen shell', '🍳', 'other', 'Raise the kitchen room.', { value: 120 }),
-  item('vault_shell', 'Vault shell', '🏦', 'other', 'Raise the vault room.', { value: 140 }),
-  item('training_yard_shell', 'Training yard shell', '🥊', 'other', 'Raise the training yard.', {
-    value: 160,
-  }),
-  item('map_room_shell', 'Map room shell', '🗺️', 'other', 'Raise the map room.', { value: 180 }),
-  item('trophy_hall_shell', 'Trophy hall shell', '🏆', 'other', 'Raise the trophy hall.', {
-    value: 220,
-  }),
-  item('boss_gate_shell', 'Boss gate shell', '💀', 'other', 'Raise the boss gate.', { value: 260 }),
-  item('room_tier_shell', 'Room wing shell', '🏠', 'other', 'Expand any room one tier.', {
-    value: 150,
-  }),
 
   ...BANDS.filter((b) => b.line === 'plate').flatMap((b) =>
     TOOLS.map((t) => toolItem(b.id, b.name, b.tier, t)),

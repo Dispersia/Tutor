@@ -24,15 +24,7 @@ import {
   type QuestReward,
   type QuestStory,
 } from '../game/guild'
-import {
-  addFame,
-  ensureGuild,
-  guildRoomStates,
-  parseFlags,
-  roomBuilt,
-  saveFlags,
-  totalComfort,
-} from './guild'
+import { addFame, ensureGuild, mapComfort, parseFlags, roomBuilt, saveFlags } from './guild'
 import { awardHeroXp } from './guildHeroes'
 import {
   chanceFor,
@@ -67,7 +59,9 @@ function rewardContext(ctx: SettleCtx, row: QuestRow) {
   const region = REGION_BY_ID.get(row.region) ?? REGIONS[0]!
   const heroes =
     row.party === 'heroes' ? questHeroRows(ctx.db, ctx.userId, parseHeroIds(row.heroIdsJson)) : []
-  return { region, heroes, effects: mergedQuestEffects(heroes) }
+  const effects = mergedQuestEffects(heroes)
+  if (roomBuilt(ctx.db, ctx.userId, 'shop')) effects.goldPct = (effects.goldPct ?? 0) + 0.1
+  return { region, heroes, effects }
 }
 
 function rewardStatic(
@@ -93,7 +87,7 @@ function rewardQuantity(
   difficulty: ReturnType<typeof difficultyOf>,
   mult: number,
 ): number {
-  const comfort = totalComfort(guildRoomStates(ctx.db, ctx.userId))
+  const comfort = mapComfort(ctx.db, ctx.userId)
   const baseQty = baseQuantity(difficulty, mult, Math.floor(comfort.total / 12))
   const feastMult = row.feast === 1 ? 1.2 : 1
   const vault = roomBuilt(ctx.db, ctx.userId, 'vault') ? 1 : 0
@@ -125,7 +119,10 @@ function settleHeroXp(ctx: SettleCtx, xp: number, heroes: HeroRow[]): string[] {
   for (const hero of heroes) {
     const res = awardHeroXp(ctx.db, ctx.bus, ctx.userId, hero.id, xp)
     if (res?.levelUp) ups.push(`${res.name} reached level ${res.level}`)
-    saveHero(ctx.db, ctx.userId, hero.id, { recoveryEndsAt: ctx.now + QUEST_RECOVERY_MS })
+    const recovery = roomBuilt(ctx.db, ctx.userId, 'tavern')
+      ? QUEST_RECOVERY_MS * 0.75
+      : QUEST_RECOVERY_MS
+    saveHero(ctx.db, ctx.userId, hero.id, { recoveryEndsAt: ctx.now + recovery })
   }
   return ups
 }

@@ -14,15 +14,7 @@ import {
   type QuestReward,
   type QuestStory,
 } from '../game/guild'
-import {
-  effectiveFame,
-  ensureGuild,
-  guildRoomStates,
-  parseFlags,
-  roomBuilt,
-  roomTier,
-  totalComfort,
-} from './guild'
+import { effectiveFame, ensureGuild, mapComfort, parseFlags, roomBuilt } from './guild'
 import { settleGuildQuests } from './guildQuestSettle'
 import {
   chanceFor,
@@ -106,7 +98,7 @@ function recentRows(rows: ReturnType<typeof listGuildQuests>) {
 
 function boardMeta(db: Db, userId: UserId) {
   const state = getGuildState(db, userId)!
-  const comfort = totalComfort(guildRoomStates(db, userId))
+  const comfort = mapComfort(db, userId)
   return {
     comfort,
     flags: parseFlags(state.flagsJson),
@@ -115,7 +107,7 @@ function boardMeta(db: Db, userId: UserId) {
 }
 
 function boardSlots(db: Db, userId: UserId): number {
-  return roomTier(db, userId, 'quest_board') >= 2 ? 5 : 2
+  return roomBuilt(db, userId, 'quest_board') ? 5 : 2
 }
 
 function recentViews(

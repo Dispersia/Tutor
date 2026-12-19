@@ -25,25 +25,28 @@ import {
 import { ITEM_BY_ID, ACTIONS } from './game/skills'
 import { statsOf } from './game/gear'
 import {
+  addMapRoom,
   bossBoardView,
-  buildRoom,
+  buildMapEdge,
+  buildMapFloor,
   equipHeroGear,
   hallView,
+  heroLevelCap,
+  placeMapFurniture,
   postQuest,
   questBoardView,
+  recordWeeklyClear,
   recruitHero,
+  removeMapFurniture,
   resolveBossHit,
   restHeroes,
-  saveRoomLayout,
   setHeroActiveState,
   setHeroTalentsState,
   settleGuildQuests,
   startBossFight,
   tavernView,
-  upgradeRoom,
+  updateMapFurniture,
   weeklyContract,
-  recordWeeklyClear,
-  heroLevelCap,
 } from './services'
 
 function setup() {
@@ -64,7 +67,42 @@ function recruitParty(db: Db, bus: EventBus, userId: UserId): HeroId[] {
   })
 }
 
-test('carpentry has planks, 12 furniture recipes and 2 room shells', () => {
+function buildActiveRoom(
+  db: Db,
+  bus: EventBus,
+  userId: UserId,
+  req: {
+    typeId: string
+    x: number
+    y: number
+    door: { orientation: 'h' | 'v'; x: number; y: number }
+  },
+) {
+  const { typeId, x, y, door } = req
+  addItems(db, userId, 'plank', 200)
+  const room = addMapRoom(db, bus, userId, { typeId, x, y, w: 3, h: 3 })
+  expect(room.ok).toBe(true)
+  if (!room.ok) throw new Error(room.error)
+  for (let cy = y; cy < y + 3; cy++) {
+    for (let cx = x; cx < x + 3; cx++) {
+      expect(buildMapFloor(db, bus, userId, cx, cy).ok).toBe(true)
+    }
+  }
+  const edges: { orientation: 'h' | 'v'; x: number; y: number }[] = []
+  for (let cx = x; cx < x + 3; cx++) {
+    edges.push({ orientation: 'h', x: cx, y }, { orientation: 'h', x: cx, y: y + 3 })
+  }
+  for (let cy = y; cy < y + 3; cy++) {
+    edges.push({ orientation: 'v', x, y: cy }, { orientation: 'v', x: x + 3, y: cy })
+  }
+  for (const edge of edges) {
+    const isDoor = edge.orientation === door.orientation && edge.x === door.x && edge.y === door.y
+    expect(buildMapEdge(db, bus, userId, { ...edge, kind: isDoor ? 'door' : 'wall' }).ok).toBe(true)
+  }
+  return room.roomId
+}
+
+test('carpentry has planks, 13 furniture recipes and no room shells', () => {
   expect(CLASSES.map((c) => c.id)).toEqual([
     'vanguard',
     'ranger',
@@ -76,56 +114,113 @@ test('carpentry has planks, 12 furniture recipes and 2 room shells', () => {
   expect(CLASSES.every((c) => c.actives.length === 4 && c.passives.length === 2)).toBe(true)
   expect(CLASSES.every((c) => !validateBuild(c, c.defaultBuild))).toBe(true)
   expect(ITEM_BY_ID.get('plank')?.name).toBe('Plank')
-  expect(ITEM_BY_ID.get('tavern_shell')?.name).toBe('Tavern shell')
+  expect(ITEM_BY_ID.get('reception_desk')?.name).toBe('Reception desk')
   expect(ITEM_BY_ID.get('boss_core')?.name).toBe('Boss core')
   const carpentry = ACTIONS.filter((a) => a.skillId === 'carpentry')
   expect(carpentry.find((a) => a.id === 'saw-planks')?.choices?.length).toBe(4)
-  expect(carpentry.find((a) => a.id === 'carve-furniture')?.choices?.length).toBe(12)
-  expect(carpentry.find((a) => a.id === 'build-room-shell')?.choices?.length).toBe(9)
+  expect(carpentry.find((a) => a.id === 'carve-furniture')?.choices?.length).toBe(13)
+  expect(carpentry.find((a) => a.id === 'build-room-shell')).toBeUndefined()
   expect(statsOf(ITEM_BY_ID.get('oak_table')!).strength).toBe(0)
 })
 
-test('hall starts with Great Hall and Quest Board; tavern needs a shell to build', () => {
-  const { db, bus, user, sqlite } = setup()
+test('the guild map starts as a 3x3 reception room with a door and desk', () => {
+  const { db, user, sqlite } = setup()
   const initial = hallView(db, user.id)
-  expect(initial.rooms.find((r) => r.id === 'great_hall')?.built).toBe(true)
-  expect(initial.rooms.find((r) => r.id === 'quest_board')?.built).toBe(true)
-  expect(initial.rooms.find((r) => r.id === 'tavern')?.built).toBe(false)
-  expect(buildRoom(db, bus, user.id, 'tavern').ok).toBe(false)
-
-  addItems(db, user.id, 'tavern_shell', 1)
-  expect(buildRoom(db, bus, user.id, 'tavern').ok).toBe(true)
-  expect(hallView(db, user.id).rooms.find((r) => r.id === 'tavern')?.built).toBe(true)
-  expect(getItemCount(db, user.id, 'tavern_shell')).toBe(0)
-
-  addItems(db, user.id, 'hall_wing_shell', 1)
-  expect(upgradeRoom(db, bus, user.id, 'great_hall').ok).toBe(true)
-  expect(hallView(db, user.id).rooms.find((r) => r.id === 'great_hall')?.tier).toBe(2)
+  expect(initial.map.width).toBe(12)
+  expect(initial.map.height).toBe(10)
+  expect(initial.map.rooms.length).toBe(1)
+  const main = initial.map.rooms[0]!
+  expect(main.typeId).toBe('great_hall')
+  expect(main.name).toBe('Reception')
+  expect(main.active).toBe(true)
+  expect(main.w).toBe(3)
+  expect(main.h).toBe(3)
+  expect(main.floors).toEqual({ total: 9, placed: 9 })
+  expect(main.edges).toEqual({ total: 12, placed: 12 })
+  expect(Object.values(initial.map.edges)).toContain('door')
+  expect(initial.map.furniture.some((p) => p.itemId === 'reception_desk')).toBe(true)
+  expect(getItemCount(db, user.id, 'reception_desk')).toBe(1)
   sqlite.close()
 })
 
-test('room layouts validate ownership, bounds and overlap and raise comfort', () => {
+test('map rooms need floors, walls and a linked door to become active', () => {
+  const { db, bus, user, sqlite } = setup()
+  addItems(db, user.id, 'plank', 100)
+  const added = addMapRoom(db, bus, user.id, { typeId: 'kitchen', x: 7, y: 3, w: 3, h: 3 })
+  expect(added.ok).toBe(true)
+  for (let y = 3; y < 6; y++) {
+    for (let x = 7; x < 10; x++) expect(buildMapFloor(db, bus, user.id, x, y).ok).toBe(true)
+  }
+  const before = hallView(db, user.id).map.rooms.find((r) => r.typeId === 'kitchen')!
+  expect(before.active).toBe(false)
+  for (let y = 3; y < 6; y++) {
+    expect(
+      buildMapEdge(db, bus, user.id, { orientation: 'v', x: 7, y, kind: y === 4 ? 'door' : 'wall' })
+        .ok,
+    ).toBe(true)
+    expect(buildMapEdge(db, bus, user.id, { orientation: 'v', x: 10, y, kind: 'wall' }).ok).toBe(
+      true,
+    )
+  }
+  for (let x = 7; x < 10; x++) {
+    expect(buildMapEdge(db, bus, user.id, { orientation: 'h', x, y: 3, kind: 'wall' }).ok).toBe(
+      true,
+    )
+    expect(buildMapEdge(db, bus, user.id, { orientation: 'h', x, y: 6, kind: 'wall' }).ok).toBe(
+      true,
+    )
+  }
+  const after = hallView(db, user.id)
+  expect(after.map.rooms.find((r) => r.typeId === 'kitchen')?.active).toBe(true)
+  expect(after.map.rooms.find((r) => r.typeId === 'great_hall')?.active).toBe(true)
+
+  addItems(db, user.id, 'plank', 100)
+  addMapRoom(db, bus, user.id, { typeId: 'shop', x: 4, y: 0, w: 3, h: 3 })
+  expect(buildMapEdge(db, bus, user.id, { orientation: 'h', x: 5, y: 3, kind: 'door' }).ok).toBe(
+    true,
+  )
+  const unfinished = hallView(db, user.id)
+  expect(unfinished.map.rooms.find((r) => r.typeId === 'shop')?.active).toBe(false)
+  expect(unfinished.map.rooms.find((r) => r.typeId === 'great_hall')?.active).toBe(true)
+  sqlite.close()
+})
+
+test('furniture placement validates ownership, floors and overlap and raises comfort', () => {
   const { db, user, sqlite } = setup()
   addItems(db, user.id, 'oak_table', 1)
-  const placement = {
-    id: 't1',
+  const placed = placeMapFurniture(db, user.id, {
     itemId: 'oak_table',
+    x: 4,
+    y: 3,
+    rotation: 0,
+    flipped: false,
+    swatch: '#c98a5e',
+  })
+  expect(placed.ok).toBe(true)
+  expect(hallView(db, user.id).comfort.total).toBeGreaterThan(7)
+  expect(
+    placeMapFurniture(db, user.id, {
+      itemId: 'oak_table',
+      x: 4,
+      y: 4,
+      rotation: 0,
+      flipped: false,
+      swatch: '#c98a5e',
+    }).ok,
+  ).toBe(false)
+  if (!placed.ok) return
+  expect(updateMapFurniture(db, user.id, { id: placed.id, x: 99 }).ok).toBe(false)
+  expect(updateMapFurniture(db, user.id, { id: placed.id, rotation: 90 }).ok).toBe(true)
+  const placedOutside = placeMapFurniture(db, user.id, {
+    itemId: 'reception_desk',
     x: 0,
     y: 0,
     rotation: 0,
     flipped: false,
     swatch: '#c98a5e',
-  }
-  expect(saveRoomLayout(db, user.id, 'quest_board', [placement]).ok).toBe(true)
-  expect(hallView(db, user.id).comfort.total).toBeGreaterThan(0)
-
-  const two = [placement, { ...placement, id: 't2', x: 4 }]
-  expect(saveRoomLayout(db, user.id, 'quest_board', two).ok).toBe(false)
-  const overlap = [placement, { ...placement, id: 't2', x: 1 }]
-  expect(saveRoomLayout(db, user.id, 'quest_board', overlap).ok).toBe(false)
-  const outside = [{ ...placement, x: 99 }]
-  expect(saveRoomLayout(db, user.id, 'quest_board', outside).ok).toBe(false)
-  expect(hallView(db, user.id).fame.comfortBonus).toBeGreaterThan(0)
+  })
+  expect(placedOutside.ok).toBe(false)
+  expect(removeMapFurniture(db, user.id, placed.id).ok).toBe(true)
   sqlite.close()
 })
 
@@ -393,20 +488,27 @@ test('all six classes build and fight in the party engine', () => {
   sqlite.close()
 })
 
-test('higher rooms gate on Great Hall tier, add bonuses and collect trophies', () => {
+test('active map rooms grant bonuses, unlocks and trophies', () => {
   const { db, bus, user, sqlite } = setup()
-  addItems(db, user.id, 'vault_shell', 1)
-  expect(buildRoom(db, bus, user.id, 'vault').ok).toBe(false)
-  addItems(db, user.id, 'hall_wing_shell', 2)
-  expect(upgradeRoom(db, bus, user.id, 'great_hall').ok).toBe(true)
-  expect(upgradeRoom(db, bus, user.id, 'great_hall').ok).toBe(true)
-  addItems(db, user.id, 'kitchen_shell', 1)
-  expect(buildRoom(db, bus, user.id, 'kitchen').ok).toBe(true)
-  expect(buildRoom(db, bus, user.id, 'vault').ok).toBe(true)
-
-  addItems(db, user.id, 'training_yard_shell', 1)
-  expect(buildRoom(db, bus, user.id, 'training_yard').ok).toBe(true)
+  buildActiveRoom(db, bus, user.id, {
+    typeId: 'training_yard',
+    x: 4,
+    y: 0,
+    door: { orientation: 'h', x: 5, y: 3 },
+  })
   expect(heroLevelCap(db, user.id)).toBeGreaterThan(10)
+  buildActiveRoom(db, bus, user.id, {
+    typeId: 'kitchen',
+    x: 7,
+    y: 3,
+    door: { orientation: 'v', x: 7, y: 4 },
+  })
+  buildActiveRoom(db, bus, user.id, {
+    typeId: 'trophy_hall',
+    x: 4,
+    y: 6,
+    door: { orientation: 'h', x: 5, y: 6 },
+  })
 
   addItems(db, user.id, 'cooked_trout', 2)
   addItems(db, user.id, 'coins', 100)
@@ -424,7 +526,6 @@ test('higher rooms gate on Great Hall tier, add bonuses and collect trophies', (
     now,
   })
   expect(queued.ok).toBe(true)
-  expect(getItemCount(db, user.id, 'cooked_trout')).toBe(0)
 
   const heroes = recruitParty(db, bus, user.id)
   const started = startBossFight(db, bus, user.id, {
@@ -447,17 +548,17 @@ test('higher rooms gate on Great Hall tier, add bonuses and collect trophies', (
   }
   expect(state.outcome).toBe('won')
   expect(hallView(db, user.id).trophies.some((t) => t.item === 'trophy_slime')).toBe(true)
-  const flags = JSON.parse(getGuildState(db, user.id)!.flagsJson) as { trophies?: string[] }
-  expect(flags.trophies).toContain('trophy_slime')
   sqlite.close()
 })
 
 test('Boss Gate opens the weekly contract and grants a title', () => {
   const { db, bus, user, sqlite } = setup()
-  addItems(db, user.id, 'hall_wing_shell', 5)
-  for (let i = 0; i < 5; i++) expect(upgradeRoom(db, bus, user.id, 'great_hall').ok).toBe(true)
-  addItems(db, user.id, 'boss_gate_shell', 1)
-  expect(buildRoom(db, bus, user.id, 'boss_gate').ok).toBe(true)
+  buildActiveRoom(db, bus, user.id, {
+    typeId: 'boss_gate',
+    x: 1,
+    y: 3,
+    door: { orientation: 'v', x: 4, y: 4 },
+  })
   const weekly = weeklyContract(db, user.id, Date.now())
   expect(weekly.unlocked).toBe(true)
   expect(weekly.bossId).toBeTruthy()

@@ -16,7 +16,7 @@ import {
   type QuestKind,
   type SynergyEffects,
 } from '../game/guild'
-import { effectiveFame, guildRoomStates, totalComfort } from './guild'
+import { effectiveFame, mapComfort } from './guild'
 
 export type HeroRow = ReturnType<typeof listHeroes>[number]
 
@@ -111,7 +111,7 @@ function chanceInput(
   row: Pick<QuestRow, 'kind' | 'difficulty' | 'purse' | 'party' | 'heroIdsJson'>,
 ) {
   const state = getGuildState(db, userId)!
-  const fame = effectiveFame(state.fame, totalComfort(guildRoomStates(db, userId)))
+  const fame = effectiveFame(state.fame, mapComfort(db, userId))
   return {
     kindDef: QUEST_KIND_BY_ID.get(row.kind as QuestKind) ?? QUEST_KINDS[0]!,
     difficulty: difficultyOf(row.difficulty),

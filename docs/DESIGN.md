@@ -1883,11 +1883,25 @@ room shells) and the hall, quest board and boss ladder live in `game/guild/`,
 `services/guild*.ts` and `/api/guild*`. The UI is `/guild` (Hall designer,
 Quests, Heroes/Tavern, Boss ladder + CTB card fight).
 
-- **Hall & designer**: Great Hall and Quest Board start built; the Tavern and
-  Great Hall wing come from the two Carpentry shells. Room layouts are saved on
-  `guild_rooms.layout_json`, validated for bounds/overlap/ownership, and Comfort
-  feeds effective fame, quest yields and the digest. Furniture is crafted in
-  Carpentry and placed from the palette with rotate, flip and six swatches.
+- **Hall & map**: the hall is one unified 12×10 map, not separate room pages.
+  The account starts with a 3×3 reception room (front door + receptionist desk).
+  The player adds labeled room outlines (Reception, Quest Board, Bar, Dining
+  Hall, Shop, Vault, Training Yard, Map Room, Trophy Hall, Boss Gate), paints
+  floor tiles inside them and builds wall/door segments on their perimeters
+  (1 plank per tile/segment). A non-main room is **active** only when every
+  interior floor is laid, every perimeter segment is a wall or door, and one of
+  its doors touches an active room; an unfinished neighboring room never
+  deactivates the main hall. The `guild_map` table stores floors, edges, rooms
+  and furniture; active rooms feed the same job bonuses as before (quest slots,
+  feasts, +1 yield, gold, hero cap/XP, scouting/travel, trophies, weekly boss
+  contract). Carpentry crafts planks and 13 furniture pieces; furniture is
+  placed on floored cells with rotate, flip and swatches. Comfort feeds fame,
+  quest yields and the digest.
+- **Guild UI**: `/guild` uses a map-first game HUD (wood/gold frames, resource
+  chips, map canvas, build dock and room status badges) rather than the rest of
+  the app's card screens; the Guild tab is the center button of the five-item
+  taskbar. The layout stacks on phones, scrolls the map when needed and uses a
+  two-column board on desktop.
 - **Heroes**: daily tavern offers (three deterministic classes/names per user
   day, first recruit free), three active slots, 3 of 4 actives + 1 of 2 passives
   per class, eight hero gear slots using the shared gear-instance model, and

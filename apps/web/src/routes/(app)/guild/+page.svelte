@@ -52,88 +52,84 @@
   }
 </script>
 
-<header class="border-b border-ink-700 pt-4 pb-4">
-  <div class="flex items-start justify-between gap-4">
-    <div class="min-w-0">
-      <h1 class="display text-3xl text-ink-100">Guild</h1>
-      <p class="sub mt-2">
+<div class="guild-world">
+  <header class="guild-hud">
+    <div class="guild-crest" aria-hidden="true">🛡️</div>
+    <div class="guild-hud__title">
+      <strong class="text-2xl">Guild Hall</strong>
+      <span>
         {#if data}
-          🏅 {data.fame.total} fame · 🛋️ {data.comfort.total} comfort · ✨ {data.hallScore} hall score
-          · 🪙 {data.tavern.coins}
+          Expand your hall, recruit heroes and send them out into the world.
         {:else}
           Build the hall, recruit heroes, post quests and challenge the boss ladder.
         {/if}
-      </p>
+      </span>
     </div>
-    <button
-      type="button"
-      class="btn btn-ghost shrink-0 px-3 py-2 text-xs"
-      disabled={busy}
-      onclick={refresh}
-    >
-      Refresh
-    </button>
-  </div>
-</header>
+    <div class="guild-resources">
+      {#if data}
+        <span class="guild-resource">🏅 <b>{data.fame.total}</b> fame</span>
+        <span class="guild-resource">🛋️ <b>{data.comfort.total}</b> comfort</span>
+        <span class="guild-resource">🪙 <b>{data.tavern.coins}</b> coins</span>
+      {/if}
+      <button type="button" class="guild-tab" disabled={busy} onclick={refresh}>↻ Refresh</button>
+    </div>
+  </header>
 
-{#if error}
-  <p class="banner mt-4" style={accentStyle(ACCENT.ember)} role="alert">{error}</p>
-{/if}
+  {#if error}
+    <p class="banner mt-4" style={accentStyle(ACCENT.ember)} role="alert">{error}</p>
+  {/if}
 
-{#if !data}
-  <p class="banner mt-4 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
-    <Spinner size={16} label="Loading guild" /> Loading…
-  </p>
-{:else}
-  {#if data.digest.entries.length}
-    <section
-      class="panel panel-accent mt-4 p-3"
-      style={accentStyle(ACCENT.gold)}
-      aria-label="Guild digest"
-    >
-      <div class="flex items-start justify-between gap-2">
-        <div class="min-w-0">
-          <h2 class="eyebrow" style="color: var(--accent)">Guild digest</h2>
-          <p class="mt-1 text-xs text-ink-300">💡 {data.digest.suggestion}</p>
+  {#if !data}
+    <p class="banner mt-4 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
+      <Spinner size={16} label="Loading guild" /> Loading…
+    </p>
+  {:else}
+    {#if data.digest.entries.length}
+      <section class="panel mt-4 p-3" aria-label="Guild digest">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h2 class="eyebrow">Guild digest</h2>
+            <p class="mt-1 text-xs text-ink-300">💡 {data.digest.suggestion}</p>
+          </div>
+          <button
+            type="button"
+            class="btn btn-ghost shrink-0 px-2 py-1 text-[11px]"
+            disabled={busy}
+            onclick={dismissDigest}
+          >
+            Dismiss
+          </button>
         </div>
+        <ul class="mt-2 space-y-1 text-xs text-ink-300">
+          {#each data.digest.entries.slice(-6) as entry (entry.id)}
+            <li>• {entry.text}</li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
+    <div class="guild-tabs" role="tablist" aria-label="Guild sections">
+      {#each [{ id: 'hall', label: '🏛️ Map' }, { id: 'heroes', label: `🍺 Heroes ${data.tavern.heroes.length}` }, { id: 'quests', label: `📜 Quests ${data.quests.activeCount}/${data.quests.slots}` }, { id: 'boss', label: data.boss.encounter ? '💀 Boss fight' : '💀 Boss ladder' }] as t (t.id)}
         <button
           type="button"
-          class="btn btn-ghost shrink-0 px-2 py-1 text-[11px]"
-          disabled={busy}
-          onclick={dismissDigest}
+          role="tab"
+          class="guild-tab"
+          aria-selected={tab === t.id}
+          onclick={() => (tab = t.id as Tab)}
         >
-          Dismiss
+          {t.label}
         </button>
-      </div>
-      <ul class="mt-2 space-y-1 text-xs text-ink-300">
-        {#each data.digest.entries.slice(-6) as entry (entry.id)}
-          <li>• {entry.text}</li>
-        {/each}
-      </ul>
-    </section>
-  {/if}
+      {/each}
+    </div>
 
-  <div class="mt-4 flex flex-wrap gap-1.5" role="tablist" aria-label="Guild sections">
-    {#each [{ id: 'hall', label: '🏛️ Hall' }, { id: 'heroes', label: `🍺 Heroes ${data.tavern.heroes.length}` }, { id: 'quests', label: `📜 Quests ${data.quests.activeCount}/${data.quests.slots}` }, { id: 'boss', label: data.boss.encounter ? '💀 Boss fight' : '💀 Boss ladder' }] as t (t.id)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === t.id}
-        class="btn min-h-10 px-3 py-1.5 text-xs {tab === t.id ? 'btn-primary' : 'btn-ghost'}"
-        onclick={() => (tab = t.id as Tab)}
-      >
-        {t.label}
-      </button>
-    {/each}
-  </div>
-
-  {#if tab === 'hall'}
-    <HallPanel {data} onRefresh={refresh} />
-  {:else if tab === 'heroes'}
-    <HeroPanel {data} onRefresh={refresh} />
-  {:else if tab === 'quests'}
-    <QuestPanel {data} {itemMap} onRefresh={refresh} />
-  {:else}
-    <BossPanel {data} {itemMap} onRefresh={refresh} />
+    {#if tab === 'hall'}
+      <HallPanel {data} onRefresh={refresh} />
+    {:else if tab === 'heroes'}
+      <HeroPanel {data} onRefresh={refresh} />
+    {:else if tab === 'quests'}
+      <QuestPanel {data} {itemMap} onRefresh={refresh} />
+    {:else}
+      <BossPanel {data} {itemMap} onRefresh={refresh} />
+    {/if}
   {/if}
-{/if}
+</div>

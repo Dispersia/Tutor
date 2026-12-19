@@ -1,0 +1,309 @@
+@layer components {
+  .guild-world {
+    --guild-wood: #3b2b1e;
+    --guild-wood-dark: #1f1710;
+    --guild-gold: #d9b95c;
+    --guild-parchment: #e8d8b4;
+    --guild-ink: #1a1410;
+    position: relative;
+    padding-bottom: 1.5rem;
+    color: var(--color-ink-100);
+  }
+  .guild-world .panel {
+    border: 2px solid #5a442a;
+    border-radius: 16px;
+    background:
+      linear-gradient(180deg, rgba(217, 185, 92, 0.1), transparent 120px),
+      linear-gradient(135deg, #2c241d, #191411 70%);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 230, 160, 0.08),
+      inset 0 3px 0 rgba(255, 220, 150, 0.08),
+      0 6px 0 #0d0a08,
+      0 10px 24px rgba(0, 0, 0, 0.35);
+    padding: 1rem;
+  }
+  .guild-world .panel .eyebrow {
+    color: var(--guild-gold);
+    letter-spacing: 0.12em;
+  }
+  .guild-world .field {
+    border-color: #5a442a;
+    background: #1a1410;
+    color: var(--guild-parchment);
+  }
+  .guild-world .btn {
+    border-radius: 10px;
+    border-color: #6b5232;
+    box-shadow: 0 3px 0 #0d0a08;
+  }
+  .guild-world .btn-primary {
+    border-color: #d9b95c;
+    background: linear-gradient(180deg, #e6cb7a, #b5903e);
+    color: #1a1410;
+    font-weight: 700;
+  }
+  .guild-world .btn-ghost {
+    background: linear-gradient(180deg, #3a2d21, #261d16);
+    color: var(--guild-parchment);
+  }
+  .guild-hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    margin-bottom: 0.85rem;
+    padding: 0.55rem 0.65rem;
+    border: 2px solid #5a442a;
+    border-radius: 14px;
+    background:
+      linear-gradient(180deg, rgba(217, 185, 92, 0.16), transparent 70%),
+      linear-gradient(180deg, #33271d, #1d1610);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 230, 160, 0.08),
+      0 4px 0 #0d0a08;
+  }
+  .guild-crest {
+    display: grid;
+    place-items: center;
+    width: 2.9rem;
+    height: 2.9rem;
+    flex: none;
+    border: 2px solid var(--guild-gold);
+    border-radius: 12px 12px 16px 16px;
+    background: radial-gradient(circle at 50% 30%, #7c5a2e, #2f2316 70%);
+    box-shadow:
+      inset 0 2px 0 rgba(255, 230, 160, 0.25),
+      0 3px 0 #0d0a08;
+    font-size: 1.45rem;
+  }
+  .guild-hud__title {
+    min-width: 0;
+    flex: 1 1 9rem;
+  }
+  .guild-hud__title strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    color: #f4e6c4;
+  }
+  .guild-hud__title span {
+    font-size: 0.72rem;
+    color: #b7a485;
+  }
+  .guild-resources {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .guild-resource {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid #5a442a;
+    border-radius: 999px;
+    background: #16110d;
+    box-shadow: inset 0 1px 0 rgba(255, 230, 160, 0.08);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #e8d8b4;
+    white-space: nowrap;
+  }
+  .guild-resource b {
+    color: #fff0c2;
+    font-variant-numeric: tabular-nums;
+  }
+  .guild-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-top: 0.85rem;
+  }
+  .guild-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.5rem;
+    padding: 0.4rem 0.7rem;
+    border: 2px solid #5a442a;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #33271d, #201811);
+    box-shadow: 0 3px 0 #0d0a08;
+    color: #d8c7a4;
+    font-size: 0.76rem;
+    font-weight: 700;
+    transition:
+      transform 0.12s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .guild-tab:hover {
+    border-color: #8f7041;
+    color: #fff0c2;
+  }
+  .guild-tab[aria-selected='true'] {
+    border-color: var(--guild-gold);
+    background: linear-gradient(180deg, #e6cb7a, #b5903e);
+    color: #1a1410;
+    transform: translateY(-1px);
+  }
+  .guild-map-frame {
+    border: 3px solid #6d5432;
+    border-radius: 16px;
+    padding: 0.35rem;
+    background: linear-gradient(135deg, #4b3a28, #2a2118 45%, #3b2d20);
+    box-shadow:
+      inset 0 0 0 2px #1d1610,
+      inset 0 0 25px rgba(0, 0, 0, 0.5),
+      0 5px 0 #0d0a08;
+  }
+  .guild-map-scroll {
+    overflow-x: auto;
+    border-radius: 10px;
+  }
+  .guild-map-inner {
+    min-width: 380px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 2px solid #1a1410;
+    background:
+      repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 100%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 100%),
+      #17120e;
+  }
+  .guild-tools {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+  }
+  .guild-tool {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.1rem;
+    min-height: 3rem;
+    padding: 0.35rem 0.25rem;
+    border: 2px solid #5a442a;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #35291e, #211912);
+    box-shadow: 0 3px 0 #0d0a08;
+    color: #d8c7a4;
+    font-size: 0.66rem;
+    font-weight: 700;
+  }
+  .guild-tool[aria-pressed='true'] {
+    border-color: var(--guild-gold);
+    background: linear-gradient(180deg, #e6cb7a, #b5903e);
+    color: #1a1410;
+    transform: translateY(1px);
+    box-shadow: 0 2px 0 #0d0a08;
+  }
+  .guild-tool:disabled {
+    opacity: 0.5;
+  }
+  .guild-box {
+    border: 2px solid #4d3a25;
+    border-radius: 12px;
+    padding: 0.65rem;
+    background: linear-gradient(180deg, #2e241b, #1a1410);
+    box-shadow: inset 0 1px 0 rgba(255, 230, 160, 0.06);
+  }
+  .guild-box h3 {
+    font-family: var(--font-display);
+    font-size: 0.95rem;
+    color: #f0dfb8;
+    margin-bottom: 0.4rem;
+  }
+  .guild-room {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.45rem 0.5rem;
+    border: 1px solid #4d3a25;
+    border-radius: 10px;
+    background: #1b1510;
+    text-align: left;
+    font-size: 0.72rem;
+    color: #d8c7a4;
+  }
+  .guild-room.is-active {
+    border-color: #7f9e5b;
+    background: linear-gradient(180deg, rgba(127, 158, 91, 0.2), #17130f);
+  }
+  .guild-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid #4d3a25;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .guild-badge.is-active {
+    border-color: #8fb268;
+    color: #d6edbc;
+    background: rgba(127, 158, 91, 0.22);
+  }
+  .guild-badge.is-inactive {
+    border-color: #80694a;
+    color: #e0cba0;
+    background: rgba(128, 105, 74, 0.22);
+  }
+  .guild-palette {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem;
+    max-height: 17rem;
+    overflow-y: auto;
+    padding-right: 0.15rem;
+  }
+  .guild-palette__item {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.4rem;
+    border: 1px solid #4d3a25;
+    border-radius: 9px;
+    background: #1b1510;
+    color: #e8d8b4;
+    font-size: 0.68rem;
+    text-align: left;
+  }
+  .guild-palette__item[aria-pressed='true'] {
+    border-color: var(--guild-gold);
+    background: linear-gradient(180deg, rgba(217, 185, 92, 0.25), #201811);
+  }
+  .guild-palette__item:disabled {
+    opacity: 0.45;
+  }
+  .guild-toast {
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 40;
+    margin-top: 0.75rem;
+  }
+  @media (min-width: 1024px) {
+    .guild-map-inner {
+      min-width: 0;
+    }
+    .guild-palette {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 480px) {
+    .guild-resource {
+      font-size: 0.66rem;
+      padding: 0.24rem 0.45rem;
+    }
+    .guild-world .panel {
+      padding: 0.75rem;
+    }
+  }
+}

@@ -1,39 +1,129 @@
 import type { Context } from 'hono'
-import { buildRoom, hallView, markDigestSeen, saveRoomLayout, upgradeRoom } from '../../services'
+import {
+  addMapRoom,
+  buildMapEdge,
+  buildMapFloor,
+  hallView,
+  markDigestSeen,
+  placeMapFurniture,
+  removeMapFurniture,
+  updateMapFurniture,
+} from '../../services'
+import type { MapEdgeKind } from '../../game/guild'
 import type { App, AppEnv } from '../../context'
-import { jsonBody, str } from '../body'
+import { bool, jsonBody, num, oneOf, str } from '../body'
 import { fail } from '../errors'
 
 export function registerGuildHall(app: App) {
-  app.post('/api/guild/rooms/build', (c) => roomAction(c, 'build'))
-  app.post('/api/guild/rooms/upgrade', (c) => roomAction(c, 'upgrade'))
-  app.post('/api/guild/rooms/layout', (c) => layoutAction(c))
+  app.post('/api/guild/map/room', (c) => addRoomRoute(c))
+  app.post('/api/guild/map/floor', (c) => floorRoute(c))
+  app.post('/api/guild/map/edge', (c) => edgeRoute(c))
+  app.post('/api/guild/map/furniture/place', (c) => placeRoute(c))
+  app.post('/api/guild/map/furniture/update', (c) => updateRoute(c))
+  app.post('/api/guild/map/furniture/remove', (c) => removeRoute(c))
   app.post('/api/guild/digest/seen', (c) => digestSeen(c))
 }
 
-async function roomAction(c: Context<AppEnv>, kind: 'build' | 'upgrade') {
+function intField(body: Record<string, unknown>, key: string): number | undefined {
+  const value = num(body, key)
+  return value !== undefined && Number.isInteger(value) ? value : undefined
+}
+
+function hall(c: Context<AppEnv>, res: { ok: boolean; error?: string }) {
   const deps = c.get('deps')
   const user = c.get('user')!
-  const roomId = str(await jsonBody(c), 'roomId')
-  if (!roomId) return fail(c, 400, 'roomId required')
-  const res =
-    kind === 'build'
-      ? buildRoom(deps.db, deps.events, user.id, roomId)
-      : upgradeRoom(deps.db, deps.events, user.id, roomId)
-  if (!res.ok) return fail(c, 400, res.error ?? 'cannot update room')
+  if (!res.ok) return fail(c, 400, res.error ?? 'could not update the map')
   return c.json({ ok: true, hall: hallView(deps.db, user.id) })
 }
 
-async function layoutAction(c: Context<AppEnv>) {
+async function addRoomRoute(c: Context<AppEnv>) {
   const deps = c.get('deps')
   const user = c.get('user')!
   const body = await jsonBody(c)
-  const roomId = str(body, 'roomId')
-  if (!roomId) return fail(c, 400, 'roomId required')
-  const placements: unknown[] = Array.isArray(body.placements) ? (body.placements as unknown[]) : []
-  const res = saveRoomLayout(deps.db, user.id, roomId, placements)
-  if (!res.ok) return fail(c, 400, res.error ?? 'cannot save layout')
-  return c.json({ ok: true, hall: hallView(deps.db, user.id) })
+  const typeId = str(body, 'typeId')
+  const x = intField(body, 'x')
+  const y = intField(body, 'y')
+  const w = intField(body, 'w')
+  const h = intField(body, 'h')
+  if (!typeId || x === undefined || y === undefined || w === undefined || h === undefined) {
+    return fail(c, 400, 'typeId, x, y, w and h are required')
+  }
+  const res = addMapRoom(deps.db, deps.events, user.id, { typeId, x, y, w, h })
+  return hall(c, res)
+}
+
+async function floorRoute(c: Context<AppEnv>) {
+  const deps = c.get('deps')
+  const user = c.get('user')!
+  const body = await jsonBody(c)
+  const x = intField(body, 'x')
+  const y = intField(body, 'y')
+  if (x === undefined || y === undefined) return fail(c, 400, 'x and y are required')
+  return hall(c, buildMapFloor(deps.db, deps.events, user.id, x, y))
+}
+
+async function edgeRoute(c: Context<AppEnv>) {
+  const body = await jsonBody(c)
+  const orientation = oneOf(body, 'orientation', ['h', 'v'] as const)
+  const kind = oneOf(body, 'kind', ['wall', 'door', 'erase'] as const)
+  const x = intField(body, 'x')
+  const y = intField(body, 'y')
+  if (!orientation || !kind) return fail(c, 400, 'orientation and kind are required')
+  if (x === undefined || y === undefined) return fail(c, 400, 'x and y are required')
+  const deps = c.get('deps')
+  const res = buildMapEdge(deps.db, deps.events, c.get('user')!.id, {
+    orientation,
+    kind: kind as MapEdgeKind | 'erase',
+    x,
+    y,
+  })
+  return hall(c, res)
+}
+
+async function placeRoute(c: Context<AppEnv>) {
+  const deps = c.get('deps')
+  const user = c.get('user')!
+  const body = await jsonBody(c)
+  const itemId = str(body, 'itemId')
+  const x = intField(body, 'x')
+  const y = intField(body, 'y')
+  if (!itemId || x === undefined || y === undefined)
+    return fail(c, 400, 'itemId, x and y are required')
+  const swatch = str(body, 'swatch') || '#c98a5e'
+  const res = placeMapFurniture(deps.db, user.id, {
+    itemId,
+    x,
+    y,
+    rotation: intField(body, 'rotation') ?? 0,
+    flipped: bool(body, 'flipped') ?? false,
+    swatch,
+  })
+  return hall(c, res)
+}
+
+async function updateRoute(c: Context<AppEnv>) {
+  const deps = c.get('deps')
+  const user = c.get('user')!
+  const body = await jsonBody(c)
+  const id = str(body, 'id')
+  if (!id) return fail(c, 400, 'id required')
+  const res = updateMapFurniture(deps.db, user.id, {
+    id,
+    rotation: intField(body, 'rotation'),
+    flipped: bool(body, 'flipped'),
+    swatch: str(body, 'swatch'),
+    x: intField(body, 'x'),
+    y: intField(body, 'y'),
+  })
+  return hall(c, res)
+}
+
+async function removeRoute(c: Context<AppEnv>) {
+  const deps = c.get('deps')
+  const user = c.get('user')!
+  const id = str(await jsonBody(c), 'id')
+  if (!id) return fail(c, 400, 'id required')
+  return hall(c, removeMapFurniture(deps.db, user.id, id))
 }
 
 function digestSeen(c: Context<AppEnv>) {

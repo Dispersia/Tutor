@@ -37,9 +37,9 @@
   const tabs = [
     { href: '/home', label: 'Home', icon: 'home' },
     { href: '/skills', label: 'Skills', icon: 'sword' },
+    { href: '/guild', label: 'Guild', icon: 'castle' },
     { href: '/inventory', label: 'Inventory', icon: 'shield' },
     { href: '/bank', label: 'Bank', icon: 'bank' },
-    { href: '/guild', label: 'Guild', icon: 'castle' },
   ]
   const account = [
     { href: '/chat', label: 'Chat', icon: 'chat' },

@@ -27,14 +27,7 @@ import {
   type HeroInput,
 } from '../game/guild'
 import { CONTRACTS, contractOf, type CombatDrillLog } from '../game/combat'
-import {
-  effectiveFame,
-  ensureGuild,
-  guildRoomStates,
-  parseFlags,
-  roomBuilt,
-  totalComfort,
-} from './guild'
+import { effectiveFame, ensureGuild, mapComfort, parseFlags, roomBuilt } from './guild'
 import { bossHooks, bestPotion, finishBossFight, raisePartyMaxHp } from './guildBossReward'
 import { weeklyContract } from './guildWeekly'
 import { heroInputOf, heroOnQuestIds } from './guildHeroes'
@@ -84,7 +77,7 @@ function bossLadder(db: Db, userId: UserId) {
   ensureGuild(db, userId)
   const state = getGuildState(db, userId)!
   const flags = parseFlags(state.flagsJson)
-  const fame = effectiveFame(state.fame, totalComfort(guildRoomStates(db, userId)))
+  const fame = effectiveFame(state.fame, mapComfort(db, userId))
   return BOSSES.map((def) => {
     const lock = bossUnlocked(def, fame, flags)
     return {
@@ -193,7 +186,7 @@ function startProblem(db: Db, userId: UserId, input: StartBossInput) {
   if (!CONTRACTS.some((c) => c.id === input.contract)) return { error: 'unknown contract' }
   if (getBossEncounter(db, userId)) return { error: 'finish or leave the current boss fight first' }
   const state = getGuildState(db, userId)!
-  const fame = effectiveFame(state.fame, totalComfort(guildRoomStates(db, userId)))
+  const fame = effectiveFame(state.fame, mapComfort(db, userId))
   const lock = bossUnlocked(def, fame, parseFlags(state.flagsJson))
   if (lock) return { error: lock }
   return { def }

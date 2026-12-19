@@ -107,19 +107,22 @@ test('GET /api/guild returns hall, tavern, quests and boss ladder', async () => 
   const res = await app.request('/api/guild', auth(cookie))
   expect(res.status).toBe(200)
   const body = (await res.json()) as {
-    rooms: { id: string; built: boolean }[]
+    map: { width: number; height: number; rooms: { typeId: string; active: boolean }[] }
     tavern: { offers: { id: string; cost: number }[]; heroes: unknown[] }
     quests: { regions: { id: string; unlocked: boolean }[] }
     boss: { bosses: { id: string; unlocked: boolean }[]; instance: unknown }
     catalog: { furniture: unknown[] }
   }
-  expect(body.rooms.find((r) => r.id === 'tavern')?.built).toBe(false)
+  expect(body.map.width).toBe(12)
+  expect(body.map.rooms.length).toBe(1)
+  expect(body.map.rooms[0]?.typeId).toBe('great_hall')
+  expect(body.map.rooms[0]?.active).toBe(true)
   expect(body.tavern.offers.length).toBe(3)
   expect(body.tavern.offers[0]?.cost).toBe(0)
   expect(body.quests.regions.find((r) => r.id === 'greenwold')?.unlocked).toBe(true)
   expect(body.quests.regions.find((r) => r.id === 'whisperwood')?.unlocked).toBe(false)
   expect(body.boss.bosses.length).toBe(6)
-  expect(body.catalog.furniture.length).toBe(12)
+  expect(body.catalog.furniture.length).toBe(13)
   sqlite.close()
 })
 
@@ -191,12 +194,19 @@ test('recruit, build a room, post a quest and start a boss fight over HTTP', asy
   const { cookie, userId } = await signup(app, db)
   const heroes = await recruitAll(app, cookie)
   expect(heroes.length).toBe(3)
-  addItems(db, userId, 'tavern_shell', 1)
-  const built = await app.request(
-    '/api/guild/rooms/build',
-    auth(cookie, json({ roomId: 'tavern' })),
+  addItems(db, userId, 'plank', 100)
+  const room = await app.request(
+    '/api/guild/map/room',
+    auth(cookie, json({ typeId: 'kitchen', x: 7, y: 3, w: 3, h: 3 })),
   )
-  expect(built.status).toBe(200)
+  expect(room.status).toBe(200)
+  const floor = await app.request('/api/guild/map/floor', auth(cookie, json({ x: 7, y: 3 })))
+  expect(floor.status).toBe(200)
+  const edge = await app.request(
+    '/api/guild/map/edge',
+    auth(cookie, json({ orientation: 'v', x: 7, y: 4, kind: 'door' })),
+  )
+  expect(edge.status).toBe(200)
   expect((await postLocalQuest(app, cookie)).status).toBe(200)
   const start = await app.request(
     '/api/guild/boss/start',

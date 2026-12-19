@@ -7,16 +7,23 @@
 > card-answering loop, now fought as a party boss battle.
 >
 > **Implementation notes:** The MVP list and the later layer are now built:
-> six classes and all six signature triads are live; all ten rooms gate on
-> Great Hall tiers and carry their jobs (Kitchen feasts, Vault yield, Training
-> Yard cap/XP, Map Room scouting/travel, Trophy Hall, Boss Gate weekly contract
-> and titles); six bosses/regions carry the ladder from Slime through Skeleton,
-> Imp and Dragon, with trophies and first-kill uniques. Still open from §15:
-> automation staff buildings (Steward, Quartermaster, Scribe, Cartographer,
-> Recruiter, Herald), guest visits/postcards, photo mode, design challenges,
-> pets/garden and guild-vs-guild. Hero quests also pay a small gold bonus;
-> resting at the Tavern restores HP and clears recovery timers. The older 1v1
-> combat route remains available alongside the guild boss fights.
+> six classes and all six signature triads are live; all ten room jobs are live
+> (Reception, Quest Board, Bar, Dining Hall, Shop, Vault, Training Yard, Map
+> Room, Trophy Hall, Boss Gate); six bosses/regions carry the ladder from Slime
+> through Skeleton, Imp and Dragon, with trophies and first-kill uniques.
+> **Map update:** rooms are no longer separate scoped pages or Carpentry shell
+> items. One 12×10 guild map starts with a 3×3 Reception room (front door +
+> receptionist desk); the player adds a labeled room outline and builds its
+> interior floors and perimeter walls/doors (1 plank each). A room activates
+> only when complete and door-linked to an active room; the main hall stays
+> active beside unfinished rooms. The `/guild` screen is a map-first game HUD
+> with wooden/gold panels, room badges and build tools, and Guild is the center
+> taskbar button. Still open from §15: automation staff buildings (Steward,
+> Quartermaster, Scribe, Cartographer, Recruiter, Herald), guest
+> visits/postcards, photo mode, design challenges, pets/garden and
+> guild-vs-guild. Hero quests also pay a small gold bonus; resting at the Bar
+> restores HP and clears recovery timers. The older 1v1 combat route remains
+> available alongside the guild boss fights.
 
 ---
 

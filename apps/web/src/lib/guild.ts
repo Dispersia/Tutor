@@ -6,7 +6,6 @@ import type {
   BossFightStateDTO,
   BossRewardDTO,
   GuildHallDTO,
-  GuildPlacement,
   GuildView,
   HeroGearInventoryDTO,
   QuestsDTO,
@@ -17,22 +16,65 @@ export type * from './guildTypes'
 
 export const getGuild = () => api<GuildView>('/api/guild')
 
-export const buildGuildRoom = (roomId: string) =>
-  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/rooms/build', {
+export const addGuildMapRoom = (body: {
+  typeId: string
+  x: number
+  y: number
+  w: number
+  h: number
+}) =>
+  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/room', {
     method: 'POST',
-    body: JSON.stringify({ roomId }),
+    body: JSON.stringify(body),
   })
 
-export const upgradeGuildRoom = (roomId: string) =>
-  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/rooms/upgrade', {
+export const buildGuildMapFloor = (x: number, y: number) =>
+  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/floor', {
     method: 'POST',
-    body: JSON.stringify({ roomId }),
+    body: JSON.stringify({ x, y }),
   })
 
-export const saveGuildLayout = (roomId: string, placements: GuildPlacement[]) =>
-  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/rooms/layout', {
+export const buildGuildMapEdge = (
+  orientation: 'h' | 'v',
+  x: number,
+  y: number,
+  kind: 'wall' | 'door' | 'erase',
+) =>
+  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/edge', {
     method: 'POST',
-    body: JSON.stringify({ roomId, placements }),
+    body: JSON.stringify({ orientation, x, y, kind }),
+  })
+
+export const placeGuildFurniture = (body: {
+  itemId: string
+  x: number
+  y: number
+  rotation: number
+  flipped: boolean
+  swatch: string
+}) =>
+  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/furniture/place', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const updateGuildFurniture = (body: {
+  id: string
+  rotation?: number
+  flipped?: boolean
+  swatch?: string
+  x?: number
+  y?: number
+}) =>
+  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/furniture/update', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+
+export const removeGuildFurniture = (id: string) =>
+  api<{ ok: boolean; hall: GuildHallDTO }>('/api/guild/map/furniture/remove', {
+    method: 'POST',
+    body: JSON.stringify({ id }),
   })
 
 export const markGuildDigestSeen = () =>

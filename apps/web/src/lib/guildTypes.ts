@@ -3,16 +3,6 @@ import type { BossBoardDTO } from './guildBossTypes'
 
 export type * from './guildBossTypes'
 
-export interface GuildPlacement {
-  id: string
-  itemId: string
-  x: number
-  y: number
-  rotation: number
-  flipped: boolean
-  swatch: string
-}
-
 interface ComfortBreakdown {
   total: number
   base: number
@@ -21,22 +11,17 @@ interface ComfortBreakdown {
   themes: { theme: string; count: number; bonus: number }[]
 }
 
-interface RoomDefDTO {
+interface RoomTypeDTO {
   id: string
   name: string
   icon: string
+  job: string
   description: string
-  width: number
-  height: number
-  startBuilt: boolean
-  shellItem?: string
-  tierUpShell?: string
-  requiresHallTier: number
-  maxTier: number
   theme: string
+  color: string
 }
 
-export interface FurnitureDefDTO {
+interface FurnitureDefDTO {
   id: string
   itemId: string
   name: string
@@ -47,22 +32,43 @@ export interface FurnitureDefDTO {
   h: number
 }
 
-export interface RoomViewDTO {
+interface MapRoomViewDTO {
   id: string
+  typeId: string
   name: string
   icon: string
-  description: string
+  job: string
+  color: string
+  x: number
+  y: number
+  w: number
+  h: number
+  active: boolean
+  complete: boolean
+  floors: { total: number; placed: number }
+  edges: { total: number; placed: number }
+  doorLinked: boolean
+}
+
+interface GuildMapFurnitureDTO {
+  id: string
+  itemId: string
+  roomId: string
+  x: number
+  y: number
+  rotation: number
+  flipped: boolean
+  swatch: string
+}
+
+interface GuildMapDTO {
   width: number
   height: number
-  theme: string
-  built: boolean
-  tier: number
-  maxTier: number
-  requiresHallTier: number
-  shellItem?: string
-  tierUpShell?: string
-  placements: GuildPlacement[]
-  comfort: ComfortBreakdown
+  floors: Record<string, string>
+  edges: Record<string, 'wall' | 'door'>
+  furniture: GuildMapFurnitureDTO[]
+  furnitureCounts: Record<string, number>
+  rooms: MapRoomViewDTO[]
 }
 
 interface DigestEntryDTO {
@@ -84,10 +90,10 @@ export interface GuildHallDTO {
   comfort: ComfortBreakdown
   hallScore: number
   flags: Record<string, unknown>
-  shellStock: Record<string, number>
+  planks: number
   inventory: Record<string, number>
-  rooms: RoomViewDTO[]
-  catalog: { rooms: RoomDefDTO[]; furniture: FurnitureDefDTO[]; swatches: string[] }
+  map: GuildMapDTO
+  catalog: { roomTypes: RoomTypeDTO[]; furniture: FurnitureDefDTO[]; swatches: string[] }
   digest: GuildDigestDTO
   trophies: { item: string; name: string; icon: string; bossId: string }[]
 }

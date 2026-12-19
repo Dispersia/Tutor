@@ -15,21 +15,14 @@ export const guildState = sqliteTable('guild_state', {
   updatedAt: integer('updated_at').notNull(),
 })
 
-export const guildRooms = sqliteTable(
-  'guild_rooms',
-  {
-    userId: text('user_id')
-      .$type<UserId>()
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    roomId: text('room_id').notNull(),
-    built: integer('built').notNull().default(0),
-    tier: integer('tier').notNull().default(1),
-    layoutJson: text('layout_json').notNull().default('[]'),
-    updatedAt: integer('updated_at').notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.userId, t.roomId] })],
-)
+export const guildMap = sqliteTable('guild_map', {
+  userId: text('user_id')
+    .$type<UserId>()
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  mapJson: text('map_json').notNull().default('{}'),
+  updatedAt: integer('updated_at').notNull(),
+})
 
 export const heroes = sqliteTable(
   'heroes',

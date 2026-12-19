@@ -14,15 +14,7 @@ import {
   type QuestDifficulty,
   type QuestKind,
 } from '../game/guild'
-import {
-  effectiveFame,
-  ensureGuild,
-  guildRoomStates,
-  parseFlags,
-  roomBuilt,
-  roomTier,
-  totalComfort,
-} from './guild'
+import { effectiveFame, ensureGuild, mapComfort, parseFlags, roomBuilt } from './guild'
 import { heroOnQuestIds } from './guildHeroes'
 import { mergedQuestEffects, type HeroRow } from './guildQuestShared'
 import { consumeItems } from './items'
@@ -54,7 +46,7 @@ function validateDraft(db: Db, userId: UserId, input: PostQuestInput) {
     return { ok: false as const, error: 'unknown duration' }
   }
   const state = getGuildState(db, userId)!
-  const comfort = totalComfort(guildRoomStates(db, userId))
+  const comfort = mapComfort(db, userId)
   const fame = effectiveFame(state.fame, comfort)
   const reason = regionLockReason(region, fame, parseFlags(state.flagsJson))
   if (reason) return { ok: false as const, error: reason }
@@ -172,12 +164,12 @@ function postRow(
 }
 
 function boardSlots(db: Db, userId: UserId): number {
-  return roomTier(db, userId, 'quest_board') >= 2 ? 5 : 2
+  return roomBuilt(db, userId, 'quest_board') ? 5 : 2
 }
 
 function feastProblem(db: Db, userId: UserId, input: PostQuestInput): string | undefined {
   if (!input.feast) return undefined
-  if (!roomBuilt(db, userId, 'kitchen')) return 'build the Kitchen before cooking a feast'
+  if (!roomBuilt(db, userId, 'kitchen')) return 'build the Dining Hall before cooking a feast'
   if (getItemCount(db, userId, 'cooked_trout') < 2) return 'a feast needs 2 cooked trout'
   return undefined
 }

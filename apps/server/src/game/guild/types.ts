@@ -14,22 +14,7 @@ export interface FurnitureDef {
   h: number
 }
 
-export interface RoomDef {
-  id: string
-  name: string
-  icon: string
-  description: string
-  width: number
-  height: number
-  startBuilt: boolean
-  requiresHallTier?: number
-  shellItem?: string
-  tierUpShell?: string
-  maxTier: number
-  theme: string
-}
-
-export interface Placement {
+interface Placement {
   id: string
   itemId: string
   x: number
@@ -45,6 +30,54 @@ export interface ComfortBreakdown {
   themeBonus: number
   itemCount: number
   themes: { theme: string; count: number; bonus: number }[]
+}
+
+export interface RoomTypeDef {
+  id: string
+  name: string
+  icon: string
+  job: string
+  description: string
+  theme: string
+  color: string
+}
+
+export interface MapRoom {
+  id: string
+  typeId: string
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export type MapEdgeKind = 'wall' | 'door'
+
+export interface MapEdgeRef {
+  orientation: 'h' | 'v'
+  x: number
+  y: number
+}
+
+export interface MapFurniturePlacement extends Placement {
+  roomId: string
+}
+
+export interface GuildMapState {
+  width: number
+  height: number
+  floors: Record<string, string>
+  edges: Record<string, MapEdgeKind>
+  rooms: MapRoom[]
+  furniture: MapFurniturePlacement[]
+}
+
+export interface MapRoomStatus extends MapRoom {
+  active: boolean
+  complete: boolean
+  floors: { total: number; placed: number }
+  edges: { total: number; placed: number }
+  doorLinked: boolean
 }
 
 export type QuestKind = 'gather' | 'hunt' | 'explore'
