@@ -219,7 +219,7 @@ function footprint(furniture: FurnitureDef, rotation: number): { w: number; h: n
   return swapped ? { w: furniture.h, h: furniture.w } : { w: furniture.w, h: furniture.h }
 }
 
-function placementCells(placement: MapFurniturePlacement): { x: number; y: number }[] {
+export function placementCells(placement: MapFurniturePlacement): { x: number; y: number }[] {
   const furniture = furnitureOf(placement.itemId)
   if (!furniture) return []
   const { w, h } = footprint(furniture, placement.rotation)

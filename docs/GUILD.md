@@ -18,8 +18,9 @@
 > room to label, inspect or remove it. A room activates
 > only when complete and door-linked to an active room; the main hall stays
 > active beside unfinished rooms. The `/guild` screen is a map-first game HUD
-> in the app's flat ink/seal theme, with room badges and build tools, and Guild
-> is the center taskbar button. Still open from §15: automation staff buildings (Steward,
+> in the app's flat ink/seal theme, with direct map clicking to build/destroy,
+> custom designed controls instead of native inputs, and Guild as the center
+> taskbar button. Still open from §15: automation staff buildings (Steward,
 > Quartermaster, Scribe, Cartographer, Recruiter, Herald), guest
 > visits/postcards, photo mode, design challenges, pets/garden and
 > guild-vs-guild. Hero quests also pay a small gold bonus; resting at the Bar

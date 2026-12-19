@@ -1,5 +1,8 @@
 <script lang="ts">
   import type { ItemDTO } from '#lib/skills'
+  import DesignSelect from '#lib/components/DesignSelect.svelte'
+  import DesignToggle from '#lib/components/DesignToggle.svelte'
+  import DesignStepper from '#lib/components/DesignStepper.svelte'
   import { ACCENT, accentStyle } from '#lib/theme'
   import { postGuildQuest, settleGuildQuests, type GuildView, type QuestViewDTO } from '#lib/guild'
 
@@ -186,46 +189,46 @@
           </button>
         {/each}
       </div>
-      <label class="mt-2 block text-[11px] text-ink-400">
+      <div class="mt-2 text-[11px] text-ink-400">
         Target
-        <select
-          class="field mt-1 w-full text-xs"
-          value={target}
-          onchange={(e) => (target = e.currentTarget.value)}
-        >
-          {#each targets as t (t)}
-            <option value={t}>{t.replaceAll('_', ' ')}</option>
-          {/each}
-        </select>
-      </label>
+        <div class="mt-1">
+          <DesignSelect
+            value={target}
+            options={targets.map((t) => ({ value: t, label: t.replaceAll('_', ' ') }))}
+            onChange={(value) => (target = value)}
+            ariaLabel="Quest target"
+          />
+        </div>
+      </div>
     </div>
     <div>
       <p class="eyebrow text-ink-400">Draft</p>
       <div class="mt-1 grid grid-cols-2 gap-2">
-        <label class="block text-[11px] text-ink-400">
+        <div class="text-[11px] text-ink-400">
           Difficulty
-          <select
-            class="field mt-1 w-full text-xs"
-            value={difficulty}
-            onchange={(e) => pickDifficulty(Number(e.currentTarget.value))}
-          >
-            {#each quests.difficulties as d (d.level)}
-              <option value={d.level}>{d.name} · Lv {d.levelReq} · {d.fame} fame</option>
-            {/each}
-          </select>
-        </label>
-        <label class="block text-[11px] text-ink-400">
+          <div class="mt-1">
+            <DesignSelect
+              value={String(difficulty)}
+              options={quests.difficulties.map((d) => ({
+                value: String(d.level),
+                label: `${d.name} · Lv ${d.levelReq} · ${d.fame} fame`,
+              }))}
+              onChange={(value) => pickDifficulty(Number(value))}
+              ariaLabel="Quest difficulty"
+            />
+          </div>
+        </div>
+        <div class="text-[11px] text-ink-400">
           Duration
-          <select
-            class="field mt-1 w-full text-xs"
-            value={duration}
-            onchange={(e) => (duration = e.currentTarget.value)}
-          >
-            {#each quests.durations as d (d.id)}
-              <option value={d.id}>{d.name}</option>
-            {/each}
-          </select>
-        </label>
+          <div class="mt-1">
+            <DesignSelect
+              value={duration}
+              options={quests.durations.map((d) => ({ value: d.id, label: d.name }))}
+              onChange={(value) => (duration = value)}
+              ariaLabel="Quest duration"
+            />
+          </div>
+        </div>
       </div>
       <div class="mt-2 flex gap-1.5">
         <button
@@ -251,10 +254,13 @@
   </div>
 
   {#if quests.feastAvailable}
-    <label class="mt-2 flex items-center gap-2 text-[11px] text-ink-300">
-      <input type="checkbox" bind:checked={feast} class="h-4 w-4 accent-seal-400" />
-      Kitchen feast · costs {quests.feastCost} cooked trout · +8% odds, +20% yield
-    </label>
+    <div class="mt-2">
+      <DesignToggle
+        checked={feast}
+        label={`Dining Hall feast · ${quests.feastCost} cooked trout · +8% odds, +20% yield`}
+        onToggle={(value) => (feast = value)}
+      />
+    </div>
   {/if}
 
   {#if party === 'heroes'}
@@ -282,18 +288,20 @@
       {/if}
     </div>
   {:else}
-    <label class="mt-2 block text-[11px] text-ink-400">
+    <div class="mt-2 text-[11px] text-ink-400">
       Gold purse (min {difficultyDef.minPurse} · you have 🪙 {data.tavern.coins})
-      <input
-        type="number"
-        min={difficultyDef.minPurse}
-        class="field mt-1 w-32 text-xs"
-        bind:value={purse}
-      />
-    </label>
+      <div class="mt-1">
+        <DesignStepper
+          value={purse}
+          min={difficultyDef.minPurse}
+          step={10}
+          onChange={(value) => (purse = value)}
+          ariaLabel="Gold purse"
+        />
+      </div>
+    </div>
     <p class="mt-1 text-[11px] text-ink-500">
-      Locals take the purse up front and deliver materials after the timer. A bigger purse improves
-      the odds.
+      Locals take the purse up front and deliver materials after the timer.
     </p>
   {/if}
 

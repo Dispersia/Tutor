@@ -1,4 +1,5 @@
 <script lang="ts">
+  import DesignSelect from '#lib/components/DesignSelect.svelte'
   import { ACCENT, accentStyle, qualityAccent } from '#lib/theme'
   import {
     equipGuildHero,
@@ -258,7 +259,7 @@
             <div class="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
               {#each hero.gear as piece (piece.slot)}
                 {@const options = gearFor(hero, piece.slot)}
-                <label
+                <div
                   class="block rounded-lg border p-1.5 text-[11px] {piece.missing
                     ? 'border-ink-700 bg-ink-900/40 text-ink-400'
                     : 'border-ink-700 bg-ink-900/60 text-ink-100'}"
@@ -269,20 +270,22 @@
                     <span aria-hidden="true">{piece.icon}</span>
                     <span class="truncate">{piece.name}</span>
                   </span>
-                  <select
-                    class="field mt-1 w-full text-[10px]"
-                    disabled={busy}
-                    value={currentInstance(hero, piece.slot)}
-                    onchange={(e) => changeGear(hero, piece.slot, e.currentTarget.value)}
-                  >
-                    <option value="">Empty</option>
-                    {#each options as g (g.id)}
-                      <option value={g.id}>
-                        {g.name} ({g.quality}, {g.gearScore})
-                      </option>
-                    {/each}
-                  </select>
-                </label>
+                  <div class="mt-1">
+                    <DesignSelect
+                      value={currentInstance(hero, piece.slot)}
+                      options={[
+                        { value: '', label: 'Empty' },
+                        ...options.map((g) => ({
+                          value: g.id,
+                          label: `${g.name} (${g.quality}, ${g.gearScore})`,
+                        })),
+                      ]}
+                      onChange={(value) => changeGear(hero, piece.slot, value)}
+                      disabled={busy}
+                      ariaLabel={`${piece.slotLabel} gear`}
+                    />
+                  </div>
+                </div>
               {/each}
             </div>
           </div>

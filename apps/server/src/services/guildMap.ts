@@ -12,6 +12,7 @@ import {
   furnitureCounts,
   furniturePlacementProblem,
   outlineProblem,
+  placementCells,
   roomAtCell,
   roomPerimeter,
   type GuildMapState,
@@ -21,7 +22,7 @@ import {
   type MapRoom,
   type RoomTypeDef,
 } from '../game/guild'
-import { consumeItems } from './items'
+import { consumeItems, grantFixedItems } from './items'
 import { ensureGuild, guildMapState } from './guild'
 
 function writeMap(db: Db, userId: UserId, map: GuildMapState): void {
@@ -88,19 +89,29 @@ function addMapRoomTx(
 
 export const addMapRoom = atomic(addMapRoomTx)
 
+function furnitureOnCell(map: GuildMapState, x: number, y: number): boolean {
+  return map.furniture.some((p) => placementCells(p).some((c) => c.x === x && c.y === y))
+}
+
 function buildFloorTx(db: Db, bus: EventBus, userId: UserId, x: number, y: number) {
   ensureGuild(db, userId)
   const map = guildMapState(db, userId)
   const room = roomAtCell(map, x, y)
   if (!room) return { ok: false as const, error: 'floor must be inside a room outline' }
   const key = floorKey(x, y)
-  if (map.floors[key]) return { ok: true as const }
+  if (map.floors[key]) {
+    if (furnitureOnCell(map, x, y)) return { ok: false as const, error: 'move furniture first' }
+    delete map.floors[key]
+    grantFixedItems(db, bus, userId, [{ item: 'plank', count: 1 }])
+    writeMap(db, userId, map)
+    return { ok: true as const, built: false }
+  }
   if (getItemCount(db, userId, 'plank') < 1)
     return { ok: false as const, error: 'need 1 plank for the floor' }
   consumeItems(db, bus, userId, [{ item: 'plank', count: 1 }])
   map.floors[key] = ROOM_TYPE_BY_ID.get(room.typeId)?.color ?? '#c98a5e'
   writeMap(db, userId, map)
-  return { ok: true as const }
+  return { ok: true as const, built: true }
 }
 
 export const buildMapFloor = atomic(buildFloorTx)
@@ -109,11 +120,40 @@ function edgeBelongs(map: GuildMapState, edge: MapEdgeRef): boolean {
   return map.rooms.some((room) => edgeOnRoom(room, edge))
 }
 
-function removeEdge(db: Db, userId: UserId, map: GuildMapState, key: string, edge: MapEdgeRef) {
+interface EdgeCtx {
+  db: Db
+  bus: EventBus
+  userId: UserId
+}
+
+function refundPlank(ctx: EdgeCtx): void {
+  grantFixedItems(ctx.db, ctx.bus, ctx.userId, [{ item: 'plank', count: 1 }])
+}
+
+function removeEdge(ctx: EdgeCtx, map: GuildMapState, edge: MapEdgeRef) {
   if (!edgeBelongs(map, edge))
     return { ok: false as const, error: 'that edge is not part of a room' }
+  const key = edgeKey(edge.orientation, edge.x, edge.y)
+  if (!map.edges[key]) return { ok: true as const }
   delete map.edges[key]
-  writeMap(db, userId, map)
+  refundPlank(ctx)
+  writeMap(ctx.db, ctx.userId, map)
+  return { ok: true as const }
+}
+
+function addEdgeKind(ctx: EdgeCtx, map: GuildMapState, edge: MapEdgeRef, kind: MapEdgeKind) {
+  if (!edgeBelongs(map, edge))
+    return { ok: false as const, error: 'that edge is not part of a room' }
+  const key = edgeKey(edge.orientation, edge.x, edge.y)
+  if (map.edges[key] === kind) return { ok: true as const }
+  if (!map.edges[key]) {
+    if (getItemCount(ctx.db, ctx.userId, 'plank') < 1) {
+      return { ok: false as const, error: 'need 1 plank' }
+    }
+    consumeItems(ctx.db, ctx.bus, ctx.userId, [{ item: 'plank', count: 1 }])
+  }
+  map.edges[key] = kind
+  writeMap(ctx.db, ctx.userId, map)
   return { ok: true as const }
 }
 
@@ -126,19 +166,53 @@ function buildEdgeTx(
   ensureGuild(db, userId)
   const map = guildMapState(db, userId)
   const edge: MapEdgeRef = { orientation: input.orientation, x: input.x, y: input.y }
-  const key = edgeKey(input.orientation, input.x, input.y)
-  if (input.kind === 'erase') return removeEdge(db, userId, map, key, edge)
-  if (!edgeBelongs(map, edge))
-    return { ok: false as const, error: 'that edge is not part of a room' }
-  if (map.edges[key] === input.kind) return { ok: true as const }
-  if (getItemCount(db, userId, 'plank') < 1) return { ok: false as const, error: 'need 1 plank' }
-  consumeItems(db, bus, userId, [{ item: 'plank', count: 1 }])
-  map.edges[key] = input.kind
-  writeMap(db, userId, map)
-  return { ok: true as const }
+  const ctx: EdgeCtx = { db, bus, userId }
+  if (input.kind === 'erase') return removeEdge(ctx, map, edge)
+  return addEdgeKind(ctx, map, edge, input.kind)
 }
 
 export const buildMapEdge = atomic(buildEdgeTx)
+
+function startEdgeBuild(ctx: EdgeCtx, map: GuildMapState, key: string) {
+  if (getItemCount(ctx.db, ctx.userId, 'plank') < 1) {
+    return { ok: false as const, error: 'need 1 plank' }
+  }
+  consumeItems(ctx.db, ctx.bus, ctx.userId, [{ item: 'plank', count: 1 }])
+  map.edges[key] = 'wall'
+  writeMap(ctx.db, ctx.userId, map)
+  return { ok: true as const, kind: 'wall' as const }
+}
+
+function nextEdgeKind(ctx: EdgeCtx, map: GuildMapState, edge: MapEdgeRef) {
+  const key = edgeKey(edge.orientation, edge.x, edge.y)
+  const current = map.edges[key]
+  if (!current) return startEdgeBuild(ctx, map, key)
+  if (current === 'wall') {
+    map.edges[key] = 'door'
+    writeMap(ctx.db, ctx.userId, map)
+    return { ok: true as const, kind: 'door' as const }
+  }
+  delete map.edges[key]
+  refundPlank(ctx)
+  writeMap(ctx.db, ctx.userId, map)
+  return { ok: true as const, kind: null }
+}
+
+function cycleEdgeTx(
+  db: Db,
+  bus: EventBus,
+  userId: UserId,
+  input: { orientation: 'h' | 'v'; x: number; y: number },
+) {
+  ensureGuild(db, userId)
+  const map = guildMapState(db, userId)
+  const edge: MapEdgeRef = { orientation: input.orientation, x: input.x, y: input.y }
+  if (!edgeBelongs(map, edge))
+    return { ok: false as const, error: 'that edge is not part of a room' }
+  return nextEdgeKind({ db, bus, userId }, map, edge)
+}
+
+export const cycleMapEdge = atomic(cycleEdgeTx)
 
 function newFurnitureId(): string {
   return `f-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
@@ -251,37 +325,52 @@ function relabelRoomTx(db: Db, userId: UserId, input: { roomId: string; typeId: 
 
 export const relabelMapRoom = atomic(relabelRoomTx)
 
-function removeRoomEdges(map: GuildMapState, room: MapRoom): void {
+function removeRoomEdges(map: GuildMapState, room: MapRoom): number {
   const remaining = new Set<string>()
   for (const other of map.rooms) {
     for (const edge of roomPerimeter(other))
       remaining.add(edgeKey(edge.orientation, edge.x, edge.y))
   }
+  let removed = 0
   for (const edge of roomPerimeter(room)) {
     const key = edgeKey(edge.orientation, edge.x, edge.y)
-    if (!remaining.has(key)) delete map.edges[key]
+    if (remaining.has(key) || !map.edges[key]) continue
+    delete map.edges[key]
+    removed += 1
   }
+  return removed
 }
 
-function stripRoomCells(map: GuildMapState, room: MapRoom): void {
+function stripRoomCells(map: GuildMapState, room: MapRoom): number {
+  let floorsRemoved = 0
   for (let y = room.y; y < room.y + room.h; y++) {
-    for (let x = room.x; x < room.x + room.w; x++) delete map.floors[floorKey(x, y)]
+    for (let x = room.x; x < room.x + room.w; x++) {
+      if (!map.floors[floorKey(x, y)]) continue
+      delete map.floors[floorKey(x, y)]
+      floorsRemoved += 1
+    }
   }
   map.furniture = map.furniture.filter((p) => p.roomId !== room.id)
+  return floorsRemoved
 }
 
-function deleteRoomTx(db: Db, userId: UserId, roomId: string) {
+function deleteRoomTx(db: Db, bus: EventBus, userId: UserId, roomId: string) {
   ensureGuild(db, userId)
   const map = guildMapState(db, userId)
   const room = map.rooms.find((r) => r.id === roomId)
   if (!room) return { ok: false as const, error: 'room not found' }
   if (room.typeId === 'great_hall')
     return { ok: false as const, error: 'the main hall cannot be removed' }
-  removeRoomEdges(map, room)
-  stripRoomCells(map, room)
+  const edges = removeRoomEdges(map, room)
+  const floors = stripRoomCells(map, room)
   map.rooms = map.rooms.filter((r) => r.id !== roomId)
   writeMap(db, userId, map)
-  addGuildLog(db, userId, { kind: 'map', text: 'A room was removed from the map.' })
+  if (floors + edges > 0)
+    grantFixedItems(db, bus, userId, [{ item: 'plank', count: floors + edges }])
+  addGuildLog(db, userId, {
+    kind: 'map',
+    text: 'A room was removed from the map and its materials refunded.',
+  })
   return { ok: true as const }
 }
 

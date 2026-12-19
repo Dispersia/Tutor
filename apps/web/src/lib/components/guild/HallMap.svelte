@@ -10,22 +10,20 @@
   interface Props {
     data: GuildView
     selectedRoomId: string | null
-    paletteItem: string | null
-    placingRoom: boolean
     selectedPieceId: string | null
     onCellClick: (x: number, y: number) => void
     onEdgeClick: (edge: EdgeRef) => void
+    onSelectRoom: (roomId: string) => void
     onSelectFurniture: (id: string) => void
   }
 
   let {
     data,
     selectedRoomId,
-    paletteItem,
-    placingRoom,
     selectedPieceId,
     onCellClick,
     onEdgeClick,
+    onSelectRoom,
     onSelectFurniture,
   }: Props = $props()
 
@@ -320,15 +318,20 @@
         class="pointer-events-none absolute z-10 rounded-sm border"
         style={roomOutlineStyle(room)}
       >
-        <span
-          class="absolute top-0.5 left-0.5 max-w-[calc(100%-4px)] truncate rounded bg-ink-950/80 px-1 text-[10px] font-semibold {room.active
+        <button
+          type="button"
+          class="pointer-events-auto absolute top-0.5 left-0.5 max-w-[calc(100%-4px)] truncate rounded bg-ink-950/85 px-1 py-0.5 text-[10px] font-semibold {room.active
             ? 'text-jade-200'
             : 'text-ink-300'}"
+          onclick={(e) => {
+            e.stopPropagation()
+            onSelectRoom(room.id)
+          }}
         >
           {room.icon}
           {room.name}
           {room.active ? '●' : '○'}
-        </span>
+        </button>
       </div>
     {/each}
 
@@ -363,9 +366,7 @@
       {@const kind = edgeKind(edge.orientation, edge.x, edge.y)}
       <button
         type="button"
-        class="absolute z-20 flex items-center justify-center {placingRoom || paletteItem
-          ? 'pointer-events-none'
-          : ''}"
+        class="absolute z-20 flex items-center justify-center"
         style={edgeBoxStyle(edge)}
         aria-label="Edge {edge.orientation} {edge.x},{edge.y} {kind ?? 'empty'}"
         onclick={(e) => clickEdge(e, edge)}
@@ -400,12 +401,7 @@
   </div>
 </div>
 
-{#if placingRoom}
-  <p class="mt-1 text-[11px] text-seal-300">
-    Click the map to place the room's top-left corner — pan and zoom freely.
-  </p>
-{:else}
-  <p class="mt-1 text-[11px] text-ink-500">
-    Drag to pan · scroll or pinch to zoom · select a room to label it.
-  </p>
-{/if}
+<p class="mt-1 text-[11px] text-ink-500">
+  Drag to pan · scroll or pinch to zoom · click floors, edges and empty map to build · click built
+  parts again to remove them for a refund.
+</p>

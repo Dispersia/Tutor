@@ -3,6 +3,7 @@ import {
   addMapRoom,
   buildMapEdge,
   buildMapFloor,
+  cycleMapEdge,
   deleteMapRoom,
   hallView,
   markDigestSeen,
@@ -22,6 +23,7 @@ export function registerGuildHall(app: App) {
   app.post('/api/guild/map/room/remove', (c) => removeRoomRoute(c))
   app.post('/api/guild/map/floor', (c) => floorRoute(c))
   app.post('/api/guild/map/edge', (c) => edgeRoute(c))
+  app.post('/api/guild/map/edge/cycle', (c) => cycleEdgeRoute(c))
   app.post('/api/guild/map/furniture/place', (c) => placeRoute(c))
   app.post('/api/guild/map/furniture/update', (c) => updateRoute(c))
   app.post('/api/guild/map/furniture/remove', (c) => removeRoute(c))
@@ -69,7 +71,7 @@ async function removeRoomRoute(c: Context<AppEnv>) {
   const roomId = str(await jsonBody(c), 'roomId')
   if (!roomId) return fail(c, 400, 'roomId required')
   const deps = c.get('deps')
-  return hall(c, deleteMapRoom(deps.db, c.get('user')!.id, roomId))
+  return hall(c, deleteMapRoom(deps.db, deps.events, c.get('user')!.id, roomId))
 }
 
 async function floorRoute(c: Context<AppEnv>) {
@@ -98,6 +100,18 @@ async function edgeRoute(c: Context<AppEnv>) {
     y,
   })
   return hall(c, res)
+}
+
+async function cycleEdgeRoute(c: Context<AppEnv>) {
+  const body = await jsonBody(c)
+  const orientation = oneOf(body, 'orientation', ['h', 'v'] as const)
+  const x = intField(body, 'x')
+  const y = intField(body, 'y')
+  if (!orientation || x === undefined || y === undefined) {
+    return fail(c, 400, 'orientation, x and y are required')
+  }
+  const deps = c.get('deps')
+  return hall(c, cycleMapEdge(deps.db, deps.events, c.get('user')!.id, { orientation, x, y }))
 }
 
 async function placeRoute(c: Context<AppEnv>) {

@@ -30,6 +30,7 @@ import {
   deleteMapRoom,
   buildMapEdge,
   buildMapFloor,
+  cycleMapEdge,
   equipHeroGear,
   hallView,
   heroLevelCap,
@@ -651,8 +652,26 @@ test('rooms can be selected by label changes and removed except the main hall', 
   expect(hallView(db, user.id).map.rooms.find((r) => r.id === room.roomId)?.typeId).toBe('vault')
   expect(relabelMapRoom(db, user.id, { roomId: room.roomId, typeId: 'great_hall' }).ok).toBe(false)
   const main = hallView(db, user.id).map.rooms.find((r) => r.typeId === 'great_hall')!
-  expect(deleteMapRoom(db, user.id, main.id).ok).toBe(false)
-  expect(deleteMapRoom(db, user.id, room.roomId).ok).toBe(true)
+  expect(deleteMapRoom(db, bus, user.id, main.id).ok).toBe(false)
+  expect(deleteMapRoom(db, bus, user.id, room.roomId).ok).toBe(true)
   expect(hallView(db, user.id).map.rooms.length).toBe(1)
+  sqlite.close()
+})
+
+test('destroying map parts refunds the planks', () => {
+  const { db, bus, user, sqlite } = setup()
+  addItems(db, user.id, 'plank', 20)
+  const room = addMapRoom(db, bus, user.id, { typeId: 'shop', x: 0, y: 0, w: 2, h: 2 })
+  if (!room.ok) throw new Error(room.error)
+  expect(buildMapFloor(db, bus, user.id, 0, 0).ok).toBe(true)
+  expect(getItemCount(db, user.id, 'plank')).toBe(19)
+  expect(buildMapFloor(db, bus, user.id, 0, 0).ok).toBe(true)
+  expect(getItemCount(db, user.id, 'plank')).toBe(20)
+  expect(cycleMapEdge(db, bus, user.id, { orientation: 'h', x: 0, y: 0 }).ok).toBe(true)
+  expect(getItemCount(db, user.id, 'plank')).toBe(19)
+  expect(cycleMapEdge(db, bus, user.id, { orientation: 'h', x: 0, y: 0 }).ok).toBe(true)
+  expect(cycleMapEdge(db, bus, user.id, { orientation: 'h', x: 0, y: 0 }).ok).toBe(true)
+  expect(getItemCount(db, user.id, 'plank')).toBe(20)
+  expect(deleteMapRoom(db, bus, user.id, room.roomId).ok).toBe(true)
   sqlite.close()
 })

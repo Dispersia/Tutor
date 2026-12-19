@@ -1,5 +1,6 @@
 <script lang="ts">
   import SpinnerRaw from '#lib/components/Spinner.svelte'
+  import DesignSelect from '#lib/components/DesignSelect.svelte'
   import { ACCENT, accentStyle } from '#lib/theme'
   import type { BossBoardDTO, BossDTO } from '#lib/guild'
 
@@ -149,18 +150,20 @@
       </div>
     </div>
     <div>
-      <label class="block text-[11px] text-ink-400">
+      <div class="text-[11px] text-ink-400">
         Contract
-        <select
-          class="field mt-1 w-full text-xs"
-          value={contract}
-          onchange={(e) => onContract(e.currentTarget.value)}
-        >
-          {#each board.contracts as c (c.id)}
-            <option value={c.id}>{c.name} — {c.description}</option>
-          {/each}
-        </select>
-      </label>
+        <div class="mt-1">
+          <DesignSelect
+            value={contract}
+            options={board.contracts.map((c) => ({
+              value: c.id,
+              label: `${c.name} — ${c.description}`,
+            }))}
+            onChange={onContract}
+            ariaLabel="Boss contract"
+          />
+        </div>
+      </div>
       <button
         type="button"
         class="btn btn-primary mt-2 w-full py-2 text-xs"

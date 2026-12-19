@@ -1893,21 +1893,26 @@ Quests, Heroes/Tavern, Boss ladder + CTB card fight).
   (Reception, Quest Board, Bar, Dining Hall, Shop, Vault, Training Yard, Map
   Room, Trophy Hall, Boss Gate) at any coordinates, paints floor tiles inside
   them and builds wall/door segments on their perimeters (1 plank per
-  tile/segment). Tapping a room with the Select tool selects the whole room to
-  relabel it, inspect its progress or remove non-main rooms. A non-main room is
-  **active** only when every interior floor is laid, every perimeter segment is
-  a wall or door, and one of its doors touches an active room; an unfinished
-  neighboring room never deactivates the main hall. The `guild_map` table stores
-  floors, edges, rooms and furniture; active rooms feed the same job bonuses as
-  before (quest slots, feasts, +1 yield, gold, hero cap/XP, scouting/travel,
-  trophies, weekly boss contract). Carpentry crafts planks and 13 furniture
-  pieces; furniture is placed on floored cells with rotate, flip and swatches.
-  Comfort feeds fame, quest yields and the digest.
+  tile/segment). There is no build-mode menu: click an empty map cell to add a
+  3×3 room of the selected label, click a room cell to toggle its floor, click
+  an edge to cycle wall → door → removed, and click a small room's label to
+  select the whole room for relabeling or removal. Destroying a floor, wall,
+  door or non-main room refunds its planks; removed furniture returns to the
+  palette. A non-main room is **active** only when every interior floor is laid,
+  every perimeter segment is a wall or door, and one of its doors touches an
+  active room; an unfinished neighboring room never deactivates the main hall.
+  The `guild_map` table stores floors, edges, rooms and furniture; active rooms
+  feed the same job bonuses as before (quest slots, feasts, +1 yield, gold, hero
+  cap/XP, scouting/travel, trophies, weekly boss contract). Carpentry crafts
+  planks and 13 furniture pieces; furniture is placed on floored cells with
+  rotate, flip and swatches. Comfort feeds fame, quest yields and the digest.
 - **Guild UI**: `/guild` uses a map-first game HUD in the app's own flat dark
-  ink/seal theme (resource chips, map canvas, build dock and room status
-  badges) rather than repeating the card grid screens; the Guild tab is the
-  center button of the five-item taskbar. The layout stacks on phones, scrolls
-  the map when needed and uses a two-column board on desktop.
+  ink/seal theme (resource chips, pan/zoom canvas, compact room inspector and
+  room status badges) rather than repeating the card grid screens. Dropdowns,
+  toggles and steppers in the guild screens are designed components
+  (`DesignSelect`, `DesignToggle`, `DesignStepper`), never native inputs; the
+  Guild tab is the center button of the five-item taskbar. The layout stacks on
+  phones and uses a two-column board on desktop.
 - **Heroes**: daily tavern offers (three deterministic classes/names per user
   day, first recruit free), three active slots, 3 of 4 actives + 1 of 2 passives
   per class, eight hero gear slots using the shared gear-instance model, and
