@@ -369,6 +369,13 @@
     {/each}
   </div>
 
+  <div
+    class="pointer-events-none absolute top-2 left-2 z-40 rounded-md border border-ink-700 bg-ink-950/85 px-1.5 py-0.5 text-[10px] text-ink-400"
+  >
+    {map.rooms.length} room{map.rooms.length === 1 ? '' : 's'} · {map.rooms.filter((r) => r.active)
+      .length} active
+  </div>
+
   <div class="absolute top-2 right-2 z-40 flex flex-col gap-1">
     <button
       type="button"
@@ -391,7 +398,7 @@
   </div>
 </div>
 
-<p class="mt-1 text-[11px] text-ink-500">
+<p class="mt-1 text-[10px] text-ink-500">
   Drag to pan · scroll or pinch to zoom · click a cell, wall edge or room label to pick what to do
   next.
 </p>

@@ -140,7 +140,7 @@
   <div class="guild-box">
     <h3>Wall edge</h3>
     <p class="text-[11px] text-ink-400">Currently: {edgeState(kind)}</p>
-    <div class="mt-2 space-y-1.5">
+    <div class="mt-1.5 space-y-1">
       {#if !kind}
         <button
           type="button"

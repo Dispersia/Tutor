@@ -24,6 +24,7 @@
   let tab = $state<Tab>('hall')
   let busy = $state(false)
   let error = $state('')
+  let digestOpen = $state(false)
 
   onMount(() => {
     void refresh()
@@ -56,14 +57,10 @@
   <header class="guild-hud">
     <div class="guild-crest" aria-hidden="true">🛡️</div>
     <div class="guild-hud__title">
-      <strong class="text-2xl">Guild Hall</strong>
-      <span>
-        {#if data}
-          Expand your hall, recruit heroes and send them out into the world.
-        {:else}
-          Build the hall, recruit heroes, post quests and challenge the boss ladder.
-        {/if}
-      </span>
+      <strong>Guild Hall</strong>
+      <span class="hidden sm:block"
+        >Build your hall, recruit heroes and challenge the boss ladder.</span
+      >
     </div>
     <div class="guild-resources">
       {#if data}
@@ -72,40 +69,57 @@
         <span class="guild-resource">🪙 <b>{data.tavern.coins}</b> coins</span>
         <span class="guild-resource">🪵 <b>{data.planks}</b> planks</span>
       {/if}
-      <button type="button" class="guild-tab" disabled={busy} onclick={refresh}>↻ Refresh</button>
+      <button
+        type="button"
+        class="guild-tab !px-2"
+        aria-label="Refresh guild"
+        disabled={busy}
+        onclick={refresh}>↻</button
+      >
     </div>
   </header>
 
   {#if error}
-    <p class="banner mt-4" style={accentStyle(ACCENT.ember)} role="alert">{error}</p>
+    <p class="banner mt-2" style={accentStyle(ACCENT.ember)} role="alert">{error}</p>
   {/if}
 
   {#if !data}
-    <p class="banner mt-4 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
+    <p class="banner mt-2 flex items-center gap-2" style={accentStyle(ACCENT.azure)}>
       <Spinner size={16} label="Loading guild" /> Loading…
     </p>
   {:else}
     {#if data.digest.entries.length}
-      <section class="panel mt-4 p-3" aria-label="Guild digest">
-        <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <h2 class="eyebrow">Guild digest</h2>
-            <p class="mt-1 text-xs text-ink-300">💡 {data.digest.suggestion}</p>
-          </div>
+      <section class="panel mt-2 px-2.5 py-1.5" aria-label="Guild digest">
+        <div class="flex items-center gap-2">
+          <span class="eyebrow shrink-0 text-ink-400">Digest</span>
+          <span class="min-w-0 flex-1 truncate text-[11px] text-ink-300">
+            {data.digest.entries.at(-1)?.text ?? data.digest.suggestion}
+          </span>
           <button
             type="button"
-            class="btn btn-ghost shrink-0 px-2 py-1 text-[11px]"
+            class="guild-tab !min-h-7 !py-0.5 !px-2 text-[10px]"
+            aria-expanded={digestOpen}
+            onclick={() => (digestOpen = !digestOpen)}
+          >
+            {digestOpen ? 'Hide' : `History ${data.digest.entries.length}`}
+          </button>
+          <button
+            type="button"
+            class="guild-tab !min-h-7 !py-0.5 !px-2 text-[10px]"
             disabled={busy}
             onclick={dismissDigest}
           >
             Dismiss
           </button>
         </div>
-        <ul class="mt-2 space-y-1 text-xs text-ink-300">
-          {#each data.digest.entries.slice(-6) as entry (entry.id)}
-            <li>• {entry.text}</li>
-          {/each}
-        </ul>
+        {#if digestOpen}
+          <p class="mt-1.5 text-[11px] text-ink-300">💡 {data.digest.suggestion}</p>
+          <ul class="mt-1 space-y-0.5 text-[11px] text-ink-300">
+            {#each data.digest.entries.slice(-6) as entry (entry.id)}
+              <li>• {entry.text}</li>
+            {/each}
+          </ul>
+        {/if}
       </section>
     {/if}
 

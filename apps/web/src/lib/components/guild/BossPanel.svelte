@@ -272,7 +272,7 @@
   }
 </script>
 
-<section class="panel mt-4 p-4" style={accentStyle(ACCENT.ember)} aria-label="Boss ladder">
+<section class="panel mt-2 p-2.5" style={accentStyle(ACCENT.ember)} aria-label="Boss ladder">
   <div class="flex flex-wrap items-baseline justify-between gap-2">
     <h2 class="eyebrow" style="color: var(--accent)">Boss ladder</h2>
     <span class="text-xs text-ink-400">

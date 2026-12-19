@@ -98,7 +98,7 @@
   }
 </script>
 
-<section class="panel mt-4 p-4" style={accentStyle(ACCENT.violet)} aria-label="Tavern and heroes">
+<section class="panel mt-2 p-2.5" style={accentStyle(ACCENT.violet)} aria-label="Tavern and heroes">
   <div class="flex flex-wrap items-baseline justify-between gap-2">
     <h2 class="eyebrow" style="color: var(--accent)">Tavern & heroes</h2>
     <span class="text-xs text-ink-400">
@@ -110,7 +110,7 @@
     <p class="mt-2 text-xs text-ember-300" role="alert">{error}</p>
   {/if}
 
-  <div class="mt-3">
+  <div class="mt-2">
     <p class="eyebrow text-ink-400">Today’s recruits · {tavern.day}</p>
     <div class="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
       {#each tavern.offers as offer (offer.id)}
@@ -146,7 +146,7 @@
     </div>
   </div>
 
-  <div class="mt-4 flex items-center justify-between">
+  <div class="mt-2 flex items-center justify-between">
     <p class="eyebrow text-ink-400">Heroes</p>
     <button
       type="button"

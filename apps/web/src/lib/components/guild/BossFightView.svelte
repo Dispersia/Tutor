@@ -41,7 +41,7 @@
   }
 </script>
 
-<div class="mt-3">
+<div class="mt-2">
   <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
     <span class="display text-sm text-ink-100">
       {fightState.boss.icon}

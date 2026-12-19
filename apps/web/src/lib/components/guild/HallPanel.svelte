@@ -50,7 +50,6 @@
     if (!current || current.kind !== 'furniture') return null
     return map.furniture.find((p) => p.id === current.id) ?? null
   })
-  const activeCount = $derived(map.rooms.filter((r) => r.active).length)
   const newTypeOptions = $derived([
     { value: '', label: '🏚️ Unlabeled room' },
     ...availableTypes.map((t) => ({ value: t.id, label: `${t.icon} ${t.name}` })),
@@ -209,19 +208,12 @@
   }
 </script>
 
-<section class="panel mt-4 p-4" style={accentStyle(ACCENT.gold)} aria-label="Guild map">
-  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-    <h2 class="eyebrow" style="color: var(--accent)">Hall map</h2>
-    <span class="text-xs text-ink-400">
-      {map.rooms.length} room{map.rooms.length === 1 ? '' : 's'} · {activeCount} active
-    </span>
-  </div>
-
+<section class="panel mt-2 p-2.5" style={accentStyle(ACCENT.gold)} aria-label="Guild map">
   {#if error}
-    <p class="banner mb-3" style={accentStyle(ACCENT.ember)} role="alert">{error}</p>
+    <p class="banner mb-2" style={accentStyle(ACCENT.ember)} role="alert">{error}</p>
   {/if}
 
-  <div class="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_250px]">
+  <div class="grid grid-cols-1 gap-2 lg:grid-cols-[minmax(0,1fr)_230px]">
     <div class="min-w-0">
       <HallMap
         {data}
@@ -301,7 +293,7 @@
   </div>
 
   {#if data.trophies.length}
-    <div class="mt-3 flex flex-wrap gap-1.5 border-t border-ink-700 pt-2">
+    <div class="mt-2 flex flex-wrap gap-1.5 border-t border-ink-700 pt-1.5">
       <span class="text-[11px] text-ink-500">Trophies</span>
       {#each data.trophies as t (t.item)}
         <span class="chip" style={accentStyle(ACCENT.gold)}>{t.icon} {t.name}</span>

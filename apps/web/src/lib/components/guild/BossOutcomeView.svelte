@@ -15,7 +15,7 @@
 </script>
 
 <div
-  class="mt-3 rounded-xl border p-3 {outcome === 'won'
+  class="mt-2 rounded-xl border p-2.5 {outcome === 'won'
     ? 'border-jade-500/50 bg-jade-950/20'
     : 'border-ember-500/50 bg-ember-950/20'}"
 >

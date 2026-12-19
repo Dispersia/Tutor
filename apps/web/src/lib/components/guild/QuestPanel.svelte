@@ -137,7 +137,7 @@
   }
 </script>
 
-<section class="panel mt-4 p-4" style={accentStyle(ACCENT.azure)} aria-label="Quest board">
+<section class="panel mt-2 p-2.5" style={accentStyle(ACCENT.azure)} aria-label="Quest board">
   <div class="flex flex-wrap items-baseline justify-between gap-2">
     <h2 class="eyebrow" style="color: var(--accent)">Quest board</h2>
     <span class="text-xs text-ink-400">
@@ -149,7 +149,7 @@
     <p class="mt-2 text-xs text-ember-300" role="alert">{error}</p>
   {/if}
 
-  <div class="mt-3">
+  <div class="mt-2">
     <p class="eyebrow text-ink-400">Regions</p>
     <div class="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
       {#each quests.regions as region (region.id)}
@@ -172,7 +172,7 @@
     </div>
   </div>
 
-  <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+  <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
     <div>
       <p class="eyebrow text-ink-400">Objective</p>
       <div class="mt-1 flex gap-1.5">
@@ -318,7 +318,7 @@
     {busy ? 'Posting…' : quests.activeCount >= quests.slots ? 'Quest board is full' : 'Post quest'}
   </button>
 
-  <div class="mt-4 flex items-center justify-between">
+  <div class="mt-2 flex items-center justify-between">
     <p class="eyebrow text-ink-400">Active quests</p>
     <button
       type="button"
@@ -359,7 +359,7 @@
   {/if}
 
   {#if quests.recent.length}
-    <div class="mt-4">
+    <div class="mt-2">
       <p class="eyebrow text-ink-400">Recent stories</p>
       <div class="mt-1.5 space-y-2">
         {#each quests.recent as q (q.id)}

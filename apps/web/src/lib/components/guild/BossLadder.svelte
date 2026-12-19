@@ -44,7 +44,7 @@
   }
 </script>
 
-<div class="guild-box mt-3">
+<div class="guild-box mt-2">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <span class="display text-sm text-ink-100">
       📅 Weekly contract · {board.weekly.bossIcon}
@@ -66,7 +66,7 @@
   {/if}
 </div>
 
-<div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+<div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
   {#each board.bosses as boss (boss.id)}
     <button
       type="button"
@@ -93,7 +93,7 @@
 </div>
 
 {#if selectedBoss}
-  <div class="guild-box mt-3">
+  <div class="guild-box mt-2">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <span class="display text-sm text-ink-100">{selectedBoss.icon} {selectedBoss.name}</span>
       <span class="text-[11px] text-ink-400">
@@ -120,7 +120,7 @@
     {/if}
   </div>
 
-  <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+  <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
     <div class="guild-box">
       <p class="eyebrow text-ink-400">Party · pick 1–3 ready active heroes</p>
       {#if !board.heroes.length}
